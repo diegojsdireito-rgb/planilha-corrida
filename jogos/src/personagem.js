@@ -135,8 +135,10 @@ export function retrato({ pele = 1, roupa = 0, sorriso = 'feliz', estilo = 'espo
 
 // ---------- De costas, correndo (canvas) ----------
 // (x, y) é o ponto entre os pés; u é o tamanho de 1 unidade do mundo em px (ela tem ~1,35 u de altura).
-// fase: ciclo da corrida em radianos. pulo: altura em unidades. deslizando: > 0 enquanto desliza.
+// fase: ciclo da corrida em radianos. pulo: altura em unidades. deslizando: > 0 enquanto se abaixa
+// (no skate e no patinete). cambalhota: ângulo do giro (0 a 2π) quando ela rola no chão.
 export function desenharDeCostas(ctx, x, y, u, opcoes = {}) {
+  if (opcoes.cambalhota != null) return desenharCambalhota(ctx, x, y, u, opcoes);
   const { fase = 0, pulo = 0, deslizando = 0, pele = 1, roupa = 0, piscando = false, voando = false } = opcoes;
   const tom = PELES[pele] ?? PELES[1];
   const cor = ROUPAS[roupa] ?? ROUPAS[0];
@@ -325,5 +327,96 @@ export function desenharDeCostas(ctx, x, y, u, opcoes = {}) {
   ctx.stroke();
 
   bracos.filter((b) => b.atras).forEach(desenharBraco);
+  ctx.restore();
+}
+
+// ---------- Cambalhota, vista de trás (canvas) ----------
+// Encolhida feito uma bolinha que rola para a frente: cada parte do corpo (cabeça, joelhos, tênis,
+// bumbum) fica num ponto em volta do meio da bolinha e gira com ela. De trás, o giro aparece como
+// as partes subindo e descendo e passando para a frente ou para trás do corpo.
+// (x, y) é o ponto no chão; giro é o ângulo da cambalhota (0 = encolhida, de pé; 2π = uma volta).
+export function desenharCambalhota(ctx, x, y, u, opcoes = {}) {
+  const { cambalhota: giro = 0, pulo = 0, pele = 1, roupa = 0, piscando = false } = opcoes;
+  const tom = PELES[pele] ?? PELES[1];
+  const cor = ROUPAS[roupa] ?? ROUPAS[0];
+  const s = u; const R = 0.27; // raio da bolinha
+  ctx.save();
+  const sombra = ctx.createRadialGradient(x, y, 0, x, y, s * 0.34);
+  sombra.addColorStop(0, 'rgba(0,0,0,.34)'); sombra.addColorStop(1, 'rgba(0,0,0,0)');
+  ctx.fillStyle = sombra; ctx.beginPath(); ctx.ellipse(x, y, s * 0.34, s * 0.1, 0, 0, Math.PI * 2); ctx.fill();
+  if (piscando) ctx.globalAlpha = 0.45;
+  // a bolinha quica de leve a cada meia volta (o corpo não é redondo)
+  const cy = -(R + 0.02 + 0.03 * Math.abs(Math.sin(giro))) * s;
+  ctx.translate(x, y - pulo * s);
+  // pontos em volta do meio: phi a partir da frente (para dentro da tela), subindo; d = distância
+  const ponto = (phi, d) => { const a = phi - giro; return { y: cy - Math.sin(a) * d * s, prof: Math.cos(a) * d, a }; };
+  const escala = (p) => 1 - p.prof * 0.35; // o que está mais para dentro da tela fica um pouco menor
+  const partes = [];
+  // cabeça (cabelo por trás, carinha quando o rosto vira para a câmera)
+  const cab = ponto(1.75, 0.2);
+  partes.push({ prof: cab.prof, desenhar: () => {
+    const k = escala(cab); const r = 0.15 * s * k;
+    const g = ctx.createRadialGradient(-0.04 * s, cab.y - 0.05 * s, 0.01 * s, 0, cab.y, r);
+    g.addColorStop(0, CABELO[0]); g.addColorStop(0.6, CABELO[1]); g.addColorStop(1, CABELO[2]);
+    // o rosto olha para a frente e para baixo (queixo no peito); aparece quando vira para a câmera
+    const rosto = Math.cos(-0.6 - giro) < -0.35;
+    if (rosto) {
+      const deCabeca = Math.sin(-0.6 - giro) > 0; // de ponta-cabeça
+      ctx.fillStyle = CABELO[1]; ctx.beginPath(); ctx.arc(0, cab.y, r * 1.08, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = tom; ctx.beginPath(); ctx.ellipse(0, cab.y + (deCabeca ? -1 : 1) * r * 0.12, r * 0.78, r * 0.72, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#3a2417'; ctx.lineWidth = 0.014 * s; ctx.lineCap = 'round';
+      const v = deCabeca ? -1 : 1; const oy = cab.y + v * r * 0.05;
+      for (const l of [-1, 1]) { ctx.beginPath(); ctx.arc(l * r * 0.3, oy, r * 0.13, v > 0 ? Math.PI * 1.1 : Math.PI * 0.1, v > 0 ? Math.PI * 1.9 : Math.PI * 0.9); ctx.stroke(); } // olhinhos fechados ^ ^
+      ctx.beginPath(); ctx.arc(0, oy + v * r * 0.28, r * 0.16, v > 0 ? 0.15 : Math.PI + 0.15, v > 0 ? Math.PI - 0.15 : Math.PI * 2 - 0.15); ctx.stroke(); // sorriso
+      ctx.fillStyle = 'rgba(255,120,120,.35)';
+      for (const l of [-1, 1]) { ctx.beginPath(); ctx.arc(l * r * 0.5, oy + v * r * 0.22, r * 0.12, 0, Math.PI * 2); ctx.fill(); }
+    } else {
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, cab.y, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = cor; ctx.lineWidth = 0.026 * s; // faixa no cabelo
+      ctx.beginPath(); ctx.ellipse(0, cab.y, r, r * 0.4, 0, Math.PI * 0.05, Math.PI * 0.95); ctx.stroke();
+    }
+  } });
+  // bumbum (short)
+  const bum = ponto(3.85, 0.16);
+  partes.push({ prof: bum.prof, desenhar: () => {
+    const k = escala(bum);
+    ctx.fillStyle = SHORT[1]; ctx.beginPath(); ctx.ellipse(0, bum.y, 0.17 * s * k, 0.1 * s * k, 0, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = SHORT[0]; ctx.beginPath(); ctx.ellipse(-0.04 * s, bum.y - 0.02 * s, 0.07 * s * k, 0.04 * s * k, 0, 0, Math.PI * 2); ctx.fill();
+  } });
+  // joelhos, canelas e tênis (as mãos abraçam as canelas)
+  const joelho = ponto(0.55, 0.2); const pe = ponto(-0.75, 0.2);
+  for (const l of [-1, 1]) {
+    partes.push({ prof: (joelho.prof + pe.prof) / 2 - 0.01, desenhar: () => {
+      const k = escala(joelho);
+      ctx.strokeStyle = tom; ctx.lineCap = 'round'; ctx.lineWidth = 0.09 * s * k;
+      ctx.beginPath(); ctx.moveTo(l * 0.085 * s, joelho.y); ctx.lineTo(l * 0.085 * s, pe.y); ctx.stroke();
+      ctx.fillStyle = escurecer(tom, 0.06); ctx.beginPath(); ctx.arc(l * 0.1 * s, (joelho.y * 0.4 + pe.y * 0.6), 0.04 * s * k, 0, Math.PI * 2); ctx.fill(); // mãozinha
+      const kp = escala(pe);
+      const gt = ctx.createLinearGradient(l * 0.085 * s - 0.06 * s, 0, l * 0.085 * s + 0.06 * s, 0);
+      gt.addColorStop(0, '#ffffff'); gt.addColorStop(0.6, '#e9edf3'); gt.addColorStop(1, '#b9c1cd');
+      ctx.fillStyle = gt; ctx.beginPath(); ctx.ellipse(l * 0.085 * s, pe.y, 0.06 * s * kp, 0.055 * s * kp, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = cor; ctx.fillRect(l * 0.085 * s - 0.05 * s * kp, pe.y + 0.015 * s, 0.1 * s * kp, 0.018 * s * kp);
+    } });
+  }
+  // o corpo (as costas da camiseta) é a bolinha do meio
+  partes.push({ prof: 0, desenhar: () => {
+    const g = ctx.createRadialGradient(-0.08 * s, cy - 0.08 * s, 0.02 * s, 0, cy, R * s);
+    g.addColorStop(0, clarear(cor, 0.25)); g.addColorStop(0.6, cor); g.addColorStop(1, escurecer(cor, 0.3));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(0, cy, 0.22 * s, R * 0.82 * s, 0, 0, Math.PI * 2); ctx.fill();
+    // braços abraçando, dos lados
+    ctx.strokeStyle = escurecer(tom, 0.04); ctx.lineWidth = 0.075 * s; ctx.lineCap = 'round';
+    for (const l of [-1, 1]) { ctx.beginPath(); ctx.arc(0, cy, 0.215 * s, l > 0 ? -0.5 : Math.PI - 0.5, l > 0 ? 0.6 : Math.PI + 0.6); ctx.stroke(); }
+  } });
+  partes.sort((a, b) => b.prof - a.prof).forEach((p) => p.desenhar());
+  // riscos de movimento girando dos lados, como nos desenhos animados
+  const forca = Math.sin(Math.PI * ((giro / (Math.PI * 2)) % 1)) ** 0.7;
+  if (forca > 0.05) {
+    ctx.strokeStyle = `rgba(255,255,255,${(0.8 * forca).toFixed(2)})`; ctx.lineCap = 'round';
+    for (const l of [-1, 1]) for (const [r, w] of [[0.36, 0.022], [0.3, 0.014]]) {
+      ctx.lineWidth = w * s; ctx.beginPath();
+      ctx.ellipse(l * 0.02 * s, cy, r * 0.55 * s, r * s, 0, l > 0 ? -1.3 : Math.PI + 0.1, l > 0 ? -0.1 : Math.PI + 1.3);
+      ctx.stroke();
+    }
+  }
   ctx.restore();
 }

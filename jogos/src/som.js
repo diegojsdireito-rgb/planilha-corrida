@@ -95,6 +95,7 @@ const SONS = {
   dado: (c) => { for (let k = 0; k < 5; k++) ruido(c, k * 0.055, 0.035, { vol: 0.3, freq: 3000 + k * 300 }); },
   passo: (c) => tom(c, 900, 0, 0.035, { tipo: 'triangle', vol: 0.05 }),
   carta: (c) => ruido(c, 0, 0.07, { vol: 0.3, freq: 4200 }),
+  vupt: (c) => { ruido(c, 0, 0.17, { vol: 0.22, freq: 1500 }); tom(c, 300, 0, 0.17, { tipo: 'sine', vol: 0.13, ate: 820 }); }, // a cambalhota da corrida
   xeque: (c) => { tom(c, 880, 0, 0.09, { tipo: 'square', vol: 0.06 }); tom(c, 880, 0.12, 0.09, { tipo: 'square', vol: 0.06 }); },
   moeda: (c) => { tom(c, 1318, 0, 0.06, { tipo: 'square', vol: 0.05 }); tom(c, 1760, 0.05, 0.12, { tipo: 'square', vol: 0.05 }); },
   superpulo: (c) => tom(c, 300, 0, 0.3, { tipo: 'triangle', vol: 0.16, ate: 1200 }),
