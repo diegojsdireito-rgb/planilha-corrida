@@ -7,7 +7,7 @@ import { buildPdf } from './relatorio.js';
 import { guardar, listar, ler, pastaPossivel, escolherPasta, lerPasta, esquecerPasta, permissao, gravarNaPasta } from './copias.js';
 
 // Mesmo número da VERSAO em sw.js, para conferir qual versão o aparelho abriu.
-const VERSION = '1.2';
+const VERSION = '1.3';
 const LS = 'diario-caneta-v1';
 const REST_DAYS = 28;
 const $ = (id) => document.getElementById(id);
@@ -203,6 +203,7 @@ const TABS = ['hoje', 'registrar', 'diario', 'relatorio', 'perfil'];
 function tab(t, push = true) {
   if (!TABS.includes(t)) t = 'hoje';
   TABS.forEach((id) => { $(id).hidden = id !== t; });
+  if (t === 'registrar' && S.kind === 'dose' && !S.site && !S.editing && S.sug) { S.site = S.sug; S.region = siteById[S.sug].r; renderMap(view()); }
   document.querySelectorAll('.tabs a').forEach((a) => { if (a.dataset.tab === t) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current'); });
   if (push && location.hash !== `#${t}`) history.pushState(null, '', `#${t}`);
   window.scrollTo(0, 0);
@@ -214,45 +215,91 @@ window.addEventListener('popstate', () => tab(location.hash.slice(1), false));
 const agoTxt = (iso) => { const d = -dayDiff(iso); return d === 0 ? 'hoje' : d === 1 ? 'ontem' : `há ${d} d`; };
 const weeksTxt = (iso) => { const w = Math.floor(-dayDiff(iso) / 7); return w === 0 ? 'nesta semana' : w === 1 ? 'semana passada' : w === 2 ? 'semana retrasada' : `há ${w} semanas`; };
 
-function mapState(list) {
-  const last = lastUseBySite(list), ds = doses(list), lastSite = ds[0]?.site, sug = suggest(last, lastSite), now = Date.now();
-  const st = (id) => { const s = siteStatus(id, last, lastSite, now, REST_DAYS); return s === 'available' && id === sug ? 'next' : s; };
-  return { last, ds, lastSite, sug, st };
+// Local escolhido pela pessoa para a próxima aplicação; vale até registrar uma aplicação depois da escolha.
+function planned(ds) {
+  const id = settings.nextSite;
+  if (!id || !siteById[id]) return null;
+  if (ds[0] && new Date(ds[0].at).getTime() > (settings.nextSiteAt || 0)) return null;
+  return id;
 }
-function renderMap(list) {
-  const { last, ds, sug, st } = mapState(list);
-  S.sug = sug;
-  if (!S.region || !regionById[S.region]) S.region = siteById[S.site]?.r || siteById[sug].r;
-  const g = regionById[S.region];
-  $('body').innerHTML = overviewSvg({
-    zoneClass: (r) => `${r.id === S.region ? 'cur' : ''} ${siteById[sug].r === r.id ? 'next' : ''}`,
-    dot: (s) => { const [x, y] = toOverview(s); return `<circle class="mini st-${st(s.id)}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${S.site === s.id ? 3.6 : 2.6}"${S.site === s.id ? ' stroke-width="1.8"' : ''} pointer-events="none"/>`; },
+function mapState(list) {
+  const last = lastUseBySite(list), ds = doses(list), lastSite = ds[0]?.site, auto = suggest(last, lastSite), now = Date.now();
+  const plan = entries.length ? planned(ds) : null, sug = plan || auto;
+  const st = (id) => { const s = siteStatus(id, last, lastSite, now, REST_DAYS); return s === 'available' && id === sug ? 'next' : s; };
+  return { last, ds, lastSite, sug, auto, plan, st };
+}
+// Desenha o corpo (visão geral) e a região ampliada com os pontos numerados.
+function bodyHtml(region, sel, sug, st) {
+  return overviewSvg({
+    zoneClass: (r) => `${r.id === region ? 'cur' : ''} ${siteById[sug].r === r.id ? 'next' : ''}`,
+    dot: (s) => { const [x, y] = toOverview(s); return `<circle class="mini st-${st(s.id)}" cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${sel === s.id ? 3.6 : 2.6}"${sel === s.id ? ' stroke-width="1.8"' : ''} pointer-events="none"/>`; },
   });
-  const z = $('zoom');
-  z.setAttribute('viewBox', `0 0 ${g.w} ${g.h}`);
-  z.innerHTML = zoomSvg(g.id) + SITES.filter((s) => s.r === g.id).map((s) => {
-    const cls = st(s.id), sel = S.site === s.id, lu = last[s.id];
-    return `<g class="spot ${cls}" data-site="${s.id}" tabindex="0" role="button" aria-pressed="${sel}" aria-label="${esc(s.n)}${lu ? `, usado ${agoTxt(lu)}` : ', disponível'}${s.id === sug ? ', recomendado' : ''}">
+}
+function zoomHtml(g, sel, sug, st, last) {
+  return zoomSvg(g.id) + SITES.filter((s) => s.r === g.id).map((s) => {
+    const cls = st(s.id), on = sel === s.id, lu = last[s.id];
+    return `<g class="spot ${cls}" data-site="${s.id}" tabindex="0" role="button" aria-pressed="${on}" aria-label="${esc(s.n)}${lu ? `, usado ${agoTxt(lu)}` : ', disponível'}${s.id === sug ? ', recomendado' : ''}">
       <title>${esc(s.n)}${lu ? ` · último uso ${esc(fmtDate(lu))}` : ''}</title>
       <circle cx="${s.x}" cy="${s.y}" r="21" fill="transparent"/>
-      ${sel ? `<circle class="selring" cx="${s.x}" cy="${s.y}" r="18"/>` : ''}
+      ${on ? `<circle class="selring" cx="${s.x}" cy="${s.y}" r="18"/>` : ''}
       <circle class="c st-${cls}" cx="${s.x}" cy="${s.y}" r="13"/>
       <text class="code" x="${s.x}" y="${s.y}">${cls === 'last' ? '✓' : esc(s.code)}</text>
       ${lu && -dayDiff(lu) <= 90 ? `<text class="ago" x="${s.x}" y="${s.y + 25}">${esc(agoTxt(lu))}</text>` : ''}</g>`;
   }).join('');
+}
+let homeRegion = null;
+function renderMap(list) {
+  const { last, ds, sug, plan, auto, st } = mapState(list);
+  S.sug = sug;
+  if (!S.region || !regionById[S.region]) S.region = siteById[S.site]?.r || siteById[sug].r;
+  const g = regionById[S.region];
+  $('body').innerHTML = bodyHtml(S.region, S.site, sug, st);
+  const z = $('zoom');
+  z.setAttribute('viewBox', `0 0 ${g.w} ${g.h}`);
+  z.innerHTML = zoomHtml(g, S.site, sug, st, last);
   $('zoomTitle').textContent = g.n + (g.bula ? '' : ' (só com orientação médica)');
   $('siteName').textContent = S.site ? siteName(S.site) : 'escolha a região e toque no ponto';
-  $('useSug').textContent = `Usar sugestão: ${siteName(sug)}`;
+  $('useSug').textContent = `${plan ? 'Usar o local escolhido' : 'Usar sugestão'}: ${siteName(sug)}`;
   $('useSug').hidden = S.site === sug;
   const recent = ds.slice(0, 6);
   $('hist').innerHTML = recent.length ? `<h3>Onde você aplicou nas últimas semanas</h3><ol>${recent.map((e) => `<li><button type="button" data-region="${esc(siteById[e.site]?.r || '')}">
       <i class="st-${st(e.site)}" style="background:var(--${{ last: 'last', rest: 'rest', next: 'next' }[st(e.site)] || 'avail'});border-color:var(--${{ last: 'lastst', rest: 'restst', next: 'nextst' }[st(e.site)] || 'availst'})"></i>
       <span>${esc(siteName(e.site))}<br><small>${esc(fmtDate(e.at))} · ${esc(fmtN(e.dose))} mg</small></span><small>${esc(weeksTxt(e.at))}</small></button></li>`).join('')}</ol>` : '';
+  // Tela inicial: o próximo local, o corpo para trocar e o histórico.
+  if (!homeRegion || !regionById[homeRegion]) homeRegion = siteById[sug].r;
+  const hg = regionById[homeRegion], stp = st(sug);
+  const warn = stp === 'last' ? 'Foi o local da última aplicação. Prefira outro.' : stp === 'rest' ? `Usado ${agoTxt(last[sug])}. O ideal é esperar 4 semanas no mesmo ponto.` : '';
   $('homeHist').innerHTML = `<div class="homehist"><h3>Rodízio dos locais</h3>
-    <div class="sugline"><i></i><span>Próximo local sugerido: <b>${esc(siteName(sug))}</b></span></div>
+    <div class="sugline"><i></i><span>Próximo local: <b>${esc(siteName(sug))}</b><br><small>${plan ? 'escolhido por você' : 'sugestão do app'}</small></span></div>
+    ${warn ? `<p class="hint warn">${esc(warn)}</p>` : ''}
+    ${plan && plan !== auto ? `<button type="button" class="linkbtn" data-act="auto">Voltar à sugestão do app (${esc(siteName(auto))})</button>` : ''}
+    <p class="hint" style="margin-top:8px">Quer outro lugar? Toque na região do corpo e depois no ponto.</p>
+    <div class="maps hmap"><svg viewBox="0 0 430 456" role="group" aria-label="Corpo de frente e de costas. Toque numa região para ampliar">${bodyHtml(homeRegion, sug, sug, st)}</svg>
+      <div><div class="zoomhead"><span>${esc(hg.n)}${hg.bula ? '' : ' (só com orientação médica)'}</span><small>toque no ponto</small></div>
+      <svg viewBox="0 0 ${hg.w} ${hg.h}" role="group" aria-label="Pontos da região">${zoomHtml(hg, sug, sug, st, last)}</svg></div></div>
+    ${KEY}
     ${recent.length ? `<div class="hist">${$('hist').innerHTML.replace('<h3>Onde você aplicou nas últimas semanas</h3>', '<p class="hint" style="margin:0 0 6px">Onde você aplicou nas últimas semanas</p>')}</div>` : '<p class="hint">Suas aplicações vão aparecer aqui, semana a semana.</p>'}</div>`;
 }
-$('homeHist').addEventListener('click', (e) => { const b = e.target.closest('[data-region]'); if (!b) return; if (b.dataset.region) S.region = b.dataset.region; renderMap(view()); tab('registrar'); });
+const KEY = document.querySelector('.map .key').outerHTML;
+function choosePlan(id) {
+  if (id) { settings.nextSite = id; settings.nextSiteAt = Date.now(); } else { delete settings.nextSite; delete settings.nextSiteAt; }
+  putSettings();
+  if (!S.editing && S.kind === 'dose') { S.site = null; S.region = null; }
+  renderMap(view());
+  if (id) showToast(`Próximo local: ${siteName(id)}.`);
+}
+function homePick(e) {
+  const t = e.target;
+  if (t.closest('[data-act="auto"]')) { choosePlan(null); return; }
+  const h = t.closest('.hist [data-region]');
+  if (h) { if (h.dataset.region) S.region = h.dataset.region; renderMap(view()); tab('registrar'); return; }
+  const spot = t.closest('[data-site]');
+  if (spot) { choosePlan(spot.dataset.site); $('homeHist').querySelector(`[data-site="${spot.dataset.site}"]`)?.focus(); return; }
+  const zone = t.closest('[data-region]');
+  if (zone && zone.dataset.region) { homeRegion = zone.dataset.region; renderMap(view()); }
+}
+$('homeHist').addEventListener('click', homePick);
+$('homeHist').addEventListener('keydown', (e) => { if ((e.key === 'Enter' || e.key === ' ') && e.target.closest('[data-site],[data-region]') && e.target.tagName !== 'BUTTON') { e.preventDefault(); homePick(e); } });
 function pick(t) {
   const spot = t.closest('[data-site]');
   if (spot) { S.site = S.site === spot.dataset.site ? null : spot.dataset.site; renderMap(view()); $('zoom').querySelector(`[data-site="${spot.dataset.site}"]`)?.focus(); return; }
@@ -383,7 +430,8 @@ $('form').addEventListener('submit', (e) => {
     if (!S.site) { err.textContent = 'Toque no mapa para marcar o local da aplicação.'; return; }
     Object.assign(rec, { med: $('fMed').value, dose, site: S.site, lot: $('fLot').value.trim() || undefined });
     if (!rec.lot) delete rec.lot;
-    if (settings.med !== rec.med) { settings.med = rec.med; putSettings(); }
+    if (settings.med !== rec.med) settings.med = rec.med;
+    delete settings.nextSite; delete settings.nextSiteAt; putSettings();
   } else if (S.kind === 'event') {
     Object.assign(rec, { evType: $('fEvType').value, title: $('fTitleEv').value.trim() });
     if (!rec.title && !rec.notes) { err.textContent = 'Escreva um título ou uma observação.'; return; }
