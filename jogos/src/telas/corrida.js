@@ -53,6 +53,7 @@ export function montar(area, ctl) {
   const somEl = el('button', 'botao-icone som-corrida');
   const dicaGestos = el('div', 'dica-gestos', '<b>Deslize</b> ◀ ▶ troca de faixa<br>▲ pula · ▼ cambalhota<br><b>Toque duas vezes</b> para subir no skate 🛹<br><b>Botão 🛴</b> para subir no patinete');
   dicaGestos.hidden = true;
+  let dicasMostradas = 0;
   palco.append(tela3d, tela, hud, pausaEl, decolarEl, patineteEl, avisoManobra, sairEl, somEl, dicaGestos, camada);
   area.append(palco);
   sairEl.onclick = () => ctl.sair();
@@ -894,7 +895,7 @@ export function montar(area, ctl) {
     avisoManobra.hidden = false;
     avisoManobra.classList.remove('mostra'); void avisoManobra.offsetWidth; avisoManobra.classList.add('mostra');
     clearTimeout(mostrarManobra.relogio);
-    mostrarManobra.relogio = setTimeout(() => { avisoManobra.hidden = true; }, 1300);
+    mostrarManobra.relogio = setTimeout(() => { avisoManobra.hidden = true; }, 1000);
   }
 
   const SOM = {
@@ -934,7 +935,7 @@ export function montar(area, ctl) {
     avisoAcelera.hidden = false;
     avisoAcelera.classList.remove('mostra'); void avisoAcelera.offsetWidth; avisoAcelera.classList.add('mostra');
     clearTimeout(mostrarAcelera.relogio);
-    mostrarAcelera.relogio = setTimeout(() => { avisoAcelera.hidden = true; }, 1600);
+    mostrarAcelera.relogio = setTimeout(() => { avisoAcelera.hidden = true; }, 1100);
   }
 
   function laco(agora) {
@@ -1008,9 +1009,13 @@ export function montar(area, ctl) {
     pausado = false;
     rodando = true;
     desenharHud();
-    dicaGestos.hidden = false;
-    dicaGestos.classList.remove('some'); void dicaGestos.offsetWidth; dicaGestos.classList.add('some');
-    setTimeout(() => { dicaGestos.hidden = true; }, 4200);
+    // a dica dos gestos aparece só nas duas primeiras corridas de cada vez que o jogo abre, e some rápido
+    if (dicasMostradas++ < 2) {
+      dicaGestos.hidden = false;
+      dicaGestos.classList.remove('some'); void dicaGestos.offsetWidth; dicaGestos.classList.add('some');
+      clearTimeout(dicaGestos.relogio);
+      dicaGestos.relogio = setTimeout(() => { dicaGestos.hidden = true; }, 3000);
+    }
     anterior = 0;
     ctl.status('◀ ▶ troca de faixa · ▲ pula · ▼ cambalhota', 'voce');
     requestAnimationFrame(laco);
