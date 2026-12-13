@@ -132,3 +132,26 @@ Com `npm run dev`, abre em http://localhost:4180/jogos/index.html. O ícone sai 
 | `jogos/src/som.js` | Efeitos sonoros sintetizados. |
 | `jogos/src/painel.js` | Números e gráficos da tela inicial. |
 | `jogos/src/app.js` e `jogos/src/telas/` | Telas, tabuleiros e animações. |
+
+## Diário da caneta
+
+App separado, na pasta `diario-caneta/`, para quem usa caneta injetável para emagrecimento ou diabetes (semaglutida, tirzepatida, liraglutida e outras). Na primeira vez, uma recepção pede nome, data de nascimento, sexo, altura, peso, meta, medicamento, frequência, objetivo do tratamento, médico e outras condições de saúde; tudo pode ser pulado e completado depois em Perfil.
+
+- **Abas:** Hoje (saudação, próxima aplicação, peso, caminho até a meta e rodízio dos locais), Registrar, Diário, Relatório e Perfil.
+- **Mapa do corpo:** 12 pontos no abdômen, 6 em cada coxa, 4 em cada braço e flancos e glúteos (só com orientação médica). Cada ponto mostra se foi a última aplicação, se está em repouso (usado há menos de 4 semanas) ou se é o próximo recomendado. Abaixo, a lista de onde foi cada aplicação nas últimas semanas.
+- **Perguntas do dia:** num horário escolhido, ao abrir o app, ele pergunta humor, fome, energia, refeições, água, intestino e como a pessoa comeu.
+- **Lembretes:** arquivo de agenda (iPhone, Android, Outlook) com alarme da aplicação e das perguntas do dia; dentro do Claude, também pelo Google Agenda.
+- **Relatório:** PDF em A4 para imprimir, com dados do paciente, resumo semanal com o local de cada aplicação, peso e cintura, sintomas e sinais de alerta, rotina alimentar, mapa, consultas, registro completo e espaço para o médico anotar.
+- **Sem internet e atualização:** como a Mesa de Jogos, guarda os arquivos no aparelho (`diario-caneta/sw.js`), busca a versão nova quando há internet e aceita puxar a tela para atualizar.
+- **Cópia de segurança:** em Perfil, "Salvar cópia" abre o menu de compartilhar do celular (Salvar em Arquivos, depois iCloud Drive ou Google Drive) e "Restaurar cópia" junta o arquivo sem repetir registros. O app avisa quando a última cópia tem mais de 14 dias.
+
+Com `npm run dev`, abre em http://localhost:4180/diario-caneta/index.html. Os ícones estão em `diario-caneta/icones/`. O PDF usa jsPDF e jspdf-autotable (licença MIT, em `diario-caneta/vendor/`).
+
+| Arquivo | Função |
+|---|---|
+| `diario-caneta/src/mapa.js` | Regiões e pontos do corpo, desenho do corpo, situação de cada ponto e sugestão do próximo local. |
+| `diario-caneta/src/dados.js` | Medicamentos, sintomas, perguntas do dia, idade, cópia de segurança e números do relatório. |
+| `diario-caneta/src/lembretes.js` | Datas dos lembretes e arquivo de agenda. |
+| `diario-caneta/src/relatorio.js` | Monta o PDF em A4. |
+| `diario-caneta/src/app.js` | Telas, abas, recepção, registro, diário e cópia. |
+| `diario-caneta/sw.js` | Guarda os arquivos no aparelho para funcionar sem internet. |
