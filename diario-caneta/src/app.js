@@ -615,8 +615,11 @@ $('pPer').onchange = renderPrev;
 
 const loadScript = (src) => new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = ok; s.onerror = () => no(new Error('lib')); document.head.appendChild(s); });
 async function libs() {
-  if (!window.jspdf) await loadScript('vendor/jspdf.umd.min.js');
-  if (!window.jspdf_autotable && !window.jspdf.jsPDF.API.autoTable) await loadScript('vendor/jspdf.plugin.autotable.min.js');
+  // No app instalado, as bibliotecas vêm da pasta vendor (funciona sem internet); no Claude, do endereço público.
+  const src = inClaude ? { pdf: 'https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js', tab: 'https://cdn.jsdelivr.net/npm/jspdf-autotable@5.0.8/dist/jspdf.plugin.autotable.min.js' }
+    : { pdf: 'vendor/jspdf.umd.min.js', tab: 'vendor/jspdf.plugin.autotable.min.js' };
+  if (!window.jspdf) await loadScript(src.pdf);
+  if (!window.jspdf_autotable && !window.jspdf.jsPDF.API.autoTable) await loadScript(src.tab);
   return { jsPDF: window.jspdf.jsPDF, autoTable: (doc, o) => (window.jspdf_autotable?.autoTable ? window.jspdf_autotable.autoTable(doc, o) : doc.autoTable(o)) };
 }
 // Mapa do relatório: o corpo com a quantidade de aplicações em cada região.
