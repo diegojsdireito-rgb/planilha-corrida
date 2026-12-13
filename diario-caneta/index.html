@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diário da caneta</title>
+<meta name="claude:search" content="Diário pessoal para registrar aplicações de canetas injetáveis para emagrecimento. A pessoa anota data, medicamento, dose e o local da aplicação tocando num mapa do corpo (frente e costas), além de sintomas com intensidade, peso e observações. Mostra a próxima aplicação, o intervalo entre doses, o rodízio de locais e os sintomas mais frequentes. Parecido com um app de diário de tratamento ou rastreador de medicação.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1f22);--ink:light-dark(#0d2326,#e8f3f2);--mute:light-dark(#4f6a6c,#9bb5b4);
+--band:light-dark(#0f5c63,#0c4247);--bandink:#f2fbfa;--sand:light-dark(#f4f0e7,#122b2e);
+--line:light-dark(#d6e0df,#24403f);--coral:#ff5a4e;--coralink:light-dark(#c9362b,#ff7a70);
+--skin:light-dark(#dfe9e8,#1f3d40);--card:light-dark(#ffffff,#0f2629);--teal:light-dark(#0f5c63,#5fc4c9)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Outfit,system-ui,sans-serif;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--coral);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 clamp(16px,3vw,32px)}
+header{background:var(--band);color:var(--bandink);padding:22px 0 26px}
+header h1{font-size:clamp(32px,5vw,46px);font-weight:700}
+header p{margin:6px 0 18px;opacity:.85;max-width:60ch}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,200px),1fr));gap:12px}
+.stat{background:rgba(255,255,255,.09);border-radius:14px;padding:12px 14px}
+.stat small{display:block;opacity:.8;font-size:13px}
+.stat b{display:block;font-family:Outfit,sans-serif;font-size:26px;font-weight:600;line-height:1.15}
+.stat span{font-size:14px;opacity:.9}
+.stat.alert b{color:#ffb3ad}
+.stat select{background:transparent;border:1px solid rgba(255,255,255,.4);border-radius:8px;padding:2px 6px;font-size:14px;color:var(--bandink)}
+.stat select option{color:#0d2326}
+main{padding:24px 0 40px}
+.grid{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:28px;align-items:start}
+@media(max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+.panel{background:var(--sand);border-radius:18px;padding:18px}
+h2{font-size:24px;font-weight:600;margin-bottom:12px}
+.seg{display:inline-flex;background:var(--bg);border:1px solid var(--line);border-radius:999px;padding:3px;gap:3px;flex-wrap:wrap}
+.seg button{border:0;background:none;border-radius:999px;padding:9px 16px;min-height:44px;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--band);color:var(--bandink)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin-top:14px}
+label{display:block;font-size:14px;font-weight:600;color:var(--mute)}
+input,select,textarea{display:block;width:100%;margin-top:4px;font-size:16px;padding:10px 12px;min-height:44px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+textarea{min-height:70px;resize:vertical}
+.map{margin-top:16px;background:var(--bg);border-radius:14px;padding:10px 8px 6px}
+.map svg{display:block;width:100%;max-height:440px}
+.fig{fill:var(--skin)}
+.site{cursor:pointer}
+.site circle.dot{stroke:var(--teal);stroke-width:2.5;fill:var(--bg);transition:r .15s}
+.site.recent circle.dot{fill:var(--coral);stroke:var(--coral)}
+.site.old circle.dot{fill:var(--teal)}
+.site.sel circle.dot{stroke:var(--ink);stroke-width:4}
+.site .ring{fill:none;stroke:var(--coral);stroke-width:2;stroke-dasharray:4 3}
+.site:hover circle.dot,.site:focus-visible circle.dot{r:12}
+.site:focus{outline:none}
+.site text{font-size:9.5px;fill:var(--mute);font-weight:600;pointer-events:none}
+.figlbl{font:600 13px Outfit,sans-serif;fill:var(--mute)}
+.navel{fill:var(--mute)}
+.mapinfo{display:flex;flex-wrap:wrap;gap:6px 16px;justify-content:space-between;font-size:14px;padding:4px 6px}
+.mapinfo b{color:var(--ink)}
+.key{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--mute);padding:2px 6px 4px}
+.key i{display:inline-block;width:11px;height:11px;border-radius:50%;vertical-align:-1px;margin-right:4px;border:2px solid var(--teal)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 13px;min-height:44px;font-size:15px}
+.chip[data-l="1"]{background:light-dark(#ffe4e1,#3a2422);border-color:#ffb3ad}
+.chip[data-l="2"]{background:light-dark(#ffc1bb,#5a2c28);border-color:var(--coral)}
+.chip[data-l="3"]{background:var(--coral);border-color:var(--coral);color:#fff}
+.chip em{font-style:normal;font-size:12px;margin-left:6px;opacity:.85}
+.hint{font-size:13px;color:var(--mute);margin:4px 0 0}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center}
+.btn{border:0;border-radius:12px;padding:12px 20px;min-height:44px;font-weight:600;background:var(--coral);color:#fff}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.err{color:var(--coralink);font-weight:600;font-size:14px}
+.tl-head{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.tl-head h2{margin:0}
+.bars{margin:0 0 18px}
+.bars h3{font-size:16px;font-weight:600;margin-bottom:8px}
+.bar{display:grid;grid-template-columns:8.5em minmax(0,1fr) 2.2em;gap:8px;align-items:center;font-size:14px;margin:5px 0}
+.bar div{background:var(--sand);border-radius:6px;height:14px}
+.bar div span{display:block;height:100%;border-radius:6px;background:var(--coral)}
+.bar b{text-align:right}
+.sample{background:light-dark(#fff3d6,#3a3115);border-radius:10px;padding:8px 12px;font-size:14px;margin-bottom:12px}
+.entry{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-bottom:10px}
+.entry.dose{border-left:5px solid var(--teal)}
+.entry.diary{border-left:5px solid var(--coral)}
+.e-top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.e-date{font-family:Outfit,sans-serif;font-weight:600;font-size:18px}
+.e-kind{font-size:13px;color:var(--mute)}
+.e-main{margin:6px 0 0;font-size:15px}
+.badge{display:inline-block;font-size:13px;font-weight:600;border-radius:999px;padding:2px 9px;background:var(--sand)}
+.badge.late{background:var(--coral);color:#fff}
+.e-sym{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.e-sym span{font-size:13px;border-radius:999px;padding:3px 10px;background:light-dark(#ffe4e1,#3a2422)}
+.e-sym span.l3{background:var(--coral);color:#fff}
+.e-notes{margin:8px 0 0;font-size:15px;color:var(--mute);white-space:pre-wrap}
+.e-act{display:flex;gap:8px;margin-top:10px}
+.e-act button{border:1px solid var(--line);background:none;border-radius:10px;padding:6px 14px;min-height:40px;font-size:14px}
+.e-act button.danger{color:var(--coralink)}
+.empty{color:var(--mute);padding:20px 0}
+footer{border-top:1px solid var(--line);padding:16px 0 28px;font-size:14px;color:var(--mute)}
+.toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:12px;display:none;gap:12px;align-items:center;z-index:9;max-width:calc(100% - 32px)}
+.toast.on{display:flex}
+.toast button{background:none;border:0;color:var(--coral);font-weight:700;min-height:40px}
+#csvBox{display:none;margin-top:10px;font-size:13px;min-height:120px}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Diário da caneta</h1>
+    <p>Registre cada aplicação, o local no corpo e como você se sentiu. O mapa sugere o próximo local para manter o rodízio.</p>
+    <div class="stats" id="stats"></div>
+  </div>
+</header>
+
+<main class="wrap">
+  <div class="grid">
+    <section class="panel" aria-labelledby="fTitle">
+      <h2 id="fTitle">Novo registro</h2>
+      <div class="seg" role="group" aria-label="Tipo de registro">
+        <button type="button" id="kDose" aria-pressed="true">Aplicação</button>
+        <button type="button" id="kDiary" aria-pressed="false">Só sintomas / diário</button>
+      </div>
+      <form id="form" novalidate>
+        <div class="row">
+          <label>Data e hora<input type="datetime-local" id="fAt" required></label>
+          <label class="doseOnly">Medicamento<select id="fMed"></select></label>
+          <label class="doseOnly">Dose (mg)<select id="fDose"></select></label>
+          <label class="doseOnly" id="customWrap" hidden>Dose digitada (mg)<input id="fDoseC" inputmode="decimal" placeholder="ex.: 0,75"></label>
+        </div>
+
+        <div class="map doseOnly">
+          <div class="mapinfo">
+            <span>Local: <b id="siteName">toque num ponto do corpo</b></span>
+            <span id="suggest"></span>
+          </div>
+          <svg id="body" viewBox="0 0 420 440" role="group" aria-label="Mapa do corpo com locais de aplicação"></svg>
+          <div class="key">
+            <span><i></i>ainda não usado</span>
+            <span><i style="background:var(--coral);border-color:var(--coral)"></i>usado nos últimos 14 dias</span>
+            <span><i style="background:var(--teal)"></i>usado há mais tempo</span>
+          </div>
+        </div>
+
+        <div style="margin-top:16px">
+          <label id="symLbl">Sintomas</label>
+          <div class="chips" id="chips" role="group" aria-labelledby="symLbl"></div>
+          <p class="hint">Toque para marcar: leve → moderado → forte → desmarcar.</p>
+        </div>
+
+        <div class="row">
+          <label>Peso (kg, opcional)<input id="fW" inputmode="decimal" placeholder="ex.: 88,4"></label>
+        </div>
+        <label style="margin-top:12px">Observações<textarea id="fNotes" placeholder="Alimentação, hidratação, humor, o que ajudou…"></textarea></label>
+
+        <div class="actions">
+          <button class="btn" type="submit" id="saveBtn">Salvar registro</button>
+          <button class="btn ghost" type="button" id="cancelBtn" hidden>Cancelar edição</button>
+          <span class="err" id="err" role="alert"></span>
+        </div>
+      </form>
+    </section>
+
+    <section aria-labelledby="tlTitle">
+      <div class="tl-head">
+        <h2 id="tlTitle">Diário</h2>
+        <div class="seg" role="group" aria-label="Filtrar">
+          <button type="button" data-f="all" aria-pressed="true">Tudo</button>
+          <button type="button" data-f="dose" aria-pressed="false">Aplicações</button>
+          <button type="button" data-f="diary" aria-pressed="false">Sintomas</button>
+        </div>
+      </div>
+      <div class="bars" id="bars"></div>
+      <div id="list"></div>
+      <div class="actions">
+        <button class="btn ghost" type="button" id="csvBtn">Copiar tudo (planilha)</button>
+      </div>
+      <textarea id="csvBox" readonly aria-label="Registros em formato de planilha"></textarea>
+    </section>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap">
+    <p id="status">Salvando neste navegador.</p>
+    <p>Este diário ajuda a organizar suas informações e não substitui a orientação do seu médico. Sintomas fortes ou persistentes (dor abdominal intensa, vômitos contínuos, sinais de desidratação) pedem contato com um profissional de saúde.</p>
+  </div>
+</footer>
+
+<div class="toast" id="toast" role="status"><span id="toastMsg"></span><button type="button" id="undoBtn">Desfazer</button></div>
+
+<script>
+{
+const MEDS={
+  'Semaglutida (Ozempic / Wegovy)':[0.25,0.5,1,1.7,2,2.4],
+  'Tirzepatida (Mounjaro)':[2.5,5,7.5,10,12.5,15],
+  'Liraglutida (Saxenda / Victoza)':[0.6,1.2,1.8,2.4,3],
+  'Outro':[]
+};
+const SYM=['Náusea','Vômito','Diarreia','Prisão de ventre','Azia / refluxo','Dor abdominal','Arroto / gases','Dor de cabeça','Cansaço','Tontura','Falta de apetite','Reação no local'];
+const LV=['','leve','moderado','forte'];
+const SITES=[
+  {id:'abd-sd',n:'Abdômen superior direito',x:84,y:150,t:'SD'},
+  {id:'abd-se',n:'Abdômen superior esquerdo',x:116,y:150,t:'SE'},
+  {id:'abd-id',n:'Abdômen inferior direito',x:84,y:184,t:'ID'},
+  {id:'abd-ie',n:'Abdômen inferior esquerdo',x:116,y:184,t:'IE'},
+  {id:'coxa-d',n:'Coxa direita',x:82,y:272,t:'Coxa D'},
+  {id:'coxa-e',n:'Coxa esquerda',x:118,y:272,t:'Coxa E'},
+  {id:'braco-e',n:'Braço esquerdo (parte de trás)',x:268,y:135,t:'Braço E'},
+  {id:'braco-d',n:'Braço direito (parte de trás)',x:372,y:135,t:'Braço D'}
+];
+const siteById=Object.fromEntries(SITES.map(s=>[s.id,s]));
+const DAY=864e5, LS='diario-caneta-v1';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const localStr=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+const fmtDate=s=>new Date(s).toLocaleDateString('pt-BR',{weekday:'short',day:'2-digit',month:'2-digit'});
+const fmtTime=s=>new Date(s).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'});
+const num=v=>{const n=parseFloat(String(v).replace(',','.'));return isFinite(n)?n:null};
+const fmtN=n=>String(n).replace('.',',');
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+
+let entries=[], settings={freq:7,med:Object.keys(MEDS)[0]}, mode='local', col=null;
+let S={kind:'dose',site:null,sym:{},editing:null}, filter='all', lastDeleted=null, toastT=0;
+
+/* ---------- armazenamento ---------- */
+function loadLocal(){try{const d=JSON.parse(localStorage.getItem(LS)||'{}');entries=Array.isArray(d.entries)?d.entries:[];settings=Object.assign(settings,d.settings||{})}catch(e){}}
+function saveLocal(){try{localStorage.setItem(LS,JSON.stringify({entries,settings}))}catch(e){}}
+async function put(e){
+  const i=entries.findIndex(x=>x.id===e.id); if(i>=0)entries[i]=e; else entries.push(e);
+  render();
+  if(mode==='db'){try{await col.doc(e.id).set(e)}catch(err){setStatus('Não foi possível salvar na sua conta agora. Tente de novo.')}}
+  else saveLocal();
+}
+async function del(id){
+  entries=entries.filter(x=>x.id!==id); render();
+  if(mode==='db'){try{await col.doc(id).delete()}catch(err){setStatus('Não foi possível apagar na sua conta agora.')}}
+  else saveLocal();
+}
+async function putSettings(){
+  if(mode==='db'){try{await col.doc('settings').set(Object.assign({id:'settings'},settings))}catch(e){}}
+  else saveLocal();
+}
+function setStatus(t){$('status').textContent=t}
+
+async function connect(){
+  if(!window.claude||!window.claude.use)return;
+  const timer=setTimeout(()=>{if(mode!=='db')setStatus('Salvando neste navegador (sua conta não respondeu).')},10000);
+  try{
+    const [db,user]=await Promise.all([window.claude.use('db'),window.claude.use('user')]);
+    if(!db||!user){clearTimeout(timer);return}
+    const id=await user.id();
+    col=db.collection('data/users/'+id);
+    setStatus('Conectando à sua conta…');
+    col.onSnapshot(snap=>{
+      clearTimeout(timer);
+      const cached=snap.metadata&&snap.metadata.fromCache;
+      const remote=[]; let rs=null;
+      snap.docs.forEach(d=>{const v=d.data(); if(!v)return; if(v.id==='settings')rs=v; else if(v.id)remote.push(Object.assign({},v,{symptoms:Object.assign({},v.symptoms)}))});
+      if(mode!=='db'){
+        if(cached)return;
+        const ids=new Set(remote.map(r=>r.id));
+        const pend=entries.filter(e=>!ids.has(e.id));
+        mode='db';
+        pend.forEach(e=>{remote.push(e);col.doc(e.id).set(e).catch(()=>{})});
+        if(!rs&&pend.length)col.doc('settings').set(Object.assign({id:'settings'},settings)).catch(()=>{});
+        try{localStorage.removeItem(LS)}catch(e){}
+      }
+      entries=remote; if(rs)settings=Object.assign(settings,rs);
+      setStatus('Salvo na sua conta Claude, visível só para você e em qualquer aparelho.');
+      render(true);
+    },()=>{clearTimeout(timer);setStatus('Salvando neste navegador (não foi possível ler sua conta).')});
+  }catch(e){clearTimeout(timer)}
+}
+
+/* ---------- dados derivados ---------- */
+function samples(){
+  const t=new Date(); t.setHours(20,0,0,0);
+  const d=n=>localStr(new Date(t.getTime()-n*DAY));
+  const m=Object.keys(MEDS)[0];
+  return [
+    {id:'s1',kind:'dose',at:d(23),med:m,dose:0.25,site:'abd-sd',symptoms:{'Náusea':1},weight:94.2,notes:'Primeira aplicação. Comi pouco à noite.'},
+    {id:'s2',kind:'dose',at:d(16),med:m,dose:0.25,site:'abd-se',symptoms:{},weight:93.1,notes:''},
+    {id:'s3',kind:'diary',at:d(15),symptoms:{'Náusea':2,'Falta de apetite':1},notes:'Enjoo pela manhã, melhorou com chá de gengibre.'},
+    {id:'s4',kind:'dose',at:d(6),med:m,dose:0.5,site:'coxa-d',symptoms:{'Prisão de ventre':1,'Cansaço':1},weight:92.0,notes:'Subi a dose.'},
+    {id:'s5',kind:'diary',at:d(4),symptoms:{'Prisão de ventre':2},notes:'Aumentar água e fibras.'}
+  ];
+}
+const view=()=>entries.length?entries:samples();
+const byDate=a=>a.slice().sort((x,y)=>y.at<x.at?-1:y.at>x.at?1:0);
+const doses=a=>byDate(a.filter(e=>e.kind==='dose'));
+
+function siteUse(list){
+  const last={};
+  doses(list).forEach(e=>{if(e.site&&!last[e.site])last[e.site]=e.at});
+  return last;
+}
+function suggestSite(list){
+  const last=siteUse(list);
+  const never=SITES.find(s=>!last[s.id]);
+  if(never)return never.id;
+  return SITES.slice().sort((a,b)=>last[a.id]<last[b.id]?-1:1)[0].id;
+}
+
+/* ---------- render ---------- */
+function renderStats(list){
+  const ds=doses(list), now=Date.now(), f=settings.freq;
+  let next='—', nextSub='Registre a primeira aplicação', alert=false;
+  if(ds[0]){
+    const nt=new Date(ds[0].at).getTime()+f*DAY;
+    const days=Math.round((new Date(new Date(nt).toDateString())-new Date(new Date().toDateString()))/DAY);
+    next=days>1?`em ${days} dias`:days===1?'amanhã':days===0?'hoje':`atrasada ${-days} ${days===-1?'dia':'dias'}`;
+    alert=days<0;
+    nextSub=new Date(nt).toLocaleDateString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit'});
+  }
+  const last=ds[0];
+  const w=byDate(list.filter(e=>num(e.weight)!=null));
+  let wTxt='—',wSub='Anote o peso quando quiser';
+  if(w[0]){wTxt=fmtN(num(w[0].weight))+' kg';if(w.length>1){const dlt=num(w[0].weight)-num(w[w.length-1].weight);wSub=`${dlt<=0?'':'+'}${fmtN(dlt.toFixed(1))} kg desde ${fmtDate(w[w.length-1].at)}`}else wSub='primeiro registro'}
+  $('stats').innerHTML=`
+    <div class="stat${alert?' alert':''}"><small>Próxima aplicação</small><b>${esc(next)}</b><span>${esc(nextSub)}</span></div>
+    <div class="stat"><small>Última aplicação</small><b>${last?esc(fmtN(last.dose)+' mg'):'—'}</b><span>${last?esc(fmtDate(last.at)+' · '+(siteById[last.site]?.n||'local não informado')):'Nenhuma ainda'}</span></div>
+    <div class="stat"><small>Peso</small><b>${esc(wTxt)}</b><span>${esc(wSub)}</span></div>
+    <div class="stat"><small>Aplicações registradas</small><b>${ds.length}</b><span><label style="color:inherit;font-weight:400;display:inline">Frequência <select id="freq" style="display:inline;width:auto;min-height:0;margin:0">
+      ${[[7,'semanal'],[1,'diária'],[14,'a cada 14 dias']].map(([v,t])=>`<option value="${v}"${v==f?' selected':''}>${t}</option>`).join('')}
+    </select></label></span></div>`;
+  $('freq').onchange=e=>{settings.freq=+e.target.value;putSettings();render()};
+}
+
+function bodyShape(ox,back){
+  const g=`<g transform="translate(${ox},0)" class="fig">
+    <circle cx="100" cy="40" r="22"/>
+    <rect x="91" y="58" width="18" height="20" rx="6"/>
+    <path d="M62 82 Q100 70 138 82 L142 140 Q135 178 139 216 L61 216 Q65 178 58 140 Z"/>
+    <circle cx="57" cy="94" r="14"/><circle cx="143" cy="94" r="14"/>
+    <rect x="38" y="88" width="21" height="136" rx="10"/><rect x="141" y="88" width="21" height="136" rx="10"/>
+    <circle cx="48.5" cy="230" r="9"/><circle cx="151.5" cy="230" r="9"/>
+    <rect x="65" y="200" width="33" height="200" rx="15"/><rect x="102" y="200" width="33" height="200" rx="15"/>
+    <ellipse cx="80" cy="404" rx="16" ry="8"/><ellipse cx="120" cy="404" rx="16" ry="8"/>
+  </g>`;
+  const extra=back?`<path d="M${ox+100} 88 L${ox+100} 205" stroke="var(--bg)" stroke-width="2"/>`:`<circle class="navel" cx="100" cy="167" r="3"/>`;
+  return g+extra+`<text class="figlbl" x="${ox+100}" y="432" text-anchor="middle">${back?'Costas':'Frente'}</text>`;
+}
+function renderMap(list){
+  const last=siteUse(list), sug=suggestSite(list), now=Date.now();
+  const html=bodyShape(0,false)+bodyShape(220,true)+SITES.map(s=>{
+    const lu=last[s.id], age=lu?(now-new Date(lu))/DAY:null;
+    const cls=['site',lu?(age<=14?'recent':'old'):'',S.site===s.id?'sel':''].join(' ');
+    const ly=s.y+21;
+    return `<g class="${cls}" data-site="${s.id}" tabindex="0" role="button" aria-pressed="${S.site===s.id}" aria-label="${esc(s.n)}${lu?', usado em '+esc(fmtDate(lu)):', ainda não usado'}">
+      <title>${esc(s.n)}${lu?' · último uso '+esc(fmtDate(lu)):''}</title>
+      <circle cx="${s.x}" cy="${s.y}" r="22" fill="transparent"/>
+      ${s.id===sug&&S.kind==='dose'?`<circle class="ring" cx="${s.x}" cy="${s.y}" r="15"/>`:''}
+      <circle class="dot" cx="${s.x}" cy="${s.y}" r="9"/>
+      <text x="${s.x}" y="${ly}" text-anchor="middle">${esc(s.t)}</text></g>`;
+  }).join('');
+  $('body').innerHTML=html;
+  $('siteName').textContent=S.site?siteById[S.site].n:'toque num ponto do corpo';
+  const lu=last[sug];
+  $('suggest').innerHTML=`Sugestão de rodízio: <b>${esc(siteById[sug].n)}</b>${lu?' (último uso '+esc(fmtDate(lu))+')':''}`;
+}
+
+function renderChips(){
+  $('chips').innerHTML=SYM.map(n=>{const l=S.sym[n]||0;return `<button type="button" class="chip" data-s="${esc(n)}" data-l="${l}" aria-pressed="${l>0}">${esc(n)}${l?`<em>${LV[l]}</em>`:''}</button>`}).join('');
+}
+
+function renderBars(list){
+  const since=Date.now()-30*DAY, c={};
+  list.forEach(e=>{if(new Date(e.at)>=since)Object.keys(e.symptoms||{}).forEach(k=>{if(e.symptoms[k])c[k]=(c[k]||0)+1})});
+  const top=Object.entries(c).sort((a,b)=>b[1]-a[1]).slice(0,6);
+  if(!top.length){$('bars').innerHTML='';return}
+  const max=top[0][1];
+  $('bars').innerHTML=`<h3>Sintomas mais frequentes nos últimos 30 dias</h3>`+top.map(([k,v])=>`<div class="bar"><span>${esc(k)}</span><div><span style="width:${v/max*100}%"></span></div><b>${v}×</b></div>`).join('');
+}
+
+function renderList(list){
+  const all=byDate(list), ds=doses(list), f=settings.freq;
+  const items=all.filter(e=>filter==='all'||e.kind===filter);
+  const isSample=!entries.length;
+  let h=isSample?`<p class="sample">Registros de exemplo para você ver como fica. Eles somem quando você salvar o primeiro registro.</p>`:'';
+  if(!items.length)h+=`<p class="empty">Nenhum registro neste filtro.</p>`;
+  h+=items.map(e=>{
+    const sym=Object.entries(e.symptoms||{}).filter(([,l])=>l);
+    let interval='';
+    if(e.kind==='dose'){
+      const i=ds.findIndex(x=>x.id===e.id), prev=ds[i+1];
+      if(prev){
+        const d=Math.round((new Date(e.at)-new Date(prev.at))/DAY), late=d-f;
+        interval=late>0?`<span class="badge late">${d} dias após a anterior · ${late} de atraso</span>`:`<span class="badge">${d} ${d===1?'dia':'dias'} após a anterior</span>`;
+      }
+    }
+    return `<article class="entry ${e.kind}">
+      <div class="e-top"><span class="e-date">${esc(fmtDate(e.at))} <span class="e-kind">${esc(fmtTime(e.at))}</span></span>
+      <span class="e-kind">${e.kind==='dose'?'Aplicação':'Diário'}</span></div>
+      ${e.kind==='dose'?`<p class="e-main"><b>${esc(fmtN(e.dose))} mg</b> · ${esc(e.med)} · ${esc(siteById[e.site]?.n||'local não informado')}</p>`:''}
+      ${interval?`<p class="e-main">${interval}</p>`:''}
+      ${num(e.weight)!=null?`<p class="e-main">Peso: ${esc(fmtN(num(e.weight)))} kg</p>`:''}
+      ${sym.length?`<div class="e-sym">${sym.map(([k,l])=>`<span class="l${l}">${esc(k)} · ${LV[l]}</span>`).join('')}</div>`:''}
+      ${e.notes?`<p class="e-notes">${esc(e.notes)}</p>`:''}
+      ${isSample?'':`<div class="e-act"><button type="button" data-edit="${esc(e.id)}">Editar</button><button type="button" class="danger" data-del="${esc(e.id)}">Apagar</button></div>`}
+    </article>`;
+  }).join('');
+  $('list').innerHTML=h;
+}
+
+function render(){
+  const list=view();
+  renderStats(list); renderMap(list); renderChips(); renderBars(list); renderList(list);
+}
+
+/* ---------- formulário ---------- */
+function fillDoses(med,val){
+  const opts=MEDS[med]||[];
+  $('fDose').innerHTML=opts.map(d=>`<option value="${d}">${fmtN(d)} mg</option>`).join('')+`<option value="c">Outra dose…</option>`;
+  if(val!=null&&opts.includes(+val))$('fDose').value=String(val);
+  else if(val!=null){$('fDose').value='c';$('fDoseC').value=fmtN(val)}
+  else{
+    const lastSame=doses(entries).find(e=>e.med===med);
+    if(lastSame&&opts.includes(+lastSame.dose))$('fDose').value=String(lastSame.dose);
+    else if(!opts.length)$('fDose').value='c';
+  }
+  $('customWrap').hidden=$('fDose').value!=='c';
+}
+function setKind(k){
+  S.kind=k;
+  $('kDose').setAttribute('aria-pressed',k==='dose');$('kDiary').setAttribute('aria-pressed',k==='diary');
+  document.querySelectorAll('.doseOnly').forEach(el=>el.hidden=k!=='dose');
+  if(k==='dose')$('customWrap').hidden=$('fDose').value!=='c';
+  renderMap(view());
+}
+function resetForm(){
+  S={kind:S.kind,site:null,sym:{},editing:null};
+  $('form').reset(); $('fAt').value=localStr(new Date());
+  $('fMed').value=settings.med in MEDS?settings.med:Object.keys(MEDS)[0];
+  fillDoses($('fMed').value);
+  $('fTitle').textContent='Novo registro'; $('saveBtn').textContent='Salvar registro'; $('cancelBtn').hidden=true; $('err').textContent='';
+  setKind(S.kind); renderChips();
+}
+function editEntry(id){
+  const e=entries.find(x=>x.id===id); if(!e)return;
+  S={kind:e.kind,site:e.site||null,sym:Object.assign({},e.symptoms),editing:id};
+  $('fAt').value=e.at; $('fW').value=num(e.weight)!=null?fmtN(num(e.weight)):''; $('fNotes').value=e.notes||'';
+  if(e.kind==='dose'){$('fMed').value=e.med in MEDS?e.med:'Outro';fillDoses($('fMed').value,e.dose)}
+  $('fTitle').textContent='Editar registro'; $('saveBtn').textContent='Salvar alterações'; $('cancelBtn').hidden=false; $('err').textContent='';
+  setKind(e.kind); renderChips();
+  $('fTitle').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+}
+
+$('fMed').innerHTML=Object.keys(MEDS).map(m=>`<option>${esc(m)}</option>`).join('');
+$('fMed').onchange=e=>fillDoses(e.target.value);
+$('fDose').onchange=e=>{$('customWrap').hidden=e.target.value!=='c'};
+$('kDose').onclick=()=>setKind('dose');
+$('kDiary').onclick=()=>setKind('diary');
+$('cancelBtn').onclick=resetForm;
+
+function pickSite(t){const g=t.closest('[data-site]');if(!g)return;S.site=S.site===g.dataset.site?null:g.dataset.site;renderMap(view());const n=$('body').querySelector(`[data-site="${S.site||g.dataset.site}"]`);n&&n.focus()}
+$('body').addEventListener('click',e=>pickSite(e.target));
+$('body').addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();pickSite(e.target)}});
+
+$('chips').addEventListener('click',e=>{
+  const b=e.target.closest('[data-s]');if(!b)return;
+  const n=b.dataset.s,l=((S.sym[n]||0)+1)%4;
+  if(l)S.sym[n]=l;else delete S.sym[n];
+  b.dataset.l=l;b.setAttribute('aria-pressed',l>0);b.innerHTML=esc(n)+(l?`<em>${LV[l]}</em>`:'');
+});
+
+$('form').addEventListener('submit',e=>{
+  e.preventDefault();
+  const at=$('fAt').value, err=$('err');
+  if(!at){err.textContent='Informe a data e a hora.';return}
+  const w=$('fW').value.trim();
+  if(w&&num(w)==null){err.textContent='Peso inválido.';return}
+  const rec={id:S.editing||uid(),kind:S.kind,at,symptoms:Object.assign({},S.sym),weight:w?num(w):null,notes:$('fNotes').value.trim()};
+  if(S.kind==='dose'){
+    const dose=$('fDose').value==='c'?num($('fDoseC').value):num($('fDose').value);
+    if(dose==null){err.textContent='Informe a dose.';return}
+    if(!S.site){err.textContent='Toque no mapa para marcar o local da aplicação.';return}
+    Object.assign(rec,{med:$('fMed').value,dose,site:S.site});
+    if(settings.med!==rec.med){settings.med=rec.med;putSettings()}
+  }else if(!Object.keys(rec.symptoms).length&&!rec.notes&&rec.weight==null){err.textContent='Marque um sintoma, anote o peso ou escreva uma observação.';return}
+  const prev=entries.find(x=>x.id===rec.id);
+  rec.created=prev?.created||Date.now();
+  put(rec); resetForm(); showToast(prev?'Registro atualizado.':'Registro salvo.',null);
+});
+
+/* ---------- lista ---------- */
+document.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{
+  filter=b.dataset.f;document.querySelectorAll('[data-f]').forEach(x=>x.setAttribute('aria-pressed',x===b));renderList(view());
+});
+$('list').addEventListener('click',e=>{
+  const ed=e.target.closest('[data-edit]'), dl=e.target.closest('[data-del]');
+  if(ed)editEntry(ed.dataset.edit);
+  if(dl){const rec=entries.find(x=>x.id===dl.dataset.del);if(!rec)return;lastDeleted=rec;if(S.editing===rec.id)resetForm();del(rec.id);showToast('Registro apagado.',true)}
+});
+function showToast(msg,undo){
+  $('toastMsg').textContent=msg;$('undoBtn').hidden=!undo;$('toast').classList.add('on');
+  clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('on'),undo?7000:2500);
+}
+$('undoBtn').onclick=()=>{if(lastDeleted){put(lastDeleted);lastDeleted=null}$('toast').classList.remove('on')};
+
+$('csvBtn').onclick=async()=>{
+  const q=v=>`"${String(v??'').replace(/"/g,'""')}"`;
+  const rows=[['Data','Hora','Tipo','Medicamento','Dose (mg)','Local','Sintomas','Peso (kg)','Observações']].concat(
+    byDate(entries).reverse().map(e=>[e.at.slice(0,10),e.at.slice(11,16),e.kind==='dose'?'Aplicação':'Diário',e.med||'',e.dose!=null?fmtN(e.dose):'',siteById[e.site]?.n||'',
+      Object.entries(e.symptoms||{}).filter(([,l])=>l).map(([k,l])=>k+' ('+LV[l]+')').join('; '),num(e.weight)!=null?fmtN(num(e.weight)):'',e.notes||'']));
+  const txt=rows.map(r=>r.map(q).join(';')).join('\n');
+  if(!entries.length){showToast('Ainda não há registros seus para copiar.',null);return}
+  try{await navigator.clipboard.writeText(txt);showToast('Copiado. Cole numa planilha.',null)}
+  catch(err){const b=$('csvBox');b.style.display='block';b.value=txt;b.select();showToast('Selecione o texto abaixo e copie.',null)}
+};
+
+loadLocal(); resetForm(); render(); connect();
+}
+</script>
+</body>
+</html>
