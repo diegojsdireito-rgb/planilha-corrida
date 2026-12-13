@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Diário da caneta</title>
-<meta name="claude:search" content="Diário pessoal para registrar aplicações de canetas injetáveis para emagrecimento. A pessoa anota data, medicamento, dose e o local da aplicação tocando num mapa do corpo (frente e costas), além de sintomas com intensidade, peso e observações. Mostra a próxima aplicação, o intervalo entre doses, o rodízio de locais e os sintomas mais frequentes. Parecido com um app de diário de tratamento ou rastreador de medicação.">
+<meta name="claude:search" content="Diário pessoal para registrar aplicações de canetas injetáveis para emagrecimento. A pessoa anota data, medicamento, dose e o local da aplicação tocando num mapa do corpo (frente e costas), além de sintomas com intensidade, peso e observações. Mostra a próxima aplicação, o intervalo entre doses, o rodízio de locais e os sintomas mais frequentes, cria lembretes de aplicação e de registro diário na agenda e gera um relatório em PDF para levar à consulta. Parecido com um app de diário de tratamento ou rastreador de medicação.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
@@ -104,6 +104,26 @@ footer{border-top:1px solid var(--line);padding:16px 0 28px;font-size:14px;color
 .toast.on{display:flex}
 .toast button{background:none;border:0;color:var(--coral);font-weight:700;min-height:40px}
 #csvBox{display:none;margin-top:10px;font-size:13px;min-height:120px}
+.today{display:flex;flex-direction:column;gap:8px;margin-top:16px}
+.today div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;background:var(--coral);color:#fff;border-radius:14px;padding:10px 14px;font-weight:600}
+.today div.soft{background:rgba(255,255,255,.14)}
+.today button{border:0;border-radius:10px;background:#fff;color:#0d2326;font-weight:700;padding:8px 14px;min-height:44px}
+.extras{background:var(--sand);padding:32px 0 36px;border-top:1px solid var(--line)}
+.extras .grid{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+@media(max-width:900px){.extras .grid{grid-template-columns:minmax(0,1fr)}}
+.card2{background:var(--bg);border-radius:18px;padding:18px}
+.card2 h2{margin-bottom:4px}
+.lead{margin:0 0 6px;color:var(--mute);font-size:15px}
+.check{display:flex;gap:10px;align-items:center;font-size:16px;color:var(--ink);font-weight:600;margin-top:16px}
+.check input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--teal)}
+.sub{font-family:Outfit,sans-serif;font-size:17px;font-weight:600;margin:18px 0 0}
+.btn.teal{background:var(--teal);color:var(--bg)}
+.msg{font-size:14px;margin:10px 0 0;min-height:1.2em}
+.msg.bad{color:var(--coralink);font-weight:600}
+.prev{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:10px;margin:14px 0 0}
+.prev div{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.prev small{display:block;color:var(--mute);font-size:13px}
+.prev b{font-family:Outfit,sans-serif;font-size:20px;font-weight:600}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -113,6 +133,7 @@ footer{border-top:1px solid var(--line);padding:16px 0 28px;font-size:14px;color
     <h1>Diário da caneta</h1>
     <p>Registre cada aplicação, o local no corpo e como você se sentiu. O mapa sugere o próximo local para manter o rodízio.</p>
     <div class="stats" id="stats"></div>
+    <div class="today" id="today" aria-live="polite"></div>
   </div>
 </header>
 
@@ -182,6 +203,58 @@ footer{border-top:1px solid var(--line);padding:16px 0 28px;font-size:14px;color
     </section>
   </div>
 </main>
+
+<section class="extras">
+  <div class="wrap grid">
+    <div class="card2" id="lembretes">
+      <h2>Lembretes</h2>
+      <p class="lead">Os alarmes ficam na agenda do seu celular ou no Google Agenda e tocam mesmo com este diário fechado.</p>
+
+      <p class="sub">Aplicação</p>
+      <div class="row">
+        <label id="rDayWrap">Dia da semana<select id="rDay">
+          <option value="0">Domingo</option><option value="1">Segunda</option><option value="2">Terça</option><option value="3">Quarta</option><option value="4">Quinta</option><option value="5">Sexta</option><option value="6">Sábado</option>
+        </select></label>
+        <label>Horário<input type="time" id="rTime"></label>
+        <label>Avisar<select id="rBefore">
+          <option value="0">na hora</option><option value="30">30 min antes</option><option value="60">1 hora antes</option><option value="720">12 horas antes</option>
+        </select></label>
+      </div>
+
+      <label class="check"><input type="checkbox" id="cOn"> Lembrar de registrar como estou me sentindo</label>
+      <div class="row">
+        <label>Horário<input type="time" id="cTime"></label>
+        <label>Quando<select id="cWhen">
+          <option value="daily">todos os dias</option><option value="after">nos 3 dias após cada aplicação</option>
+        </select></label>
+      </div>
+
+      <div class="actions">
+        <button class="btn" type="button" id="gcalBtn" hidden>Criar no Google Agenda</button>
+        <button class="btn teal" type="button" id="icsBtn" hidden>Baixar para a agenda do celular</button>
+      </div>
+      <p class="msg" id="remMsg"></p>
+      <p class="hint" id="remHint">O arquivo baixado (.ics) abre na agenda do iPhone, Android ou Outlook. Se mudar o horário, apague os eventos antigos na agenda e gere de novo.</p>
+    </div>
+
+    <div class="card2" id="relatorio">
+      <h2>Relatório para o médico</h2>
+      <p class="lead">Um PDF com resumo, evolução da dose e do peso, sintomas, mapa dos locais e o registro completo.</p>
+      <div class="row">
+        <label>Período<select id="pPer">
+          <option value="30">últimos 30 dias</option><option value="90" selected>últimos 90 dias</option><option value="180">últimos 6 meses</option><option value="0">todo o histórico</option>
+        </select></label>
+        <label>Nome no relatório (opcional)<input id="pName" autocomplete="name"></label>
+      </div>
+      <label style="margin-top:12px">Dúvidas para levar à consulta<textarea id="pQ" placeholder="Posso subir a dose? O enjoo de manhã é esperado?"></textarea></label>
+      <div class="prev" id="pPrev"></div>
+      <div class="actions">
+        <button class="btn" type="button" id="pdfBtn" hidden>Baixar relatório em PDF</button>
+      </div>
+      <p class="msg" id="pdfMsg"></p>
+    </div>
+  </div>
+</section>
 
 <footer>
   <div class="wrap">
@@ -261,7 +334,8 @@ async function connect(){
       const cached=snap.metadata&&snap.metadata.fromCache;
       const remote=[]; let rs=null;
       snap.docs.forEach(d=>{const v=d.data(); if(!v)return; if(v.id==='settings')rs=v; else if(v.id)remote.push(Object.assign({},v,{symptoms:Object.assign({},v.symptoms)}))});
-      if(mode!=='db'){
+      const firstLoad=mode!=='db';
+      if(firstLoad){
         if(cached)return;
         const ids=new Set(remote.map(r=>r.id));
         const pend=entries.filter(e=>!ids.has(e.id));
@@ -272,7 +346,7 @@ async function connect(){
       }
       entries=remote; if(rs)settings=Object.assign(settings,rs);
       setStatus('Salvo na sua conta Claude, visível só para você e em qualquer aparelho.');
-      render(true);
+      render(); if(firstLoad)fillRem();
     },()=>{clearTimeout(timer);setStatus('Salvando neste navegador (não foi possível ler sua conta).')});
   }catch(e){clearTimeout(timer)}
 }
@@ -328,7 +402,7 @@ function renderStats(list){
     <div class="stat"><small>Aplicações registradas</small><b>${ds.length}</b><span><label style="color:inherit;font-weight:400;display:inline">Frequência <select id="freq" style="display:inline;width:auto;min-height:0;margin:0">
       ${[[7,'semanal'],[1,'diária'],[14,'a cada 14 dias']].map(([v,t])=>`<option value="${v}"${v==f?' selected':''}>${t}</option>`).join('')}
     </select></label></span></div>`;
-  $('freq').onchange=e=>{settings.freq=+e.target.value;putSettings();render()};
+  $('freq').onchange=e=>{settings.freq=+e.target.value;$('rDayWrap').hidden=settings.freq===1;putSettings();render()};
 }
 
 function bodyShape(ox,back){
@@ -409,7 +483,7 @@ function renderList(list){
 
 function render(){
   const list=view();
-  renderStats(list); renderMap(list); renderChips(); renderBars(list); renderList(list);
+  renderStats(list); renderMap(list); renderChips(); renderBars(list); renderList(list); renderToday(); renderPrev();
 }
 
 /* ---------- formulário ---------- */
@@ -513,7 +587,265 @@ $('csvBtn').onclick=async()=>{
   catch(err){const b=$('csvBox');b.style.display='block';b.value=txt;b.select();showToast('Selecione o texto abaixo e copie.',null)}
 };
 
-loadLocal(); resetForm(); render(); connect();
+/* ---------- lembretes ---------- */
+const WD=['SU','MO','TU','WE','TH','FR','SA'];
+let dl=null, mcp=null;
+const at=(d,hm)=>{const [h,m]=(hm||'09:00').split(':').map(Number);const x=new Date(d);x.setHours(h,m,0,0);return x};
+const addDays=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const shortMed=m=>String(m||'').split(' (')[0];
+function remDefaults(){
+  if(settings.rem)return settings.rem;
+  const l=doses(entries)[0], d=l?new Date(l.at):new Date();
+  return {day:d.getDay(),time:l?l.at.slice(11,16):'09:00',before:30,cOn:true,cTime:'21:00',cWhen:'daily',gcalAt:0};
+}
+function fillRem(){
+  const r=remDefaults();
+  $('rDay').value=r.day;$('rTime').value=r.time;$('rBefore').value=r.before;$('cOn').checked=r.cOn;$('cTime').value=r.cTime;$('cWhen').value=r.cWhen;
+  $('rDayWrap').hidden=settings.freq===1;
+  $('pName').value=(settings.rep&&settings.rep.name)||'';$('pQ').value=(settings.rep&&settings.rep.q)||'';
+  gcalLabel();
+}
+function readRem(){return {day:+$('rDay').value,time:$('rTime').value||'09:00',before:+$('rBefore').value,cOn:$('cOn').checked,cTime:$('cTime').value||'21:00',cWhen:$('cWhen').value,gcalAt:remDefaults().gcalAt||0}}
+['rDay','rTime','rBefore','cOn','cTime','cWhen'].forEach(id=>$(id).addEventListener('change',()=>{settings.rem=readRem();putSettings();renderToday()}));
+let repT=0;
+['pName','pQ'].forEach(id=>$(id).addEventListener('input',()=>{clearTimeout(repT);repT=setTimeout(()=>{settings.rep={name:$('pName').value.trim(),q:$('pQ').value};putSettings()},800)}));
+
+function firstDose(r){
+  const now=new Date(), f=settings.freq, l=doses(entries)[0];
+  if(f===1){const x=at(now,r.time);return x>now?x:addDays(x,1)}
+  if(f===14&&l){let x=at(addDays(new Date(l.at),14),r.time);while(x<=now)x=addDays(x,14);return x}
+  let x=at(addDays(now,(r.day-now.getDay()+7)%7),r.time);
+  return x>now?x:addDays(x,7);
+}
+const ruleFor=d=>settings.freq===1?'FREQ=DAILY':`FREQ=WEEKLY;${settings.freq===14?'INTERVAL=2;':''}BYDAY=${WD[d.getDay()]}`;
+function plan(){
+  const r=readRem(), s=firstDose(r), l=doses(entries)[0];
+  const what=l?` · ${shortMed(l.med)} ${fmtN(l.dose)} mg`:'';
+  const ev=[{title:'Aplicar a caneta'+what,start:s,dur:15,rule:ruleFor(s),alarm:r.before,
+    text:'Hora da aplicação. Depois registre no Diário da caneta a dose, o local e como você está.'}];
+  if(r.cOn){
+    if(r.cWhen==='after'&&settings.freq!==1){
+      for(let k=1;k<=3;k++){const t=at(addDays(s,k),r.cTime);ev.push({title:'Diário: como você está?',start:t,dur:5,rule:ruleFor(t),alarm:0,text:`${k}º dia após a aplicação. Registre sintomas, peso e observações no Diário da caneta.`})}
+    }else{
+      let t=at(new Date(),r.cTime); if(t<=new Date())t=addDays(t,1);
+      ev.push({title:'Diário: como você está hoje?',start:t,dur:5,rule:'FREQ=DAILY',alarm:0,text:'Registre sintomas, peso e observações no Diário da caneta.'});
+    }
+  }
+  return ev;
+}
+const icsD=d=>`${d.getFullYear()}${pad(d.getMonth()+1)}${pad(d.getDate())}T${pad(d.getHours())}${pad(d.getMinutes())}00`;
+const icsT=s=>String(s).replace(/\\/g,'\\\\').replace(/([,;])/g,'\\$1').replace(/\n/g,'\\n');
+function ics(ev){
+  const st=new Date().toISOString().replace(/[-:]/g,'').slice(0,15)+'Z';
+  return ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Diario da caneta//PT-BR','CALSCALE:GREGORIAN','METHOD:PUBLISH',
+    ...ev.flatMap((e,i)=>['BEGIN:VEVENT',`UID:${uid()}-${i}@diario-caneta`,`DTSTAMP:${st}`,`DTSTART:${icsD(e.start)}`,`DURATION:PT${e.dur}M`,`RRULE:${e.rule}`,
+      `SUMMARY:${icsT(e.title)}`,`DESCRIPTION:${icsT(e.text)}`,'BEGIN:VALARM','ACTION:DISPLAY',`DESCRIPTION:${icsT(e.title)}`,`TRIGGER:-PT${e.alarm}M`,'END:VALARM','END:VEVENT']),
+    'END:VCALENDAR'].join('\r\n')+'\r\n';
+}
+function msg(id,t,bad){const m=$(id);m.textContent=t;m.classList.toggle('bad',!!bad)}
+function gcalLabel(){
+  const g=remDefaults().gcalAt;
+  $('gcalBtn').textContent=g?'Criar de novo no Google Agenda':'Criar no Google Agenda';
+  if(g&&!$('remMsg').textContent)msg('remMsg',`Lembretes criados no Google Agenda em ${new Date(g).toLocaleDateString('pt-BR')}. Criar de novo duplica os eventos: apague os antigos lá antes.`);
+}
+const DLERR={declined:'Download cancelado.',host_unavailable:'Este app não salva arquivos. Abra o diário no navegador ou no computador para baixar.',rate_limited:'Já há um download aguardando confirmação.'};
+$('icsBtn').onclick=async()=>{
+  const ev=plan();
+  try{await dl.save({filename:'lembretes-diario-caneta.ics',data:ics(ev)});
+    msg('remMsg',`Arquivo salvo com ${ev.length} lembrete${ev.length>1?'s':''}. Abra o arquivo para adicioná-lo à sua agenda. Primeiro aviso: ${ev[0].start.toLocaleString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}.`)}
+  catch(e){msg('remMsg',DLERR[e&&e.code]||'Não foi possível salvar o arquivo agora.',true)}
+};
+const GERR={
+  needs_reauth:'Reconecte o Google Agenda em Configurações › Conectores do claude.ai e tente de novo.',
+  server_not_connected:'O Google Agenda não está conectado à sua conta. Conecte em Configurações › Conectores do claude.ai, ou use o arquivo para a agenda do celular.',
+  not_in_manifest:'O acesso ao Google Agenda não foi permitido para esta página. Use o arquivo para a agenda do celular.',
+  approval_required:'É preciso aprovar o acesso ao Google Agenda quando o Claude pedir.',
+  selection_required:'Escolha qual Google Agenda usar quando o Claude perguntar.',
+  blocked_by_policy:'O Google Agenda não está disponível aqui. Use o arquivo para a agenda do celular.'
+};
+$('gcalBtn').onclick=async()=>{
+  const ev=plan(), b=$('gcalBtn'); let ok=0;
+  b.disabled=true; msg('remMsg','Criando no Google Agenda…');
+  const iso=d=>localStr(d)+':00';
+  try{
+    for(const e of ev){
+      await mcp.callTool('Google Calendar','create_event',{summary:e.title,description:e.text,startTime:iso(e.start),endTime:iso(new Date(e.start.getTime()+e.dur*6e4)),
+        recurrenceData:['RRULE:'+e.rule],overrideReminders:[{method:'popup',minutes:e.alarm}],availability:'AVAILABILITY_FREE'},{cache:false});
+      ok++;
+    }
+    msg('remMsg',`Pronto: ${ok} lembrete${ok>1?'s':''} repetido${ok>1?'s':''} no seu Google Agenda. O primeiro é ${ev[0].start.toLocaleString('pt-BR',{weekday:'long',day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})}.`);
+  }catch(e){
+    const c=e&&e.code;
+    msg('remMsg',(ok?`${ok} de ${ev.length} criados. `:'')+(GERR[c]||'Não deu para confirmar no Google Agenda. Veja lá se os eventos apareceram antes de tentar de novo.'),true);
+  }
+  if(ok){settings.rem=Object.assign(readRem(),{gcalAt:Date.now()});putSettings();$('gcalBtn').textContent='Criar de novo no Google Agenda'}
+  b.disabled=false;
+};
+
+function renderToday(){
+  const el=$('today'); if(!entries.length){el.innerHTML='';return}
+  const out=[], ds=doses(entries), now=new Date(), today=new Date(now.toDateString()), r=remDefaults();
+  const dayDiff=a=>Math.round((new Date(new Date(a).toDateString())-today)/DAY);
+  if(ds[0]){
+    const days=dayDiff(new Date(ds[0].at).getTime()+settings.freq*DAY);
+    if(days<=0&&dayDiff(ds[0].at)!==0)out.push(['dose',days<0?`Aplicação atrasada há ${-days} ${days===-1?'dia':'dias'}.`:'Hoje é dia de aplicação.','Registrar aplicação']);
+  }
+  if(r.cOn&&now>=at(now,r.cTime)){
+    const logged=entries.some(e=>dayDiff(e.at)===0&&(e.kind==='diary'||Object.keys(e.symptoms||{}).length||e.notes));
+    let due=!logged;
+    if(due&&r.cWhen==='after'&&settings.freq!==1){const dd=ds[0]?-dayDiff(ds[0].at):0;due=dd>=1&&dd<=3}
+    if(due)out.push(['diary','Como você está hoje? Ainda não há registro de hoje.','Registrar agora']);
+  }
+  el.innerHTML=out.map(([k,t,b])=>`<div class="${k==='diary'?'soft':''}"><span>${esc(t)}</span><button type="button" data-go="${k}">${b}</button></div>`).join('');
+}
+$('today').addEventListener('click',e=>{
+  const b=e.target.closest('[data-go]');if(!b)return;
+  if(S.editing)resetForm(); setKind(b.dataset.go); $('fAt').value=localStr(new Date());
+  if(b.dataset.go==='dose'&&!S.site){S.site=suggestSite(entries);renderMap(view())}
+  $('fTitle').scrollIntoView({behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+});
+const tick=setInterval(renderToday,60000);
+
+/* ---------- relatório ---------- */
+function repData(){
+  const per=+$('pPer').value, asc=byDate(entries).reverse(), allD=asc.filter(e=>e.kind==='dose');
+  const from=per?at(addDays(new Date(),-per),'00:00'):(asc[0]?new Date(asc[0].at):new Date());
+  const list=asc.filter(e=>new Date(e.at)>=from), ds=list.filter(e=>e.kind==='dose');
+  const ints=[]; let late=0;
+  ds.forEach(e=>{const i=allD.findIndex(x=>x.id===e.id),p=allD[i-1];if(p){const d=Math.round((new Date(e.at)-new Date(p.at))/DAY);ints.push(d);if(d>settings.freq)late++}});
+  const w=list.filter(e=>num(e.weight)!=null);
+  const sym={};
+  list.forEach(e=>Object.entries(e.symptoms||{}).forEach(([k,l])=>{if(!l)return;const s=sym[k]||(sym[k]={n:0,l:[0,0,0,0],last:''});s.n++;s.l[l]++;s.last=e.at}));
+  const sites={}; ds.forEach(e=>{if(e.site)sites[e.site]=(sites[e.site]||0)+1});
+  const changes=allD.filter((e,i)=>{const p=allD[i-1];return !p||p.dose!==e.dose||p.med!==e.med});
+  const avg=ints.length?ints.reduce((a,b)=>a+b,0)/ints.length:null;
+  return {from,to:new Date(),list,ds,ints,avg,late,w,sym,sites,changes,cur:allD[allD.length-1]};
+}
+function renderPrev(){
+  if(!entries.length){$('pPrev').innerHTML='<div><small>Ainda sem registros seus</small><b>—</b></div>';return}
+  const d=repData(), wch=d.w.length>1?num(d.w[d.w.length-1].weight)-num(d.w[0].weight):null;
+  const cells=[['Aplicações',d.ds.length],['Intervalo médio',d.avg!=null?fmtN(d.avg.toFixed(1))+' dias':'—'],['Com atraso',d.late],
+    ['Peso no período',wch!=null?(wch>0?'+':'')+fmtN(wch.toFixed(1))+' kg':'—'],['Sintomas anotados',Object.values(d.sym).reduce((a,s)=>a+s.n,0)]];
+  $('pPrev').innerHTML=cells.map(([k,v])=>`<div><small>${k}</small><b>${esc(v)}</b></div>`).join('');
+}
+$('pPer').onchange=renderPrev;
+
+const LIBS=['https://cdn.jsdelivr.net/npm/jspdf@4.2.1/dist/jspdf.umd.min.js','https://cdn.jsdelivr.net/npm/jspdf-autotable@5.0.8/dist/jspdf.plugin.autotable.min.js'];
+const loadScript=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('lib'));document.head.appendChild(s)});
+async function libs(){
+  if(!window.jspdf)await loadScript(LIBS[0]);
+  if(!window.jspdf_autotable&&!window.jspdf.jsPDF.API.autoTable)await loadScript(LIBS[1]);
+  return window.jspdf.jsPDF;
+}
+function mapPng(counts){
+  const svg=`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 420 440" width="840" height="880"><style>.fig{fill:#dfe9e8}.figlbl{font:600 13px sans-serif;fill:#4f6a6c}.navel{fill:#4f6a6c}</style><rect width="420" height="440" fill="#fff"/>`+
+    (bodyShape(0,false)+bodyShape(220,true)).replace('var(--bg)','#fff')+
+    SITES.map(s=>{const n=counts[s.id]||0;return `<circle cx="${s.x}" cy="${s.y}" r="${n?12:7}" fill="${n?'#ff5a4e':'#fff'}" stroke="${n?'#ff5a4e':'#0f5c63'}" stroke-width="2"/>`+
+      (n?`<text x="${s.x}" y="${s.y+4.5}" text-anchor="middle" font-family="sans-serif" font-size="12" font-weight="700" fill="#fff">${n}</text>`:'')}).join('')+'</svg>';
+  return new Promise((ok,no)=>{const img=new Image();img.onload=()=>{const c=document.createElement('canvas');c.width=840;c.height=880;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,840,880);x.drawImage(img,0,0,840,880);try{ok(c.toDataURL('image/png'))}catch(e){no(e)}};img.onerror=no;img.src='data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)});
+}
+async function buildPdf(){
+  const J=await libs(), d=repData(), doc=new J({unit:'mm',format:'a4'});
+  const AT=o=>window.jspdf_autotable&&window.jspdf_autotable.autoTable?window.jspdf_autotable.autoTable(doc,o):doc.autoTable(o);
+  const W=210,M=16,teal=[15,92,99],coral=[255,90,78],ink=[13,35,38],mute=[85,105,107],line=[214,224,223];
+  const fd=x=>new Date(x).toLocaleDateString('pt-BR');
+  const name=$('pName').value.trim(), q=$('pQ').value.trim();
+  let y;
+  const need=h=>{if(y+h>282){doc.addPage();y=18}};
+  const title=t=>{need(14);doc.setFont('helvetica','bold');doc.setFontSize(12.5);doc.setTextColor(...teal);doc.text(t,M,y);y+=4};
+  const tbl={theme:'grid',styles:{fontSize:8.5,cellPadding:1.8,textColor:ink,lineColor:line,lineWidth:.2},headStyles:{fillColor:teal,textColor:255,fontStyle:'bold'},margin:{left:M,right:M}};
+  const after=()=>{y=doc.lastAutoTable.finalY+9};
+
+  doc.setFillColor(...teal);doc.rect(0,0,W,32,'F');
+  doc.setTextColor(255);doc.setFont('helvetica','bold');doc.setFontSize(19);doc.text('Relatório de acompanhamento',M,14);
+  doc.setFont('helvetica','normal');doc.setFontSize(10);
+  doc.text('Aplicações de caneta injetável'+(name?'  ·  '+name:''),M,21);
+  doc.text(`Período: ${fd(d.from)} a ${fd(d.to)}    ·    Gerado em ${fd(new Date())}`,M,27);
+  y=42;
+
+  const w0=d.w[0],w1=d.w[d.w.length-1];
+  const boxes=[['Medicamento e dose atual',d.cur?`${shortMed(d.cur.med)} ${fmtN(d.cur.dose)} mg`:'—'],['Aplicações no período',String(d.ds.length)],
+    ['Intervalo médio',d.avg!=null?fmtN(d.avg.toFixed(1))+' dias':'—'],['Aplicações com atraso',String(d.late)],
+    ['Peso',w0?(d.w.length>1?`${fmtN(num(w0.weight))} a ${fmtN(num(w1.weight))} kg`:`${fmtN(num(w0.weight))} kg`):'—']];
+  const bw=(W-2*M-4*3)/5;
+  boxes.forEach(([k,v],i)=>{const x=M+i*(bw+3);doc.setDrawColor(...line);doc.setFillColor(244,240,231);doc.roundedRect(x,y,bw,20,2,2,'F');
+    doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...mute);doc.text(doc.splitTextToSize(k,bw-4),x+2,y+5);
+    doc.setFont('helvetica','bold');doc.setFontSize(10);doc.setTextColor(...ink);doc.text(doc.splitTextToSize(v,bw-4).slice(0,2),x+2,y+13)});
+  y+=24;
+  if(d.w.length>1){const dl2=num(w1.weight)-num(w0.weight);doc.setFont('helvetica','normal');doc.setFontSize(9);doc.setTextColor(...mute);
+    doc.text(`Variação de peso no período: ${dl2>0?'+':''}${fmtN(dl2.toFixed(1))} kg (frequência prevista: ${settings.freq===1?'diária':'a cada '+settings.freq+' dias'}).`,M,y);y+=4}
+  y+=6;
+
+  title('Evolução da dose');
+  AT(Object.assign({startY:y,head:[['Desde','Medicamento','Dose']],body:d.changes.length?d.changes.map(e=>[fd(e.at),e.med,fmtN(e.dose)+' mg']):[['—','Sem aplicações','—']]},tbl));after();
+
+  if(d.w.length>1){
+    title('Peso');
+    need(52); const cx=M,cy=y+2,cw=W-2*M,ch=40;
+    const ts=d.w.map(e=>new Date(e.at).getTime()), vs=d.w.map(e=>num(e.weight));
+    const t0=Math.min(...ts),t1=Math.max(...ts),v0=Math.min(...vs)-0.5,v1=Math.max(...vs)+0.5;
+    const px=t=>cx+12+(t1>t0?(t-t0)/(t1-t0):.5)*(cw-20), py=v=>cy+ch-((v-v0)/(v1-v0))*ch;
+    doc.setDrawColor(...line);doc.setLineWidth(.2);doc.line(cx+10,cy,cx+10,cy+ch);doc.line(cx+10,cy+ch,cx+cw,cy+ch);
+    doc.setFontSize(7.5);doc.setTextColor(...mute);doc.setFont('helvetica','normal');
+    doc.text(fmtN(Math.max(...vs).toFixed(1)),cx+8,py(Math.max(...vs))+1,{align:'right'});doc.text(fmtN(Math.min(...vs).toFixed(1)),cx+8,py(Math.min(...vs))+1,{align:'right'});
+    doc.setDrawColor(...coral);doc.setLineWidth(.6);
+    for(let i=1;i<ts.length;i++)doc.line(px(ts[i-1]),py(vs[i-1]),px(ts[i]),py(vs[i]));
+    doc.setFillColor(...coral);ts.forEach((t,i)=>doc.circle(px(t),py(vs[i]),.9,'F'));
+    doc.text(fd(t0),px(t0),cy+ch+4,{align:'left'});doc.text(fd(t1),px(t1),cy+ch+4,{align:'right'});
+    y=cy+ch+12;
+  }
+
+  title('Sintomas registrados');
+  const sy=Object.entries(d.sym).sort((a,b)=>b[1].n-a[1].n);
+  AT(Object.assign({startY:y,head:[['Sintoma','Vezes','Leve','Moderado','Forte','Último registro']],
+    body:sy.length?sy.map(([k,s])=>[k,s.n,s.l[1],s.l[2],s.l[3],fd(s.last)]):[['Nenhum sintoma anotado','','','','','']],
+    columnStyles:{1:{halign:'center'},2:{halign:'center'},3:{halign:'center'},4:{halign:'center'}}},tbl));after();
+
+  need(86);
+  title('Locais de aplicação');
+  let img=null; try{img=await mapPng(d.sites)}catch(e){}
+  const ty=y;
+  if(img)doc.addImage(img,'PNG',M,y,66,69);
+  AT(Object.assign({},tbl,{startY:ty,margin:{left:img?M+72:M,right:M},head:[['Local','Aplicações','Última']],
+    body:SITES.map(s=>{const last=d.ds.filter(e=>e.site===s.id).pop();return [s.n,d.sites[s.id]||0,last?fd(last.at):'—']}),columnStyles:{1:{halign:'center'}}}));
+  y=Math.max(doc.lastAutoTable.finalY,img?ty+69:0)+9;
+
+  title('Registro completo');
+  AT(Object.assign({startY:y,head:[['Data','Tipo','Dose / local','Sintomas','Peso','Observações']],
+    body:d.list.map(e=>[fd(e.at)+'\n'+e.at.slice(11,16),e.kind==='dose'?'Aplicação':'Diário',
+      e.kind==='dose'?`${shortMed(e.med)} ${fmtN(e.dose)} mg\n${siteById[e.site]?siteById[e.site].n:''}`:'',
+      Object.entries(e.symptoms||{}).filter(([,l])=>l).map(([k,l])=>`${k} (${LV[l]})`).join('\n'),
+      num(e.weight)!=null?fmtN(num(e.weight))+' kg':'',e.notes||'']),
+    columnStyles:{0:{cellWidth:20},1:{cellWidth:19},2:{cellWidth:36},4:{cellWidth:16}}},tbl));after();
+
+  if(q){title('Dúvidas para a consulta');doc.setFont('helvetica','normal');doc.setFontSize(10);doc.setTextColor(...ink);
+    doc.splitTextToSize(q,W-2*M).forEach(l=>{need(6);doc.text(l,M,y+2);y+=5});}
+
+  const n=doc.getNumberOfPages();
+  for(let i=1;i<=n;i++){doc.setPage(i);doc.setFont('helvetica','normal');doc.setFontSize(7.5);doc.setTextColor(...mute);
+    doc.text('Informações registradas pelo próprio paciente no Diário da caneta. Não substitui avaliação médica.',M,291);doc.text(`${i}/${n}`,W-M,291,{align:'right'})}
+  return doc.output('blob');
+}
+$('pdfBtn').onclick=async()=>{
+  if(!entries.length){msg('pdfMsg','Ainda não há registros seus para o relatório.',true);return}
+  const b=$('pdfBtn');b.disabled=true;msg('pdfMsg','Montando o PDF…');
+  let blob;
+  try{blob=await buildPdf()}catch(e){msg('pdfMsg','Não foi possível montar o PDF agora. Verifique a conexão e tente de novo.',true);b.disabled=false;return}
+  try{await dl.save({filename:`relatorio-caneta-${localStr(new Date()).slice(0,10)}.pdf`,data:blob});msg('pdfMsg','Relatório salvo. Você pode imprimir ou enviar ao médico.')}
+  catch(e){msg('pdfMsg',DLERR[e&&e.code]||'Não foi possível salvar o arquivo agora.',true)}
+  b.disabled=false;
+};
+
+async function caps(){
+  const off=()=>{msg('remMsg','Abra este diário no Claude para criar os lembretes.');msg('pdfMsg','Abra este diário no Claude para baixar o relatório.')};
+  if(!window.claude||!window.claude.use){off();return}
+  const [d,m]=await Promise.all([window.claude.use('downloads').catch(()=>null),window.claude.use('mcp').catch(()=>null)]);
+  dl=d;mcp=m;
+  $('icsBtn').hidden=!dl;$('pdfBtn').hidden=!dl;$('gcalBtn').hidden=!mcp;
+  if(!dl&&!mcp)off();else if(!dl)msg('pdfMsg','O download de arquivos não está disponível nesta visualização.');
+}
+
+loadLocal(); resetForm(); fillRem(); render(); connect(); caps();
 }
 </script>
 </body>
