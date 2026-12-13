@@ -926,18 +926,6 @@ export function montar(area, ctl) {
     alertaEl.hidden = false;
   }
 
-  // aviso rápido no meio da tela quando a corrida fica mais rápida
-  const avisoAcelera = el('div', 'aviso-acelera');
-  avisoAcelera.hidden = true;
-  palco.append(avisoAcelera);
-  function mostrarAcelera() {
-    avisoAcelera.textContent = `🔥 Mais rápido! ${Math.round(s.vel * 3.6)} km/h`;
-    avisoAcelera.hidden = false;
-    avisoAcelera.classList.remove('mostra'); void avisoAcelera.offsetWidth; avisoAcelera.classList.add('mostra');
-    clearTimeout(mostrarAcelera.relogio);
-    mostrarAcelera.relogio = setTimeout(() => { avisoAcelera.hidden = true; }, 1100);
-  }
-
   function laco(agora) {
     if (!rodando || !ativa()) { rodando = false; return; }
     const dt = anterior ? (agora - anterior) / 1000 : 0;
@@ -946,7 +934,7 @@ export function montar(area, ctl) {
       cor.avancar(s, dt);
       for (const e of s.eventos) {
         if (e === 'perseguidor') ctl.som(SOM_PERSEGUIDOR[perseguidorAgora()]);
-        else if (e === 'acelera') { ctl.som('turbo'); mostrarAcelera(); }
+        else if (e === 'acelera') ctl.som('turbo'); // só o som: nada na tela cobre a pista
         else if (e === 'manobra') { ctl.som('manobra'); mostrarManobra(); }
         else if (e === 'desliza' && (s.skate > 0 || s.patinete > 0)) ctl.som('carta'); // no veículo ela só se agacha
         else if (e.startsWith?.('alerta:')) ctl.som(e === 'alerta:caranguejo' ? 'caranguejo' : 'xeque');
