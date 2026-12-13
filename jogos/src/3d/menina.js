@@ -766,6 +766,15 @@ export function criarMenina() {
   let naNaveAntes = false; let teletransporte = 0;
   const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: texBrilho(), transparent: true, depthWrite: false, opacity: 0.55 }));
   aura.scale.set(1.6, 2.2, 1); aura.position.y = 0.75; raiz.add(aura);
+  // rastro da cambalhota: dois arcos brancos dos lados da bolinha, como os riscos de movimento dos desenhos
+  const rastro = new THREE.Group(); rastro.visible = false; raiz.add(rastro);
+  const matRastro = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.7, depthWrite: false });
+  for (const l of [-1, 1]) for (const [r, arco, gro] of [[0.4, 2.1, 0.016], [0.32, 1.5, 0.011]]) {
+    const m = new THREE.Mesh(new THREE.TorusGeometry(r, gro, 5, 24, arco), matRastro);
+    // os arcos abrem um pouco para trás (para a câmera), senão de costas eles viram só um risco
+    const p = new THREE.Group(); p.rotation.y = -l * 0.75; p.position.x = l * (0.24 + (r - 0.32) * 0.4); rastro.add(p);
+    m.rotation.set(0, Math.PI / 2, 0); p.add(m);
+  }
 
   let visual = '';
   // troca o tecido de uma peça; a malha comum (tex.tecido) é usada por várias peças e não é descartada
@@ -868,7 +877,7 @@ export function criarMenina() {
   // j = joelho, p = tornozelo, ox/oz = ombro, c = cotovelo (0 = esquerda, 1 = direita).
   const JUNTAS = ['posX', 'posY', 'posZ', 'rotX', 'rotY', 'quadrilY', 'quadrilZ', 'troncoX', 'troncoY', 'troncoZ', 'cabecaX', 'cabecaY', 'cabecaZ', 'vento', 'balanco',
     'cx0', 'cz0', 'j0', 'p0', 'cx1', 'cz1', 'j1', 'p1', 'ox0', 'oy0', 'oz0', 'c0', 'ox1', 'oy1', 'oz1', 'c1', 'm0', 'm1', 'olhar', 'palpebra', 'esticar'];
-  const pesos = { parado: 1, corrida: 0, ar: 0, pouso: 0, desliza: 0, voo: 0, heroi: 0, nave: 0, skate: 0, patinete: 0, patineteAr: 0, patineteAbaixa: 0, batida: 0, vitrine: 0, comemora: 0, triste: 0, capturada: 0, saltitante: 0 };
+  const pesos = { parado: 1, corrida: 0, ar: 0, pouso: 0, cambalhota: 0, skateAbaixa: 0, voo: 0, heroi: 0, nave: 0, skate: 0, patinete: 0, patineteAr: 0, patineteAbaixa: 0, batida: 0, vitrine: 0, comemora: 0, triste: 0, capturada: 0, saltitante: 0 };
   // ombro: primeiro torce o braço no próprio eixo (y), depois leva à frente (x) e abre para o lado (z).
   // A torção é o que permite pôr a mão na cintura com o cotovelo para fora.
   for (const b of bracos) b.ombro.rotation.order = 'ZXY';
@@ -975,12 +984,24 @@ export function criarMenina() {
       cx0: -0.85, j0: 1.4, p0: -0.4, cx1: -0.55, j1: 1.2, p1: -0.3, cz0: -0.09, cz1: 0.09,
       ox0: 0.35, oz0: -0.5, c0: -0.55, ox1: 0.2, oz1: 0.5, c1: -0.55,
     }),
-    desliza: () => ({
-      // escorrega para trás, uma perna esticada à frente e a outra dobrada, olhando para a frente
-      rotX: -1.0, posY: 0.12, posZ: 0.75, troncoX: 0.25, cabecaX: 0.75, vento: 0.7, balanco: 0.04,
-      cx0: -0.25, j0: 0.05, p0: -0.3, cx1: 0.5, j1: 1.6, p1: 0.3,
-      ox0: 0.5, oz0: -0.6, c0: -0.3, ox1: 0.5, oz1: 0.6, c1: -0.3,
+    cambalhota: () => ({
+      // encolhida feito uma bolinha: joelhos no peito, braços abraçando as canelas e o queixo
+      // no peito; o giro da cambalhota é o corpo inteiro (veja "rolar", em posar)
+      posY: -0.2, troncoX: 0.85, cabecaX: 0.12, vento: 0.15, balanco: 0.02,
+      cx0: -2.05, cz0: -0.1, j0: 2.55, p0: 0.35, cx1: -2.05, cz1: 0.1, j1: 2.55, p1: 0.35,
+      ox0: -1.15, oy0: 0.2, oz0: -0.12, c0: -1.35, m0: 0.3, ox1: -1.15, oy1: -0.2, oz1: 0.12, c1: -1.35, m1: 0.3,
+      palpebra: 0.85,
     }),
+    skateAbaixa: (s, t) => {
+      // no skate não dá para rolar sem largar a prancha: ela se agacha bem baixinho sobre ela,
+      // de lado, com as mãos quase na lixa e a cabeça baixa
+      const b = Math.sin(t * 3.2);
+      return {
+        rotY: -Math.PI / 2, posY: -0.33 + 0.01 * b, troncoX: 0.5, troncoY: 0.3, cabecaY: 1.0, cabecaX: -0.2, vento: 0.55, balanco: 0.05,
+        cx0: -1.15, cz0: -0.32, j0: 2.0, p0: -0.7, cx1: -1.15, cz1: 0.32, j1: 2.0, p1: -0.7,
+        ox0: -0.35, oz0: -0.85, c0: -0.5, ox1: -0.55, oz1: 0.9, c1: -0.6,
+      };
+    },
     voo: (s, t) => ({
       // pendurada na mochila: pernas balançam soltas, braços abertos equilibram
       posY: 0.04 * Math.sin(t * 2), troncoX: 0.3, cabecaX: -0.3, vento: 0.6, balanco: 0.12,
@@ -1111,6 +1132,50 @@ export function criarMenina() {
   const mola = { cabecaX: [0, 0], cabecaY: [0, 0], cabecaZ: [0, 0] };
   const molaCabelo = [0, 0]; // o cabelo segue o corpo atrasado e passa do ponto antes de assentar
   let proximaPiscada = 1.5; let piscada = 0;
+  // Cambalhota: o giro acompanha o tempo do abaixado (a mesma duração da corrida) e sempre termina
+  // numa volta inteira, para ela se levantar de pé. Se o abaixado for renovado no meio do giro,
+  // ele continua dali até a próxima volta inteira; com tempo de sobra, dá mais de uma volta.
+  const VOLTA = Math.PI * 2;
+  const rola = { ang: 0, a0: 0, alvo: 0, T: 1, antes: 0, ativo: false };
+  function girar(s, rolando, dtp) {
+    if (rolando) {
+      if (!rola.ativo || s.deslizando > rola.antes + 1e-4) {
+        rola.a0 = rola.ang; rola.T = Math.max(1e-3, s.deslizando);
+        if (rola.T < 0.2) rola.alvo = Math.round(rola.a0 / VOLTA) * VOLTA; // tempo curto demais: só se encolhe
+        else {
+          rola.alvo = Math.ceil((rola.a0 + 0.6 * VOLTA) / VOLTA) * VOLTA;
+          while (rola.T / ((rola.alvo - rola.a0) / VOLTA) > 0.9) rola.alvo += VOLTA; // no máximo ~0,9 s por volta
+        }
+      }
+      const u = Math.min(1, Math.max(0, 1 - s.deslizando / rola.T));
+      rola.ang = rola.a0 + (rola.alvo - rola.a0) * (0.5 - 0.5 * Math.cos(Math.PI * u)); // começa e termina devagar
+    } else if (rola.ang !== 0) {
+      // interrompida (um pulo no meio, por exemplo): volta depressa para a volta inteira mais perto
+      const alvo = Math.round(rola.ang / VOLTA) * VOLTA;
+      rola.ang += (alvo - rola.ang) * Math.min(1, dtp * 14);
+      if (Math.abs(alvo - rola.ang) < 0.02) rola.ang = 0;
+    }
+    if (rola.ativo && !rolando && rola.ang === rola.alvo) rola.ang = 0;
+    if (!rolando && Math.abs(rola.ang % VOLTA) < 1e-6) rola.ang = 0;
+    rola.antes = s.deslizando; rola.ativo = rolando;
+  }
+  const eixoX = new THREE.Vector3(1, 0, 0); const pivo = new THREE.Vector3(); const pivoGirado = new THREE.Vector3();
+  const caixa = new THREE.Box3(); const esfera = new THREE.Sphere();
+  // a parte mais baixa do corpo (as malhas que dobram com a junta ficam de fora: tênis, cabeça,
+  // tronco e mãos já marcam o contorno da bolinha)
+  function maisBaixo() {
+    let min = Infinity;
+    corpo.traverseVisible((o) => {
+      if (!o.isMesh || o.isSkinnedMesh) return;
+      const g = o.geometry;
+      if (!g.boundingBox) g.computeBoundingBox();
+      if (!g.boundingSphere) g.computeBoundingSphere();
+      caixa.copy(g.boundingBox).applyMatrix4(o.matrixWorld);
+      esfera.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
+      min = Math.min(min, Math.max(caixa.min.y, esfera.center.y - esfera.radius));
+    });
+    return min;
+  }
 
   function posar(s, t, poseForcada = null) {
     const dtp = ultimoTPose === null ? 1 : Math.min(0.05, Math.max(0, t - ultimoTPose));
@@ -1127,12 +1192,13 @@ export function criarMenina() {
     else if (!s.vivo) estado = 'batida';
     else if (parado) estado = 'parado';
     else if (s.voo > 0) estado = { capa: 'heroi', nave: 'nave' }[s.vooTipo] ?? 'voo';
-    else if (s.deslizando > 0 && s.y < 0.2) estado = noPatinete ? 'patineteAbaixa' : 'desliza';
+    else if (s.deslizando > 0 && s.y < 0.2) estado = noPatinete ? 'patineteAbaixa' : naPrancha ? 'skateAbaixa' : 'cambalhota';
     else if (s.y > 0.05) estado = noPatinete ? 'patineteAr' : 'ar';
     else if (noPatinete) estado = 'patinete';
     else if (pouso > 0) estado = 'pouso';
     else if (naPrancha) estado = 'skate';
     else if (s.superPulo > 0) estado = 'saltitante';
+    girar(s, estado === 'cambalhota', dtp);
     const k = dtp >= 1 ? 1 : 1 - Math.exp(-dtp * 14);
     for (const nome of Object.keys(pesos)) pesos[nome] += ((nome === estado ? 1 : 0) - pesos[nome]) * k;
     const a = Object.fromEntries(JUNTAS.map((j) => [j, 0]));
@@ -1204,6 +1270,24 @@ export function criarMenina() {
       b.cotovelo.rotation.x = a[`c${i}`];
       b.mao.rotation.set(a[`m${i}`], 0, -lado(i) * 0.08);
     });
+    if (rola.ang !== 0 || pesos.cambalhota > 0.01) {
+      // a cambalhota gira em volta do meio da bolinha (não dos pés), para a frente, e a parte
+      // mais baixa do corpo fica sempre encostada no chão, como uma bola rolando
+      pivo.set(0, (ALTURA_QUADRIL + 0.08) * corpo.scale.y, 0.08 * corpo.scale.z);
+      pivoGirado.copy(pivo).applyAxisAngle(eixoX, rola.ang);
+      corpo.position.add(pivo).sub(pivoGirado);
+      corpo.rotation.x = a.rotX + rola.ang;
+      raiz.updateMatrixWorld(true);
+      const w = Math.min(1, pesos.cambalhota * 1.15);
+      corpo.position.y += (raiz.position.y - maisBaixo()) * w;
+      // o rastro gira junto, logo atrás da cabeça, e some no começo e no fim do giro
+      const giro = rola.alvo !== rola.a0 ? (rola.ang - rola.a0) / (rola.alvo - rola.a0) : 0;
+      rastro.visible = rola.ang !== 0 && giro > 0.04 && giro < 0.96;
+      rastro.position.copy(corpo.position).add(pivoGirado);
+      for (const p of rastro.children) p.children[0].rotation.x = -rola.ang + 1.0;
+      matRastro.opacity = 0.75 * Math.sin(Math.PI * giro) ** 0.7;
+    } else rastro.visible = false;
+    if (poseForcada) rastro.visible = false;
     // cada mecha balança com um pouco de atraso em relação às outras
     for (const m of mechas) {
       m.piv.rotation.x = molaCabelo[0] * 0.5 + Math.sin(fase * 2 + m.fase) * a.balanco;

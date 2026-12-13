@@ -36,7 +36,7 @@ export function montar(area, ctl) {
   const tela3d = el('canvas', 'tela-3d');
   const tela = el('canvas');
   tela.setAttribute('role', 'img');
-  tela.setAttribute('aria-label', 'Corrida: deslize para os lados para trocar de faixa, para cima para pular e para baixo para deslizar');
+  tela.setAttribute('aria-label', 'Corrida: deslize para os lados para trocar de faixa, para cima para pular e para baixo para dar uma cambalhota');
   const hud = el('div', 'corrida-hud');
   const pausaEl = el('button', 'botao-icone pausa', 'Ⅱ');
   pausaEl.setAttribute('aria-label', 'Pausar');
@@ -51,7 +51,7 @@ export function montar(area, ctl) {
   const sairEl = el('button', 'botao-icone sair-corrida', '‹');
   sairEl.setAttribute('aria-label', 'Sair da corrida');
   const somEl = el('button', 'botao-icone som-corrida');
-  const dicaGestos = el('div', 'dica-gestos', '<b>Deslize</b> ◀ ▶ troca de faixa · ▲ pula · ▼ desliza<br><b>Toque duas vezes</b> para subir no skate 🛹<br><b>Botão 🛴</b> para subir no patinete');
+  const dicaGestos = el('div', 'dica-gestos', '<b>Deslize</b> ◀ ▶ troca de faixa<br>▲ pula · ▼ cambalhota<br><b>Toque duas vezes</b> para subir no skate 🛹<br><b>Botão 🛴</b> para subir no patinete');
   dicaGestos.hidden = true;
   palco.append(tela3d, tela, hud, pausaEl, decolarEl, patineteEl, avisoManobra, sairEl, somEl, dicaGestos, camada);
   area.append(palco);
@@ -668,6 +668,8 @@ export function montar(area, ctl) {
       fase: naPrancha ? 0.3 : (s?.dist ?? t * 3) * 1.6,
       pulo: altura,
       deslizando: s?.deslizando ?? 0,
+      // a pé, no chão, abaixar é uma cambalhota (no skate e no patinete ela só se agacha)
+      cambalhota: s && s.deslizando > 0 && s.y < 0.2 && !naPrancha && !noPatinete && s.voo <= 0 ? Math.PI * 2 * (0.5 - 0.5 * Math.cos(Math.PI * Math.min(1, 1 - s.deslizando / cor.DESLIZE))) : null,
       voando: (s?.voo ?? 0) > 0,
       ...prefs.personagem,
       piscando: (s?.invencivel ?? 0) > 0 && Math.floor(t * 12) % 2 === 0,
@@ -897,7 +899,7 @@ export function montar(area, ctl) {
 
   const SOM = {
     pulo: 'passo', superpulo: 'superpulo', troca: 'clique', moeda: 'moeda', raio: 'acerto', 'carga-cheia': 'premio', poder: 'item',
-    escudo: 'captura', desliza: 'carta', batida: 'erro', decolar: 'decolar', 'pouso-jato': 'pouso-jato', heroi: 'heroi', 'pouso-heroi': 'pouso-heroi', teletransporte: 'teletransporte', supercarga: 'turbo', skate: 'skate',
+    escudo: 'captura', desliza: 'vupt', batida: 'erro', decolar: 'decolar', 'pouso-jato': 'pouso-jato', heroi: 'heroi', 'pouso-heroi': 'pouso-heroi', teletransporte: 'teletransporte', supercarga: 'turbo', skate: 'skate',
     'skate-quebrou': 'quebra', quebra: 'quebra', patinete: 'patinete', 'patinete-quebrou': 'quebra', 'patinete-fim': 'poder-fim', manobra: 'manobra', 'turbo-patinete': 'turbo', dobro: 'dobro', bau: 'bau', 'poder-fim': 'poder-fim',
   };
 
@@ -910,7 +912,7 @@ export function montar(area, ctl) {
     jujuba: '🍬', minhoca: '🪱', batebate: '🚗', algodao: '☁️', feno: '🌾', camelo: '🐫', robo: '🤖', meteorito: '☄️' };
   const NOME_MOVEL = { onibus: 'Ônibus', bicicleta: 'Bicicleta', cachorro: 'Cachorro', caranguejo: 'Caranguejo', bola: 'Bola', tronco: 'Tronco', galho: 'Galho', boladeneve: 'Bola de neve', pinguim: 'Pinguim',
     jujuba: 'Jujuba', minhoca: 'Minhoca de goma', batebate: 'Carrinho de bate-bate', algodao: 'Bola de algodão-doce', feno: 'Bola de feno', camelo: 'Camelo', robo: 'Robozinho lunar', meteorito: 'Meteorito' };
-  const JEITO_MOVEL = { pular: '⬆️ pule', deslizar: '⬇️ deslize', desviar: '↔️ desvie' };
+  const JEITO_MOVEL = { pular: '⬆️ pule', deslizar: '⬇️ cambalhota', desviar: '↔️ desvie' };
   let alertaVisto = null;
   function desenharAlerta() {
     const o = s && rodando && capturada === null ? s.objetos.filter((x) => x.movel && x.z > 1.5 && !x.quebrado).sort((a, b) => a.z - b.z)[0] : null;
@@ -945,6 +947,7 @@ export function montar(area, ctl) {
         if (e === 'perseguidor') ctl.som(SOM_PERSEGUIDOR[perseguidorAgora()]);
         else if (e === 'acelera') { ctl.som('turbo'); mostrarAcelera(); }
         else if (e === 'manobra') { ctl.som('manobra'); mostrarManobra(); }
+        else if (e === 'desliza' && (s.skate > 0 || s.patinete > 0)) ctl.som('carta'); // no veículo ela só se agacha
         else if (e.startsWith?.('alerta:')) ctl.som(e === 'alerta:caranguejo' ? 'caranguejo' : 'xeque');
         else if (SOM[e]) ctl.som(SOM[e]);
       }
@@ -1009,7 +1012,7 @@ export function montar(area, ctl) {
     dicaGestos.classList.remove('some'); void dicaGestos.offsetWidth; dicaGestos.classList.add('some');
     setTimeout(() => { dicaGestos.hidden = true; }, 4200);
     anterior = 0;
-    ctl.status('◀ ▶ troca de faixa · ▲ pula · ▼ desliza', 'voce');
+    ctl.status('◀ ▶ troca de faixa · ▲ pula · ▼ cambalhota', 'voce');
     requestAnimationFrame(laco);
   }
 

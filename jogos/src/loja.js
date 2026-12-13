@@ -167,7 +167,7 @@ const MODELOS = [
   { tipo: 'moedas', alvos: [50, 100, 200, 350], texto: (n) => `Pegue ${n} moedas numa corrida` },
   { tipo: 'metros', alvos: [400, 800, 1500, 2500], texto: (n) => `Corra ${n} metros` },
   { tipo: 'pulos', alvos: [15, 30, 50], texto: (n) => `Pule ${n} vezes numa corrida` },
-  { tipo: 'deslizes', alvos: [10, 20, 35], texto: (n) => `Deslize ${n} vezes numa corrida` },
+  { tipo: 'deslizes', alvos: [10, 20, 35], texto: (n) => `Dê ${n} cambalhotas numa corrida` },
   { tipo: 'pontos', alvos: [1000, 2500, 5000], texto: (n) => `Faça ${n.toLocaleString('pt-BR')} pontos` },
   { tipo: 'maletas', alvos: [1, 2], texto: (n) => (n === 1 ? 'Voe com a mochila a jato' : `Voe ${n} vezes com a mochila a jato`) },
   { tipo: 'capas', alvos: [1, 2], texto: (n) => (n === 1 ? 'Voe de super-heroína com a capa' : `Vista a capa de super-heroína ${n} vezes`) },

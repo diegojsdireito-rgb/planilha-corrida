@@ -119,7 +119,10 @@ export function criarMundo(canvas) {
   let cenario = null; let temaAtual = null;
   let perseguidor = null; let perseguidorId = null; let perX = 0;
   const objetos = new Map();
-  let camX = 0; let camY = 2.4; let ultimoT = 0; let afastar = 0; let altoVoo = 0;
+  // câmera da corrida: bem atrás e acima dela, mirando longe na pista. A menina fica pequena, embaixo
+  // na tela, e os obstáculos (e o aviso deles) aparecem com bastante antecedência.
+  const CAM = { atras: 3.95, alto: 3.95, miraY: 0.6, miraZ: 6.6 };
+  let camX = 0; let camY = CAM.alto; let ultimoT = 0; let afastar = 0; let altoVoo = 0;
 
   function limparObjetos() {
     const manter = COMUNS();
@@ -226,7 +229,7 @@ export function criarMundo(canvas) {
     // quem persegue: logo atrás dela, um pouco de lado para não tapar a menina
     const dp = s.perseguidor?.dist ?? 99;
     // mais longe que isso ele já estaria em cima da câmera: some de vista
-    perseguidor.raiz.visible = (dp < 1.9 || captura !== null) && !vitrine;
+    perseguidor.raiz.visible = (dp < CAM.atras - 1 || captura !== null) && !vitrine;
     if (captura !== null) {
       // ele dá a volta e fica ao lado dela, de frente para a tela, segurando-a
       const quadrupede = ['leao', 'panda', 'urso', 'raposa'].includes(perseguidorId);
@@ -273,8 +276,8 @@ export function criarMundo(canvas) {
     if (captura !== null && !vitrine) {
       // a câmera desce e chega perto, com os dois no meio da tela
       const cx = px + 0.22; const k2 = kc;
-      camera.position.set(camX + (cx - camX) * k2, camY + (1.2 - camY) * k2, -2.9 + 0.5 * k2);
-      camera.lookAt((px * 0.85) + (cx - px * 0.85) * k2, (0.95 + s.y * 0.6) + (0.82 - 0.95 - s.y * 0.6) * k2, 6 - 6 * k2);
+      camera.position.set(camX + (cx - camX) * k2, camY + (1.2 - camY) * k2, -CAM.atras + (CAM.atras - 2.4) * k2);
+      camera.lookAt((px * 0.85) + (cx - px * 0.85) * k2, (CAM.miraY + s.y * 0.6) + (0.82 - CAM.miraY - s.y * 0.6) * k2, CAM.miraZ - CAM.miraZ * k2);
     } else if (vitrine) {
       // de frente para ela; olhando um pouco para a direita da tela (−x), ela fica à esquerda
       camX = px - 0.62; camY = 2.35;
@@ -293,10 +296,10 @@ export function criarMundo(canvas) {
       // voando de mochila ou de capa: a câmera sobe acima dela e se afasta, e mira longe na pista.
       // Assim a menina fica embaixo na tela, menor, e dá para ver as moedas que vêm pela frente.
       altoVoo += ((s.voo > 0 && s.vooTipo !== 'nave' ? 1 : 0) - altoVoo) * 0.06;
-      const alvoY = (2.35 + Math.max(0, s.y - 0.4) * 0.8) * (1 - altoVoo) + (s.y + 2.45) * altoVoo;
+      const alvoY = (CAM.alto + Math.max(0, s.y - 0.4) * 0.8) * (1 - altoVoo) + (s.y + 2.7) * altoVoo;
       camY += (alvoY + afastar * 0.9 - camY) * 0.1;
-      camera.position.set(camX, camY, -2.9 - afastar * 1.8 - altoVoo * 2.3);
-      camera.lookAt(px * 0.85, (0.95 + s.y * 0.6) * (1 - altoVoo) + (s.y - 0.35) * altoVoo, 6 + altoVoo * 10);
+      camera.position.set(camX, camY, -CAM.atras - afastar * 1.6 - altoVoo * 1.2);
+      camera.lookAt(px * 0.85, (CAM.miraY + s.y * 0.6) * (1 - altoVoo) + (s.y - 0.35) * altoVoo, CAM.miraZ + altoVoo * 8);
     }
     sol.position.set(px - 4, 9, -2);
     sol.target.position.set(px, 0, 6);
