@@ -4,10 +4,10 @@ import { DAY, MEDS, SYM, ALERTS, LV, EVENT_TYPES, MEASURES, MOOD, APPETITE, ENER
 import { REGIONS, regionById, SITES, siteById, siteName, siteStatus, suggest, toOverview, overviewSvg, zoomSvg } from './mapa.js';
 import { at, plan, ics } from './lembretes.js';
 import { buildPdf } from './relatorio.js';
-import { guardar, listar, ler } from './copias.js';
+import { guardar, listar, ler, pastaPossivel, escolherPasta, lerPasta, esquecerPasta, permissao, gravarNaPasta } from './copias.js';
 
 // Mesmo número da VERSAO em sw.js, para conferir qual versão o aparelho abriu.
-const VERSION = '1.1';
+const VERSION = '1.2';
 const LS = 'diario-caneta-v1';
 const REST_DAYS = 28;
 const $ = (id) => document.getElementById(id);
@@ -166,7 +166,8 @@ function checkinDue() {
   if (r.cWhen === 'after' && settings.freq !== 1) { const ds = doses(entries); const dd = ds[0] ? -dayDiff(ds[0].at) : 0; return dd >= 1 && dd <= 3; }
   return true;
 }
-const backupDue = () => mode !== 'db' && entries.length >= 5 && (!settings.lastBackup || Date.now() - settings.lastBackup > 14 * DAY);
+const folderAuto = () => folderState === 'granted' && settings.lastFolder && Date.now() - settings.lastFolder < 3 * DAY;
+const backupDue = () => mode !== 'db' && entries.length >= 3 && !folderAuto() && (!settings.lastBackup || Date.now() - settings.lastBackup > 7 * DAY);
 
 function renderToday() {
   const el = $('today');
@@ -179,14 +180,16 @@ function renderToday() {
   const al = entries.find((e) => dayDiff(e.at) >= -3 && Object.keys(e.symptoms || {}).some((k) => e.symptoms[k] && ALERTS.includes(k)));
   if (al) out.push(['', 'none', `Você registrou um sinal de alerta em ${fmtDate(al.at)}. Fale com seu médico; em emergência, ligue 192.`, '']);
   if (checkinDue()) out.push(['soft', 'checkin', 'Como você está hoje? Responda as perguntas do dia.', 'Responder']);
-  if (backupDue()) out.push(['soft', 'backup', 'Faz mais de 14 dias sem cópia de segurança.', 'Salvar cópia']);
+  if (folderState === 'prompt') out.push(['soft', 'folder', 'Confirme a pasta das cópias automáticas.', 'Confirmar']);
+  else if (backupDue()) out.push(['soft', 'backup', `Hora da cópia da semana ${cloud().em}.`, 'Salvar agora']);
   el.innerHTML = out.map(([c, k, t, b]) => `<div class="${c}"><span>${esc(t)}</span>${b ? `<button type="button" data-go="${k}">${b}</button>` : ''}</div>`).join('');
 }
 function quickGo(e) {
   const b = e.target.closest('[data-go]'); if (!b) return;
   const go = b.dataset.go;
   if (go === 'checkin') { openCheckin(); return; }
-  if (go === 'backup') { tab('perfil'); $('dados').scrollIntoView(); return; }
+  if (go === 'backup') { $('bkSave').click(); return; }
+  if (go === 'folder') { $('folderOk').click(); return; }
   if (S.editing) resetForm();
   setKind(go); $('fAt').value = localStr(new Date());
   if (go === 'dose' && !S.site) { S.site = S.sug; S.region = siteById[S.sug]?.r; renderMap(view()); }
@@ -685,34 +688,92 @@ $('pdfDrive').onclick = () => withPdf($('pdfDrive'), async (blob) => {
 });
 
 /* ---------- cópia de segurança ---------- */
+const CLOUDS = {
+  icloud: ['iCloud Drive', 'no iCloud Drive', 'No menu que abrir, toque em Salvar em Arquivos e escolha iCloud Drive.'],
+  gdrive: ['Google Drive', 'no Google Drive', 'No menu que abrir, toque no Google Drive (precisa do app dele) ou em Salvar em Arquivos.'],
+  onedrive: ['OneDrive', 'no OneDrive', 'No menu que abrir, toque no OneDrive (precisa do app dele) ou em Salvar em Arquivos.'],
+  dropbox: ['Dropbox', 'no Dropbox', 'No menu que abrir, toque no Dropbox (precisa do app dele) ou em Salvar em Arquivos.'],
+  outro: ['', '', 'No menu que abrir, escolha onde guardar o arquivo.'],
+};
+const isApple = /iPhone|iPad|Macintosh/.test(navigator.userAgent);
+const cloud = () => { const k = settings.cloud in CLOUDS ? settings.cloud : (isApple ? 'icloud' : 'gdrive'); const [n, em, how] = CLOUDS[k]; return { k, n, em, how }; };
+const canShareFiles = () => { try { return !!navigator.canShare && navigator.canShare({ files: [new File(['x'], 'x.json', { type: 'application/json' })] }); } catch { return false; } };
+const agoDays = (t) => { const d = Math.floor((Date.now() - t) / DAY); return d === 0 ? 'hoje' : d === 1 ? 'ontem' : `há ${d} dias`; };
 function renderBackup() {
-  const t = settings.lastBackup, dd = t ? Math.floor((Date.now() - t) / DAY) : null;
-  $('bkState').textContent = t ? `Última cópia: ${dd === 0 ? 'hoje' : dd === 1 ? 'ontem' : `há ${dd} dias`}.` : 'Você ainda não salvou nenhuma cópia.';
+  const c = cloud(), t = settings.lastBackup;
+  $('bkCloud').value = c.k;
+  $('bkSave').textContent = inClaude ? 'Baixar cópia' : c.n ? `Salvar ${c.em}` : 'Salvar cópia';
+  $('bkCloud').closest('label').hidden = inClaude;
+  $('bkHow').textContent = inClaude ? 'O arquivo vai para os seus downloads. Depois, guarde-o na sua nuvem.'
+    : canShareFiles() ? c.how : `O arquivo vai para Downloads. Depois, leve-o para ${c.n ? `a pasta do ${c.n}` : 'onde quiser guardar'}.`;
+  $('bkState').textContent = (t ? `Última cópia: ${agoDays(t)}.` : 'Nenhuma cópia ainda.') + (mode === 'db' ? '' : ' A gente lembra uma vez por semana.');
   $('dados').classList.toggle('alert', backupDue());
   $('bkLead').textContent = mode === 'db'
-    ? 'Seus registros estão salvos na sua conta Claude. A cópia serve para guardar um arquivo seu ou levar os dados para o app instalado no celular.'
-    : 'Seus registros ficam neste aparelho. No iPhone, apagar o ícone da tela de início apaga tudo junto. Salve uma cópia de vez em quando.';
+    ? 'Seus registros já ficam salvos na sua conta Claude. As cópias abaixo são um cuidado a mais.'
+    : 'Seus registros ficam neste aparelho. Com uma cópia na sua nuvem, nada se perde se o app for apagado.';
 }
+$('bkCloud').onchange = (e) => { settings.cloud = e.target.value; putSettings(); renderBackup(); renderToday(); };
 const bkName = () => `diario-caneta-copia-${localStr(new Date()).slice(0, 10)}.json`;
 const markBackup = () => { settings.lastBackup = Date.now(); putSettings(); renderBackup(); renderToday(); };
 $('bkSave').onclick = async () => {
-  try { if (await saveFile(bkName(), backupText(entries, settings), 'application/json')) { markBackup(); msg('bkMsg', 'Cópia criada. Guarde o arquivo em Arquivos, no iCloud Drive ou no Google Drive.'); } }
+  try { if (await saveFile(bkName(), backupText(entries, settings), 'application/json')) { markBackup(); msg('bkMsg', `Pronto! Cópia salva${cloud().em ? ` ${cloud().em}` : ''}.`); } }
   catch (e) { msg('bkMsg', DLERR[e?.code] || 'Não foi possível salvar a cópia agora.', true); }
 };
+
+/* ---------- pasta do computador ---------- */
+let folderH = null, folderState = 'none';
+async function renderFolder() {
+  if (!folderH) folderState = 'none';
+  else { try { folderState = await permissao(folderH, false); } catch { folderState = 'prompt'; } }
+  const n = folderH?.name ? `“${folderH.name}”` : 'escolhida';
+  $('folderTxt').textContent = folderState === 'granted' ? `Salvando sozinho na pasta ${n}${settings.lastFolder ? `. Última cópia: ${agoDays(settings.lastFolder)}` : ''}.`
+    : folderState === 'prompt' ? `A pasta ${n} está guardada. O navegador pede um toque para voltar a salvar sozinho.`
+    : 'Escolha a pasta do iCloud Drive, Google Drive ou OneDrive no computador. A cópia vai sozinha para a nuvem, todo dia.';
+  $('folderPick').textContent = folderH ? 'Trocar pasta' : 'Escolher pasta';
+  $('folderPick').className = folderH ? 'btn ghost' : 'btn';
+  $('folderOk').hidden = folderState !== 'prompt';
+  $('folderOff').hidden = !folderH;
+  renderToday(); renderBackup();
+}
+async function writeFolder() {
+  if (!folderH || !entries.length) return;
+  try {
+    if ((await permissao(folderH, false)) !== 'granted') { renderFolder(); return; }
+    await gravarNaPasta(folderH, bkName(), backupText(entries, settings));
+    settings.lastFolder = Date.now(); settings.lastBackup = Date.now(); putSettings();
+  } catch { msg('bkMsg', 'Não consegui gravar na pasta escolhida. Confira se ela ainda existe.', true); }
+  renderFolder();
+}
+$('folderPick').onclick = async () => {
+  try { folderH = await escolherPasta(); await writeFolder(); msg('bkMsg', 'Pasta escolhida. A partir de agora, a cópia é automática.'); }
+  catch (e) { if (e?.name !== 'AbortError') msg('bkMsg', 'Não foi possível usar essa pasta. Tente outra.', true); }
+};
+$('folderOk').onclick = async () => { try { if ((await permissao(folderH, true)) === 'granted') await writeFolder(); else renderFolder(); } catch { renderFolder(); } };
+$('folderOff').onclick = async () => { try { await esquecerPasta(); } catch { /* nada */ } folderH = null; renderFolder(); msg('bkMsg', 'Cópia na pasta desligada.'); };
+async function initFolder() {
+  if (inClaude || !pastaPossivel()) return;
+  $('folderBox').hidden = false;
+  try { folderH = await lerPasta(); } catch { folderH = null; }
+  await renderFolder();
+  writeFolder();
+}
+
 /* ---------- cópias automáticas ---------- */
 let snapT = 0, snapOk = true;
 const snapSoon = () => { clearTimeout(snapT); snapT = setTimeout(snapNow, 2500); };
 async function snapNow() {
-  if (!entries.length || !snapOk) return;
+  if (!entries.length) return;
+  if (!snapOk) { writeFolder(); return; }
   try { await guardar(localStr(new Date()).slice(0, 10), backupText(entries, settings), entries.length); renderSnaps(); }
   catch { snapOk = false; $('snapBox').hidden = true; }
+  writeFolder();
 }
 async function renderSnaps() {
   let list;
   try { list = await listar(); } catch { snapOk = false; $('snapBox').hidden = true; return; }
   $('snapBox').hidden = false;
   const sel = $('snapSel'), keep = sel.value;
-  sel.innerHTML = list.length ? list.map((c) => `<option value="${esc(c.dia)}">${esc(new Date(`${c.dia}T12:00`).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }))} · ${c.registros} registro${c.registros === 1 ? '' : 's'}</option>`).join('')
+  sel.innerHTML = list.length ? list.map((c) => `<option value="${esc(c.dia)}">${esc(new Date(`${c.dia}T12:00`).toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' }))} · ${c.registros} registro${c.registros === 1 ? '' : 's'}</option>`).join('')
     : '<option value="">nenhuma ainda: a primeira sai com o próximo registro</option>';
   if (list.some((c) => c.dia === keep)) sel.value = keep;
   $('snapRestore').disabled = !list.length;
@@ -786,8 +847,8 @@ function openWelcome() {
   $('wHeight').value = p.height || ''; $('wWeight').value = ''; $('wGoal').value = p.goal || '';
   $('wMed').value = settings.med in MEDS ? settings.med : Object.keys(MEDS)[0]; $('wFreq').value = String(settings.freq); $('wStart').value = p.startDate || '';
   $('wReason').innerHTML = reasonChips(p.reason); $('wDoctor').value = p.doctor || ''; $('wMeds').value = p.otherMeds || ''; $('wCond').value = p.conditions || '';
-  const r = remDefaults(); $('wCi').checked = r.cOn; $('wCiTime').value = r.cTime;
-  $('wPriv').textContent = mode === 'db' ? 'Seus dados ficam na sua conta Claude, visíveis só para você.' : 'Seus dados ficam só neste aparelho. Em Perfil você salva uma cópia no iCloud ou no Google Drive.';
+  const r = remDefaults(); $('wCi').checked = r.cOn; $('wCiTime').value = r.cTime; $('wCloud').value = cloud().k;
+  $('wPriv').textContent = mode === 'db' ? 'Seus dados ficam na sua conta Claude, visíveis só para você.' : 'Seus dados ficam neste aparelho, com uma cópia automática por dia. Uma vez por semana, a gente lembra de guardar uma cópia na sua nuvem.';
   wStep = 0; wInfo(); showStep(); $('wel').hidden = false; $('welNext').focus();
 }
 function showStep() {
@@ -823,7 +884,7 @@ async function finishWelcome(save) {
     settings.profile = { ...p, name: $('wName').value.trim(), birth: $('wBirth').value, sex: $('wSex').value, height: $('wHeight').value.trim(),
       startWeight: p.startWeight || (w !== null ? fmtN(w) : ''), goal: $('wGoal').value.trim(), startDate: $('wStart').value, doctor: $('wDoctor').value.trim(),
       reason: pickedChips($('wReason')), otherMeds: $('wMeds').value.trim(), conditions: $('wCond').value.trim() };
-    settings.med = $('wMed').value; settings.freq = +$('wFreq').value;
+    settings.med = $('wMed').value; settings.freq = +$('wFreq').value; settings.cloud = $('wCloud').value;
     settings.rem = { ...remDefaults(), cOn: $('wCi').checked, cTime: $('wCiTime').value || '20:00' };
     if (w !== null) await put({ id: uid(), kind: 'diary', at: localStr(new Date()), symptoms: {}, weight: w, notes: 'Peso informado no cadastro.', created: Date.now(), updated: Date.now() });
   }
@@ -884,5 +945,5 @@ async function pwa() {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { renderToday(); maybeCheckin(); } });
 setInterval(renderToday, 60000);
 
-loadLocal(); resetForm(); fillSettingsForms(); render(); renderSnaps(); snapSoon(); tab(location.hash.slice(1), false); connect(); caps(); pwa();
+loadLocal(); resetForm(); fillSettingsForms(); render(); renderSnaps(); snapSoon(); initFolder(); tab(location.hash.slice(1), false); connect(); caps(); pwa();
 if (!inClaude) setTimeout(() => { if (!maybeWelcome()) maybeCheckin(); }, 400);

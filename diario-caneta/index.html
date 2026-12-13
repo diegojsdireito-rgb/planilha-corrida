@@ -227,6 +227,11 @@ details.more summary{cursor:pointer;font-weight:600;min-height:28px}
 .welnav{justify-content:space-between;margin-top:18px}
 .welnav #welNext{flex:1;max-width:280px;margin-left:auto}
 .welnav .linkbtn{order:3;flex-basis:100%;text-align:center}
+.bkpart{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+.bkpart h3{font-size:17px;font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tag{font:600 12px Figtree,sans-serif;background:var(--lime);color:#10301a;border-radius:999px;padding:2px 9px}
+.inline{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:8px}
+.inline select{margin:0}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -421,27 +426,38 @@ details.more summary{cursor:pointer;font-weight:600;min-height:28px}
 
     <div class="panel" id="dados">
       <h2>Cópia de segurança</h2>
-      <p class="lead" id="bkLead">Seus registros ficam neste aparelho. No iPhone, apagar o ícone da tela de início apaga tudo junto. Salve uma cópia de vez em quando.</p>
-      <div id="snapBox">
-        <p class="sub">Automática, neste aparelho</p>
-        <p class="hint">Todo dia em que você registra ou muda algo, o app guarda sozinho uma cópia. Ficam as dos últimos 30 dias, para recuperar um registro apagado ou alterado por engano.</p>
-        <div class="row"><label>Cópias guardadas<select id="snapSel"></select></label></div>
-        <div class="actions"><button class="btn ghost" type="button" id="snapRestore">Recuperar registros desta cópia</button></div>
+      <p class="lead" id="bkLead"></p>
+
+      <div class="bkpart" id="snapBox">
+        <h3>No aparelho <span class="tag">automática</span></h3>
+        <p class="hint">Uma cópia por dia, guardada por 30 dias. Serve para recuperar algo apagado por engano.</p>
+        <div class="inline"><select id="snapSel" aria-label="Cópias guardadas no aparelho"></select><button class="btn ghost" type="button" id="snapRestore">Recuperar</button></div>
       </div>
-      <div id="autoDriveBox" hidden>
-        <p class="sub">Automática, no Google Drive</p>
-        <label class="check"><input type="checkbox" id="autoDrive"> Salvar sozinho uma cópia no Google Drive toda semana, quando houver registros novos</label>
+
+      <div class="bkpart" id="folderBox" hidden>
+        <h3>Numa pasta do computador <span class="tag">automática</span></h3>
+        <p class="hint" id="folderTxt">Escolha a pasta do iCloud Drive, Google Drive ou OneDrive. A cópia vai sozinha para a nuvem, todo dia.</p>
+        <div class="actions"><button class="btn" type="button" id="folderPick">Escolher pasta</button><button class="btn soft" type="button" id="folderOk" hidden>Confirmar acesso</button><button class="linkbtn" type="button" id="folderOff" hidden>Parar</button></div>
+      </div>
+
+      <div class="bkpart" id="autoDriveBox" hidden>
+        <h3>No Google Drive <span class="tag">automática</span></h3>
+        <label class="check"><input type="checkbox" id="autoDrive"> Uma cópia por semana, quando houver novidade</label>
         <p class="hint" id="autoDriveTxt"></p>
       </div>
-      <p class="sub">Em arquivo, fora do aparelho</p>
-      <p id="bkState" style="font-weight:600;margin:8px 0 0"></p>
-      <div class="actions">
-        <button class="btn" type="button" id="bkSave">Salvar cópia</button>
-        <button class="btn ghost" type="button" id="bkDrive" hidden>Salvar no Google Drive</button>
-        <label class="btn ghost filebtn">Restaurar cópia<input type="file" id="bkFile" accept="application/json,.json"></label>
+
+      <div class="bkpart">
+        <h3>Na sua nuvem</h3>
+        <label>Onde você guarda<select id="bkCloud"><option value="icloud">iCloud Drive</option><option value="gdrive">Google Drive</option><option value="onedrive">OneDrive</option><option value="dropbox">Dropbox</option><option value="outro">Outro lugar</option></select></label>
+        <p class="hint" id="bkHow"></p>
+        <div class="actions">
+          <button class="btn" type="button" id="bkSave">Salvar cópia</button>
+          <button class="btn ghost" type="button" id="bkDrive" hidden>Salvar no Google Drive</button>
+          <label class="btn ghost filebtn">Restaurar<input type="file" id="bkFile" accept="application/json,.json"></label>
+        </div>
+        <p class="hint" id="bkState"></p>
+        <p class="msg" id="bkMsg"></p>
       </div>
-      <p class="msg" id="bkMsg"></p>
-      <p class="hint">No iPhone, Salvar cópia abre o menu de compartilhar: escolha Salvar em Arquivos e depois iCloud Drive ou Google Drive (o Google Drive aparece quando o app dele está instalado). Restaurar junta a cópia ao que já está no aparelho, sem repetir registros.</p>
     </div>
 
     <div class="panel about">
@@ -523,7 +539,7 @@ details.more summary{cursor:pointer;font-weight:600;min-height:28px}
       <h2 id="wDoneT">Tudo pronto!</h2>
       <p class="lead big">Seu diário está preparado. Quer que o app pergunte todos os dias como você está?</p>
       <label class="check"><input type="checkbox" id="wCi" checked> Sim, perguntar como estou, como comi e quanta água tomei</label>
-      <div class="row"><label>Perguntar às<input type="time" id="wCiTime" value="20:00"></label></div>
+      <div class="row"><label>Perguntar às<input type="time" id="wCiTime" value="20:00"></label><label>Suas cópias vão para<select id="wCloud"><option value="icloud">iCloud Drive</option><option value="gdrive">Google Drive</option><option value="onedrive">OneDrive</option><option value="dropbox">Dropbox</option><option value="outro">Outro lugar</option></select></label></div>
       <p class="hint" id="wPriv"></p>
     </div>
 
