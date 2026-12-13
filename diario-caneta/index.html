@@ -1,0 +1,574 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Diário da caneta</title>
+<meta name="claude:search" content="Diário pessoal para registrar aplicações de canetas injetáveis para emagrecimento, com abas de celular e uma recepção que monta o perfil na primeira visita. A pessoa anota data, medicamento, dose e o local da aplicação num mapa do corpo com pontos numerados no abdômen, coxas, braços, flancos e glúteos, sintomas, sinais de alerta e peso, e responde um check-in diário sobre humor, fome, refeições e água. Mostra onde foram as últimas aplicações, cria lembretes na agenda, guarda cópia de segurança e gera um relatório em PDF A4 para imprimir e levar ao médico.">
+<meta name="description" content="Diário das aplicações da caneta: dose, local no corpo, sintomas, rotina alimentar, lembretes e relatório para o médico.">
+<meta name="theme-color" content="#1d3f94">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Caneta">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
+<link rel="icon" type="image/png" sizes="32x32" href="icones/icone-32.png">
+<link rel="icon" type="image/png" sizes="192x192" href="icones/icone-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@500;600;700&family=Figtree:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f4f7fc,#081530);--card:light-dark(#ffffff,#0f1f45);--ink:light-dark(#0e1b3d,#e9f0ff);--mute:light-dark(#53618a,#9fb0d6);
+--band:light-dark(#1d3f94,#152f6e);--bandink:#f3f8ff;--blue:light-dark(#1d3f94,#7fa6ff);--cyan:#12b3cf;--lime:#a8ef93;
+--sand:light-dark(#eaf0fa,#16264f);--line:light-dark(#d9e1ef,#253766);--coral:#f0524a;--coralink:light-dark(#c4322b,#ff8a82);
+--teal:var(--blue);
+--bodyfill:light-dark(#e9eff4,#1a2c55);--bodystroke:light-dark(#2c4a63,#9fb9e0);--detail:light-dark(#8aa2b5,#5a73a0);
+--zone:light-dark(#d4e4f1,#23407a);--avail:light-dark(#ffffff,#0f1f45);--availst:light-dark(#6c859c,#8fa9cf);
+--last:#28a745;--lastst:#1e7e34;--rest:light-dark(#e9ecef,#2a3655);--restst:#adb5bd;--next:#2b7de9;--nextst:#1a5bb8;
+--tabh:64px}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Figtree,system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(var(--tabh) + env(safe-area-inset-bottom))}
+h1,h2,h3{font-family:Outfit,system-ui,sans-serif;line-height:1.05;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid var(--cyan);outline-offset:2px}
+html{scroll-padding-top:16px}
+.wrap{max-width:980px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left));padding-right:max(16px,env(safe-area-inset-right))}
+header.top{background:var(--band);color:var(--bandink);padding:calc(10px + env(safe-area-inset-top)) 0 10px}
+.brand{display:flex;align-items:center;gap:10px;font:600 17px Outfit,sans-serif}
+.brand img{width:34px;height:34px;border-radius:9px;flex:none}
+.hero{background:linear-gradient(170deg,var(--band) 0%,light-dark(#1d64a8,#123a7a) 62%,light-dark(#14a2c4,#0e5e86) 100%);color:var(--bandink);padding:18px 0 26px;border-radius:0 0 28px 28px}
+.hero h1{font-size:clamp(32px,7vw,46px);font-weight:700}
+.hero>.wrap>p{margin:6px 0 16px;opacity:.9;font-size:17px;max-width:60ch}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+@media(min-width:760px){.stats{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.stat{background:rgba(255,255,255,.12);border-radius:16px;padding:10px 12px}
+.stat small{display:block;opacity:.85;font-size:13px}
+.stat b{display:block;font-family:Outfit,sans-serif;font-size:clamp(19px,5vw,24px);font-weight:600;line-height:1.15}
+.stat span{font-size:13px;opacity:.9}
+.stat.main{grid-column:1/-1;background:#fff;color:#0e1b3d}
+@media(min-width:760px){.stat.main{grid-column:auto}}
+.stat.main b{font-size:30px;color:#1d3f94}
+.stat.main.alert b{color:#c4322b}
+.today{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+.today:empty{display:none}
+.today div{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;background:var(--coral);color:#fff;border-radius:14px;padding:10px 14px;font-weight:600}
+.today div.soft{background:rgba(255,255,255,.16)}
+.today button{border:0;border-radius:10px;background:#fff;color:#0e1b3d;font-weight:700;padding:8px 14px;min-height:44px}
+.quick{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
+.quick button{display:flex;flex-direction:column;align-items:flex-start;gap:8px;border:0;border-radius:16px;background:rgba(255,255,255,.16);color:#fff;padding:12px;min-height:88px;font-weight:600;font-size:15px;line-height:1.2;text-align:left}
+.quick button:first-child{background:var(--lime);color:#10301a}
+.quick svg,.tabs svg,.welart svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.home{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:16px;padding-top:18px}
+.goal h3,.homehist h3{font-size:19px;font-weight:600;margin-bottom:4px}
+.goal .big{font:700 34px Outfit,sans-serif;color:var(--blue);line-height:1.1}
+.track{height:14px;border-radius:999px;background:var(--sand);margin:10px 0 6px;overflow:hidden}
+.track span{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--cyan),var(--lime))}
+.ends{display:flex;justify-content:space-between;font-size:13px;color:var(--mute)}
+.sugline{display:flex;gap:10px;align-items:center;background:var(--sand);border-radius:12px;padding:10px 12px;margin:8px 0 10px;font-size:15px}
+.sugline i{width:14px;height:14px;border-radius:50%;background:var(--next);border:1.5px solid var(--nextst);flex:none}
+.view{padding:0 0 28px}
+.view:not(#hoje){padding-top:18px}
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:15;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border-top:1px solid var(--line);padding:4px max(6px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(6px,env(safe-area-inset-left))}
+.tabs a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-height:var(--tabh);color:var(--mute);text-decoration:none;font-size:13px;font-weight:600;border-radius:14px}
+.tabs a[aria-current=page]{color:var(--blue)}
+.tabs a[aria-current=page] svg{background:var(--sand);border-radius:999px;padding:3px 14px;width:54px;height:30px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr);gap:20px}
+.panel{background:var(--card);border-radius:20px;padding:18px;box-shadow:0 1px 2px rgba(14,27,61,.06),0 6px 20px rgba(14,27,61,.05)}
+h2{font-size:26px;font-weight:600;margin-bottom:12px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--sand);border-radius:999px;padding:4px;gap:3px;width:100%;max-width:520px}
+.seg button{border:0;background:none;border-radius:999px;padding:8px 4px;min-height:44px;font-weight:600;font-size:15px;line-height:1.15}
+.seg button[aria-pressed=true]{background:var(--band);color:var(--bandink)}
+.row{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,150px),1fr));gap:12px;margin-top:14px}
+label{display:block;font-size:14px;font-weight:600;color:var(--mute)}
+input,select,textarea{display:block;width:100%;margin-top:4px;font-size:16px;padding:10px 12px;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}
+textarea{min-height:70px;resize:vertical}
+input[type=date],input[type=time],input[type=datetime-local]{-webkit-appearance:none;appearance:none;min-width:0;max-width:100%;line-height:1.3;text-align:left}
+input::-webkit-date-and-time-value{text-align:left;margin:0}
+input::-webkit-datetime-edit{padding:0}
+.map{margin-top:16px;background:var(--bg);border-radius:16px;padding:10px 10px 8px}
+.mapinfo{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center;justify-content:space-between;font-size:14px;padding:2px 2px 6px}
+.mapinfo b{color:var(--ink)}
+.mapinfo button{border:1px solid var(--next);color:var(--next);background:none;border-radius:999px;padding:6px 12px;min-height:40px;font-weight:600;font-size:14px}
+.maps{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:8px 12px;align-items:start}
+@media(max-width:560px){.maps{grid-template-columns:minmax(0,1fr)}}
+.maps svg{display:block;width:100%;height:auto;user-select:none;-webkit-user-select:none}
+.zoomhead{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font:600 16px Outfit,sans-serif;margin:2px 0 4px}
+.zoomhead small{font:500 13px Figtree,sans-serif;color:var(--mute)}
+.fig{fill:var(--bodyfill)}.fig.body{stroke:var(--bodystroke);stroke-width:1.6;stroke-linejoin:round}
+.ln{fill:none;stroke:var(--detail);stroke-width:1.2;stroke-linecap:round}.ln.soft{opacity:.6}
+.navel{fill:var(--bodystroke)}
+.figlbl{font:600 13px Outfit,sans-serif;fill:var(--mute)}
+.sm{font:600 10px Figtree,sans-serif;fill:var(--mute)}
+.avoid{fill:light-dark(rgba(255,90,78,.07),rgba(255,90,78,.12));stroke:var(--coral);stroke-width:1.2;stroke-dasharray:3 3}
+.zone{cursor:pointer}.zone .zfill{fill:var(--zone);opacity:.75;stroke:none}
+.zone.cur .zfill{stroke:var(--teal);stroke-width:2;opacity:1}
+.zone.next .zfill{stroke:var(--next);stroke-width:1.6;stroke-dasharray:3 2}
+.zone:focus{outline:none}.zone:focus-visible .zfill{stroke:var(--coral);stroke-width:2.5}
+.mini{stroke-width:.9}
+.st-available{fill:var(--avail);stroke:var(--availst)}
+.st-last{fill:var(--last);stroke:var(--lastst)}
+.st-rest{fill:var(--rest);stroke:var(--restst);stroke-dasharray:2 1.5}
+.st-next{fill:var(--next);stroke:var(--nextst)}
+.spot{cursor:pointer}.spot:focus{outline:none}
+.spot .c{stroke-width:1.6}
+.spot .c.st-rest{stroke-dasharray:3 2}
+.spot text.code{font:700 11px Figtree,sans-serif;text-anchor:middle;dominant-baseline:central;pointer-events:none;fill:var(--ink)}
+.spot.last text.code,.spot.next text.code{fill:#fff}
+.spot.rest text.code{fill:var(--mute)}
+.spot text.ago{font:600 9px Figtree,sans-serif;text-anchor:middle;fill:var(--mute);pointer-events:none}
+.spot .selring{fill:none;stroke:var(--ink);stroke-width:2.5}
+.spot:hover .c,.spot:focus-visible .c{stroke-width:3}
+.key{display:flex;gap:6px 14px;flex-wrap:wrap;font-size:13px;color:var(--mute);padding:6px 2px 2px}
+.key i{display:inline-block;width:12px;height:12px;border-radius:50%;vertical-align:-1px;margin-right:4px;border:1.5px solid}
+.hist{margin-top:10px;border-top:1px solid var(--line);padding-top:8px}
+.hist h3{font-size:15px;font-weight:600;margin-bottom:6px}
+.hist ol{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.hist li button{width:100%;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;text-align:left;background:var(--sand);border:0;border-radius:10px;padding:8px 10px;min-height:44px;font-size:14px}
+.hist li i{width:14px;height:14px;border-radius:50%;border:1.5px solid}
+.hist li small{color:var(--mute)}
+.hint{font-size:13px;color:var(--mute);margin:4px 0 0}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:6px}
+.chip{border:1px solid var(--line);background:var(--bg);border-radius:999px;padding:8px 13px;min-height:44px;font-size:15px}
+.chip[data-l="1"]{background:light-dark(#ffe4e1,#3a2422);border-color:#ffb3ad}
+.chip[data-l="2"]{background:light-dark(#ffc1bb,#5a2c28);border-color:var(--coral)}
+.chip[data-l="3"]{background:var(--coral);border-color:var(--coral);color:#fff}
+.chip[aria-pressed=true].opt{background:var(--band);border-color:var(--band);color:var(--bandink)}
+.chip em{font-style:normal;font-size:12px;margin-left:6px;opacity:.85}
+.chips.alerts .chip{border-color:var(--coralink);border-style:dashed}
+.sublbl{margin-top:14px}
+.alertbox{margin-top:10px;background:var(--coral);color:#fff;border-radius:12px;padding:10px 14px;font-weight:600;font-size:15px}
+details.more{margin-top:14px;background:var(--bg);border-radius:12px;padding:10px 12px}
+details.more summary{cursor:pointer;font-weight:600;min-height:28px}
+.q{margin-top:14px}
+.q>span{display:block;font-size:15px;font-weight:600;color:var(--ink)}
+.scale{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:6px}
+.scale button{border:1px solid var(--line);background:var(--bg);border-radius:12px;min-height:54px;padding:6px 2px;font-size:12px;line-height:1.2}
+.scale button b{display:block;font:600 18px Outfit,sans-serif}
+.scale button[aria-pressed=true]{background:var(--band);border-color:var(--band);color:var(--bandink)}
+.step{display:flex;align-items:center;gap:10px;margin-top:6px}
+.step button{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--bg);font-size:22px;line-height:1}
+.step output{font:600 22px Outfit,sans-serif;min-width:2ch;text-align:center}
+.actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:16px;align-items:center}
+.btn{border:0;border-radius:14px;padding:12px 20px;min-height:48px;font-weight:600;background:var(--band);color:var(--bandink)}
+.btn.soft{background:var(--sand);color:var(--blue)}
+.linkbtn{border:0;background:none;color:var(--mute);font-weight:600;min-height:44px;padding:0 6px;text-decoration:underline}
+.btn.ghost{background:transparent;color:var(--ink);border:1px solid var(--line)}
+.btn:disabled{opacity:.6}
+.err{color:var(--coralink);font-weight:600;font-size:14px}
+.tl-head{display:grid;gap:10px;margin-bottom:12px}
+.tl-head h2{margin:0}
+.bars{margin:0 0 16px}.bars:empty{display:none}
+.bars h3{font-size:16px;font-weight:600;margin-bottom:8px}
+.bar{display:grid;grid-template-columns:9em minmax(0,1fr) 2.2em;gap:8px;align-items:center;font-size:14px;margin:5px 0}
+.bar div{background:var(--sand);border-radius:6px;height:14px}
+.bar div span{display:block;height:100%;border-radius:6px;background:var(--coral)}
+.bar b{text-align:right}
+.sample{background:light-dark(#fff3d6,#3a3115);border-radius:10px;padding:8px 12px;font-size:14px;margin-bottom:12px}
+.entry{background:var(--card);border-radius:16px;padding:14px;margin-bottom:10px;box-shadow:0 1px 2px rgba(14,27,61,.06)}
+.entry.dose{border-left:5px solid var(--cyan)}.entry.diary{border-left:5px solid var(--coral)}.entry.event{border-left:5px solid var(--next)}
+.e-top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.e-date{font-family:Outfit,sans-serif;font-weight:600;font-size:18px}
+.e-kind{font-size:13px;color:var(--mute)}
+.e-main{margin:6px 0 0;font-size:15px}
+.badge{display:inline-block;font-size:13px;font-weight:600;border-radius:999px;padding:2px 9px;background:var(--sand)}
+.badge.late{background:var(--coral);color:#fff}
+.e-sym{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.e-sym span{font-size:13px;border-radius:999px;padding:3px 10px;background:light-dark(#ffe4e1,#3a2422)}
+.e-sym span.l3,.e-sym span.al{background:var(--coral);color:#fff}
+.e-sym span.food{background:var(--sand)}
+.e-notes{margin:8px 0 0;font-size:15px;color:var(--mute);white-space:pre-wrap}
+.e-act{display:flex;gap:8px;margin-top:10px}
+.e-act button{border:1px solid var(--line);background:none;border-radius:10px;padding:6px 14px;min-height:40px;font-size:14px}
+.e-act button.danger{color:var(--coralink)}
+.empty{color:var(--mute);padding:20px 0}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:16px;align-items:start}
+.panel>h2+.lead{margin-top:-6px}
+.panel.alert{outline:3px solid var(--coral)}
+.about{box-shadow:none;background:transparent;color:var(--mute);font-size:14px}
+.lead{margin:0 0 6px;color:var(--mute);font-size:15px}
+.check{display:flex;gap:10px;align-items:center;font-size:16px;color:var(--ink);font-weight:600;margin-top:16px}
+.check input{width:22px;height:22px;min-height:0;margin:0;accent-color:var(--teal);flex:none}
+.sub{font-family:Outfit,sans-serif;font-size:17px;font-weight:600;margin:18px 0 0}
+.msg{font-size:14px;margin:10px 0 0;min-height:1.2em}
+.msg.bad{color:var(--coralink);font-weight:600}
+.prev{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,130px),1fr));gap:10px;margin:14px 0 0}
+.prev div{border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.prev small{display:block;color:var(--mute);font-size:13px}
+.prev b{font-family:Outfit,sans-serif;font-size:20px;font-weight:600}
+.filebtn{position:relative;overflow:hidden;display:inline-flex;align-items:center;color:var(--ink)}
+.filebtn input{position:absolute;inset:0;opacity:0;cursor:pointer;margin:0;min-height:0}
+.modal{position:fixed;inset:0;background:rgba(8,16,40,.6);z-index:20;display:flex;align-items:flex-end;justify-content:center;padding:env(safe-area-inset-top) 0 0}
+.sheet{background:var(--card);width:min(640px,100%);max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;padding:20px 18px calc(18px + env(safe-area-inset-bottom))}
+@media(min-width:700px){.modal{align-items:center}.sheet{border-radius:20px}}
+.sheet h2{margin-bottom:2px}
+.toast{position:fixed;left:50%;bottom:calc(var(--tabh) + 14px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 14px;border-radius:12px;display:none;gap:12px;align-items:center;z-index:30;max-width:calc(100% - 32px)}
+.toast.on{display:flex}
+.toast button{background:none;border:0;color:var(--lime);font-weight:700;min-height:40px}
+#pull{position:fixed;top:0;left:0;right:0;text-align:center;padding:calc(8px + env(safe-area-inset-top)) 0 8px;background:var(--band);color:var(--bandink);font-weight:600;font-size:14px;z-index:10;transform:translateY(-100%);transition:transform .15s}
+#pull.on{transform:none}
+#csvBox{display:none;margin-top:10px;font-size:13px;min-height:120px}
+.wel .sheet{max-width:560px}
+.wel .sheet{min-height:min(640px,92vh);display:flex;flex-direction:column}
+.wel .wstep{flex:1}
+.wel h2{font-size:clamp(28px,6vw,36px);margin:6px 0 8px}
+.lead.big{font-size:17px;color:var(--ink)}
+.dots{display:flex;gap:6px;justify-content:center;margin-bottom:8px}
+.dots i{width:8px;height:8px;border-radius:999px;background:var(--line)}
+.dots i.on{width:22px;background:var(--blue)}
+.welart{display:grid;place-items:center;margin:6px 0 10px}
+.welart img{width:min(150px,40vw);border-radius:34px;box-shadow:0 14px 34px rgba(29,63,148,.35)}
+.welart.done svg{width:84px;height:84px;padding:18px;border-radius:50%;background:var(--lime);color:#10301a;stroke-width:2.4}
+.perks{list-style:none;padding:0;margin:14px 0 8px;display:grid;gap:10px}
+.perks li{background:var(--sand);border-radius:14px;padding:12px 14px;font-size:15px}
+.perks b{display:block;font-family:Outfit,sans-serif;font-size:17px;font-weight:600;color:var(--blue)}
+.welnav{justify-content:space-between;margin-top:18px}
+.welnav #welNext{flex:1;max-width:280px;margin-left:auto}
+.welnav .linkbtn{order:3;flex-basis:100%;text-align:center}
+.bkpart{border-top:1px solid var(--line);padding-top:14px;margin-top:14px}
+.bkpart h3{font-size:17px;font-weight:600;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.tag{font:600 12px Figtree,sans-serif;background:var(--lime);color:#10301a;border-radius:999px;padding:2px 9px}
+.inline{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:8px;margin-top:8px}
+.inline select{margin:0}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="pull" aria-hidden="true">Solte para atualizar</div>
+<header class="top">
+  <div class="wrap brand"><img src="icones/icone-192.png" alt=""><span>Diário da caneta</span></div>
+</header>
+
+<main>
+<section class="view" id="hoje" aria-labelledby="greet">
+  <div class="hero">
+    <div class="wrap">
+      <h1 id="greet">Olá!</h1>
+      <p id="greetSub">Seu diário do tratamento.</p>
+      <div class="stats" id="stats"></div>
+      <div class="today" id="today" aria-live="polite"></div>
+      <div class="quick">
+        <button type="button" data-go="dose"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l4-1 10-10-3-3L5 16l-1 4zM14 5l5 5M18 2l4 4"/></svg>Registrar aplicação</button>
+        <button type="button" data-go="checkin"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M8.5 14.5c1 1.3 2.1 2 3.5 2s2.5-.7 3.5-2M9 9.5h.01M15 9.5h.01"/></svg>Como estou hoje</button>
+        <button type="button" data-go="diary"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 13h7M9 17h5"/></svg>Anotar sintoma</button>
+      </div>
+    </div>
+  </div>
+  <div class="wrap home">
+    <div class="panel" id="goalBox"></div>
+    <div class="panel"><div id="homeHist"></div></div>
+  </div>
+</section>
+
+<section class="view" id="registrar" hidden aria-labelledby="fTitle">
+  <div class="wrap">
+    <div class="panel">
+      <h2 id="fTitle">Novo registro</h2>
+      <div class="seg" role="group" aria-label="Tipo de registro">
+        <button type="button" data-kind="dose" aria-pressed="true">Aplicação</button>
+        <button type="button" data-kind="diary" aria-pressed="false">Dia a dia</button>
+        <button type="button" data-kind="event" aria-pressed="false">Consulta</button>
+      </div>
+      <form id="form" novalidate>
+        <div class="row">
+          <label>Data e hora<input type="datetime-local" id="fAt" required></label>
+          <label class="k-dose">Medicamento<select id="fMed"></select></label>
+          <label class="k-dose">Dose (mg)<select id="fDose"></select></label>
+          <label class="k-dose" id="customWrap" hidden>Dose digitada (mg)<input id="fDoseC" inputmode="decimal" placeholder="ex.: 0,75"></label>
+          <label class="k-event">Tipo<select id="fEvType"><option value="consulta">Consulta</option><option value="exame">Exame</option><option value="prescricao">Mudança de dose pelo médico</option><option value="outro">Outro</option></select></label>
+          <label class="k-event">Título<input id="fTitleEv" placeholder="ex.: Endocrinologista, hemoglobina glicada"></label>
+        </div>
+
+        <div class="map k-dose">
+          <div class="mapinfo">
+            <span>Local: <b id="siteName">escolha a região e toque no ponto</b></span>
+            <button type="button" id="useSug"></button>
+          </div>
+          <div class="maps" id="maps">
+            <svg id="body" viewBox="0 0 430 456" role="group" aria-label="Corpo de frente e de costas. Toque numa região para ampliar"></svg>
+            <div>
+              <div class="zoomhead"><span id="zoomTitle"></span><small>toque no ponto</small></div>
+              <svg id="zoom" role="group" aria-label="Região ampliada com os pontos numerados"></svg>
+            </div>
+          </div>
+          <div class="key">
+            <span><i style="background:var(--avail);border-color:var(--availst)"></i>disponível</span>
+            <span><i style="background:var(--last);border-color:var(--lastst)"></i>última aplicação</span>
+            <span><i style="background:var(--rest);border-color:var(--restst);border-style:dashed"></i>em repouso (usado há menos de 4 semanas)</span>
+            <span><i style="background:var(--next);border-color:var(--nextst)"></i>próximo recomendado</span>
+          </div>
+          <p class="hint">Troque de região a cada aplicação e fique pelo menos 2 a 3 cm longe do ponto anterior.</p>
+          <div class="hist" id="hist"></div>
+        </div>
+        <div class="row k-dose"><label>Lote da caneta (opcional)<input id="fLot" autocomplete="off" placeholder="está na caixa e no rótulo"></label></div>
+
+        <div class="k-sym">
+          <label class="sublbl" id="symLbl">Sintomas</label>
+          <div class="chips" id="chips" role="group" aria-labelledby="symLbl"></div>
+          <label class="sublbl" id="alLbl">Sinais de alerta</label>
+          <div class="chips alerts" id="alerts" role="group" aria-labelledby="alLbl"></div>
+          <p class="hint">Toque para marcar: leve, moderado, forte, desmarcar.</p>
+          <p class="alertbox" id="alertBox" hidden>Você marcou um sinal de alerta. Fale com seu médico. Em emergência, ligue 192 (SAMU).</p>
+          <div class="row"><label>Peso (kg)<input id="fW" inputmode="decimal" placeholder="ex.: 88,4"></label></div>
+          <details class="more" id="routineBox">
+            <summary>Rotina do dia: humor, fome, refeições, água e intestino</summary>
+            <div id="routine"></div>
+          </details>
+          <details class="more" id="more">
+            <summary>Mais medidas: cintura, sono, atividade, pressão e glicemia</summary>
+            <div class="row" id="measures"></div>
+          </details>
+        </div>
+        <label style="margin-top:12px">Observações<textarea id="fNotes" placeholder="O que comeu, o que ajudou, o que o médico disse…"></textarea></label>
+
+        <div class="actions">
+          <button class="btn" type="submit" id="saveBtn">Salvar registro</button>
+          <button class="btn ghost" type="button" id="cancelBtn" hidden>Cancelar edição</button>
+          <span class="err" id="err" role="alert"></span>
+        </div>
+      </form>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="diario" hidden aria-labelledby="tlTitle">
+  <div class="wrap">
+    <div class="tl-head">
+      <h2 id="tlTitle">Diário</h2>
+      <div class="seg" role="group" aria-label="Filtrar">
+        <button type="button" data-f="all" aria-pressed="true">Tudo</button>
+        <button type="button" data-f="dose" aria-pressed="false">Aplicações</button>
+        <button type="button" data-f="diary" aria-pressed="false">Dia a dia</button>
+        <button type="button" data-f="event" aria-pressed="false">Consultas</button>
+      </div>
+    </div>
+    <div class="bars panel" id="bars"></div>
+    <div id="list"></div>
+    <div class="actions"><button class="btn ghost" type="button" id="moreBtn" hidden>Mostrar mais</button><button class="btn ghost" type="button" id="csvBtn">Copiar tudo (planilha)</button></div>
+    <textarea id="csvBox" readonly aria-label="Registros em formato de planilha"></textarea>
+  </div>
+</section>
+
+<section class="view" id="relatorio" hidden aria-labelledby="repTitle">
+  <div class="wrap">
+    <div class="panel">
+      <h2 id="repTitle">Relatório para o médico</h2>
+      <p class="lead">PDF em folha A4 para imprimir e entregar na consulta: seus dados, sinais de alerta, dose, peso e cintura, resumo semanal com o local de cada aplicação, rotina alimentar, sintomas, mapa, consultas, registro completo e espaço para o médico anotar.</p>
+      <div class="row">
+        <label>Período<select id="pPer"><option value="30">últimos 30 dias</option><option value="90" selected>últimos 90 dias</option><option value="180">últimos 6 meses</option><option value="0">todo o tratamento</option></select></label>
+      </div>
+      <p class="hint" id="pWho"></p>
+      <label style="margin-top:12px">Dúvidas para levar à consulta<textarea id="pQ" placeholder="Posso subir a dose? O enjoo de manhã é esperado?"></textarea></label>
+      <div class="prev" id="pPrev"></div>
+      <div class="actions">
+        <button class="btn" type="button" id="pdfBtn">Baixar PDF (A4)</button>
+        <button class="btn soft" type="button" id="printBtn" hidden>Abrir para imprimir</button>
+        <button class="btn ghost" type="button" id="pdfDrive" hidden>Salvar no Google Drive</button>
+      </div>
+      <p class="msg" id="pdfMsg"></p>
+      <p class="hint">Imprima duas vias: uma fica com o médico. No iPhone, Abrir para imprimir mostra o menu de compartilhar, que tem Imprimir e Salvar em Arquivos.</p>
+    </div>
+  </div>
+</section>
+
+<section class="view" id="perfil" hidden aria-labelledby="pfTitle">
+  <div class="wrap cards">
+    <div class="panel" id="tratamento">
+      <h2 id="pfTitle">Meu perfil</h2>
+      <p class="lead">Estes dados abrem o relatório e ajudam o médico a ver a evolução desde o início.</p>
+      <div class="row">
+        <label>Nome<input id="tName" autocomplete="name"></label>
+        <label>Data de nascimento<input type="date" id="tBirth"></label>
+        <label>Sexo<select id="tSex"><option value="">—</option><option>Feminino</option><option>Masculino</option><option>Prefiro não dizer</option></select></label>
+      </div>
+      <div class="row">
+        <label>Altura (cm)<input id="tHeight" inputmode="decimal" placeholder="ex.: 168"></label>
+        <label>Peso no início (kg)<input id="tStartW" inputmode="decimal"></label>
+        <label>Meta de peso (kg)<input id="tGoal" inputmode="decimal"></label>
+      </div>
+      <p class="sub">Tratamento</p>
+      <div class="row">
+        <label>Início do tratamento<input type="date" id="tStart"></label>
+        <label>Frequência das aplicações<select id="tFreq"><option value="7">semanal</option><option value="14">a cada 14 dias</option><option value="1">diária</option></select></label>
+      </div>
+      <div class="q"><span>Objetivo do tratamento</span><div class="chips" id="tReason"></div></div>
+      <label style="margin-top:12px">Médico responsável<input id="tDoctor" placeholder="nome e especialidade"></label>
+      <label style="margin-top:12px">Outros medicamentos em uso<textarea id="tMeds" placeholder="nome, dose e horário"></textarea></label>
+      <label style="margin-top:12px">Condições de saúde e alergias<textarea id="tCond" placeholder="ex.: diabetes tipo 2, hipertensão, alergia a…"></textarea></label>
+      <p class="msg" id="tMsg"></p>
+    </div>
+
+    <div class="panel" id="lembretes">
+      <h2>Lembretes e perguntas do dia</h2>
+      <p class="lead">Os alarmes ficam na agenda do celular ou no Google Agenda e tocam mesmo com o diário fechado. Ao abrir o app depois do horário, ele pergunta como foi o seu dia.</p>
+      <p class="sub">Aplicação</p>
+      <div class="row">
+        <label id="rDayWrap">Dia da semana<select id="rDay"><option value="0">Domingo</option><option value="1">Segunda</option><option value="2">Terça</option><option value="3">Quarta</option><option value="4">Quinta</option><option value="5">Sexta</option><option value="6">Sábado</option></select></label>
+        <label>Horário<input type="time" id="rTime"></label>
+        <label>Avisar<select id="rBefore"><option value="0">na hora</option><option value="30">30 min antes</option><option value="60">1 hora antes</option><option value="720">12 horas antes</option></select></label>
+      </div>
+      <p class="sub">Perguntas do dia</p>
+      <label class="check"><input type="checkbox" id="cOn"> Perguntar como estou, como comi e quanta água tomei</label>
+      <div class="row">
+        <label>Horário<input type="time" id="cTime"></label>
+        <label>Quando<select id="cWhen"><option value="daily">todos os dias</option><option value="after">nos 3 dias após cada aplicação</option></select></label>
+      </div>
+      <div class="actions">
+        <button class="btn" type="button" id="icsBtn">Adicionar à agenda do celular</button>
+        <button class="btn soft" type="button" id="gcalBtn" hidden>Criar no Google Agenda</button>
+        <button class="btn ghost" type="button" id="ciNow">Responder agora</button>
+      </div>
+      <p class="msg" id="remMsg"></p>
+      <p class="hint">No iPhone, toque em Adicionar à agenda do celular e depois em Adicionar todos. Se mudar o horário, apague os eventos antigos na agenda e gere de novo.</p>
+    </div>
+
+    <div class="panel" id="dados">
+      <h2>Cópia de segurança</h2>
+      <p class="lead" id="bkLead"></p>
+
+      <div class="bkpart" id="snapBox">
+        <h3>No aparelho <span class="tag">automática</span></h3>
+        <p class="hint">Uma cópia por dia, guardada por 30 dias. Serve para recuperar algo apagado por engano.</p>
+        <div class="inline"><select id="snapSel" aria-label="Cópias guardadas no aparelho"></select><button class="btn ghost" type="button" id="snapRestore">Recuperar</button></div>
+      </div>
+
+      <div class="bkpart" id="folderBox" hidden>
+        <h3>Numa pasta do computador <span class="tag">automática</span></h3>
+        <p class="hint" id="folderTxt">Escolha a pasta do iCloud Drive, Google Drive ou OneDrive. A cópia vai sozinha para a nuvem, todo dia.</p>
+        <div class="actions"><button class="btn" type="button" id="folderPick">Escolher pasta</button><button class="btn soft" type="button" id="folderOk" hidden>Confirmar acesso</button><button class="linkbtn" type="button" id="folderOff" hidden>Parar</button></div>
+      </div>
+
+      <div class="bkpart" id="autoDriveBox" hidden>
+        <h3>No Google Drive <span class="tag">automática</span></h3>
+        <label class="check"><input type="checkbox" id="autoDrive"> Uma cópia por semana, quando houver novidade</label>
+        <p class="hint" id="autoDriveTxt"></p>
+      </div>
+
+      <div class="bkpart">
+        <h3>Na sua nuvem</h3>
+        <label>Onde você guarda<select id="bkCloud"><option value="icloud">iCloud Drive</option><option value="gdrive">Google Drive</option><option value="onedrive">OneDrive</option><option value="dropbox">Dropbox</option><option value="outro">Outro lugar</option></select></label>
+        <p class="hint" id="bkHow"></p>
+        <div class="actions">
+          <button class="btn" type="button" id="bkSave">Salvar cópia</button>
+          <button class="btn ghost" type="button" id="bkDrive" hidden>Salvar no Google Drive</button>
+          <label class="btn ghost filebtn">Restaurar<input type="file" id="bkFile" accept="application/json,.json"></label>
+        </div>
+        <p class="hint" id="bkState"></p>
+        <p class="msg" id="bkMsg"></p>
+      </div>
+    </div>
+
+    <div class="panel about">
+      <p id="status">Salvando neste aparelho.</p>
+      <div class="actions"><span id="verTxt"></span><button class="btn ghost" type="button" id="updBtn" hidden>Procurar atualização</button><button class="btn ghost" type="button" id="welAgain">Ver a apresentação de novo</button></div>
+      <p class="hint">Este diário ajuda a organizar suas informações e não substitui a orientação do seu médico. Sintomas fortes ou persistentes (dor abdominal intensa, vômitos contínuos, sinais de desidratação) pedem contato com um profissional de saúde. Em emergência, ligue 192.</p>
+    </div>
+  </div>
+</section>
+</main>
+
+<nav class="tabs" aria-label="Seções">
+  <a href="#hoje" data-tab="hoje"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-7 9 7v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/></svg>Hoje</a>
+  <a href="#registrar" data-tab="registrar"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v8M8 12h8"/></svg>Registrar</a>
+  <a href="#diario" data-tab="diario"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3zM5 17a3 3 0 0 1 3-3h11M9 8h6"/></svg>Diário</a>
+  <a href="#relatorio" data-tab="relatorio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h9l4 4v14H6zM14 3v5h5M9 17v-3M12 17v-6M15 17v-4"/></svg>Relatório</a>
+  <a href="#perfil" data-tab="perfil"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4.2 4.2-6.5 8-6.5s7 2.3 8 6.5"/></svg>Perfil</a>
+</nav>
+
+<div class="modal wel" id="wel" hidden role="dialog" aria-modal="true" aria-labelledby="welT0">
+  <div class="sheet">
+    <div class="dots" id="welDots" aria-hidden="true"></div>
+
+    <div class="wstep" data-step="0">
+      <div class="welart"><img src="icones/icone-512.png" alt=""></div>
+      <h2 id="welT0">Que bom ter você aqui!</h2>
+      <p class="lead big">Este é o seu espaço para acompanhar o tratamento com calma e sem complicação. A gente cuida dos detalhes junto com você.</p>
+      <ul class="perks">
+        <li><b>Cada aplicação no lugar certo.</b> O mapa do corpo mostra onde você aplicou nas últimas semanas e sugere o próximo local.</li>
+        <li><b>Como você se sente, dia a dia.</b> Uma pergunta rápida por dia sobre humor, fome, refeições e água.</li>
+        <li><b>Tudo pronto para o médico.</b> Um relatório A4 organizado, para imprimir e deixar uma via na consulta.</li>
+      </ul>
+      <p class="hint">Leva uns 2 minutos. Você pode pular qualquer pergunta e completar depois no Perfil.</p>
+    </div>
+
+    <div class="wstep" data-step="1" hidden>
+      <h2>Primeiro, como podemos te chamar?</h2>
+      <p class="lead">Seu nome aparece aqui no app e no cabeçalho do relatório.</p>
+      <label>Nome<input id="wName" autocomplete="name" placeholder="como você prefere ser chamado"></label>
+      <div class="row">
+        <label>Data de nascimento<input type="date" id="wBirth"></label>
+        <label>Sexo<select id="wSex"><option value="">—</option><option>Feminino</option><option>Masculino</option><option>Prefiro não dizer</option></select></label>
+      </div>
+      <p class="hint" id="wAge"></p>
+    </div>
+
+    <div class="wstep" data-step="2" hidden>
+      <h2 id="wT2">Seu ponto de partida</h2>
+      <p class="lead">Com altura e peso, o app calcula o IMC e mostra sua evolução até a meta.</p>
+      <div class="row">
+        <label>Altura (cm)<input id="wHeight" inputmode="decimal" placeholder="ex.: 168"></label>
+        <label>Peso hoje (kg)<input id="wWeight" inputmode="decimal" placeholder="ex.: 92,5"></label>
+        <label>Meta de peso (kg)<input id="wGoal" inputmode="decimal" placeholder="opcional"></label>
+      </div>
+      <p class="hint" id="wBmi"></p>
+    </div>
+
+    <div class="wstep" data-step="3" hidden>
+      <h2>Sobre o seu tratamento</h2>
+      <p class="lead">Assim o app sabe quando avisar da próxima aplicação.</p>
+      <div class="row">
+        <label>Medicamento<select id="wMed"></select></label>
+        <label>Frequência<select id="wFreq"><option value="7">semanal</option><option value="14">a cada 14 dias</option><option value="1">diária</option></select></label>
+        <label>Início do tratamento<input type="date" id="wStart"></label>
+      </div>
+      <div class="q"><span>Objetivo do tratamento</span><div class="chips" id="wReason"></div></div>
+      <label style="margin-top:12px">Médico responsável<input id="wDoctor" placeholder="nome e especialidade (opcional)"></label>
+    </div>
+
+    <div class="wstep" data-step="4" hidden>
+      <h2>Sua saúde</h2>
+      <p class="lead">Opcional, mas ajuda muito o médico a ler o relatório.</p>
+      <label>Outros medicamentos em uso<textarea id="wMeds" placeholder="nome, dose e horário"></textarea></label>
+      <label style="margin-top:12px">Condições de saúde e alergias<textarea id="wCond" placeholder="ex.: diabetes tipo 2, hipertensão, alergia a…"></textarea></label>
+    </div>
+
+    <div class="wstep" data-step="5" hidden>
+      <div class="welart done"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></div>
+      <h2 id="wDoneT">Tudo pronto!</h2>
+      <p class="lead big">Seu diário está preparado. Quer que o app pergunte todos os dias como você está?</p>
+      <label class="check"><input type="checkbox" id="wCi" checked> Sim, perguntar como estou, como comi e quanta água tomei</label>
+      <div class="row"><label>Perguntar às<input type="time" id="wCiTime" value="20:00"></label><label>Suas cópias vão para<select id="wCloud"><option value="icloud">iCloud Drive</option><option value="gdrive">Google Drive</option><option value="onedrive">OneDrive</option><option value="dropbox">Dropbox</option><option value="outro">Outro lugar</option></select></label></div>
+      <p class="hint" id="wPriv"></p>
+    </div>
+
+    <div class="actions welnav">
+      <button class="btn ghost" type="button" id="welBack" hidden>Voltar</button>
+      <button class="btn" type="button" id="welNext">Vamos começar</button>
+      <button class="linkbtn" type="button" id="welSkip">Pular</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="ci" hidden role="dialog" aria-modal="true" aria-labelledby="ciTitle">
+  <div class="sheet">
+    <h2 id="ciTitle">Como você está hoje?</h2>
+    <p class="lead" id="ciSub"></p>
+    <div id="ciBody"></div>
+    <div class="q"><span>Sentiu algum destes hoje?</span><div class="chips" id="ciSym"></div></div>
+    <label style="margin-top:14px">Peso de hoje (kg, se pesou)<input id="ciW" inputmode="decimal"></label>
+    <label style="margin-top:12px">Quer anotar algo?<textarea id="ciNotes" placeholder="ex.: almocei pouco, comi um doce à tarde, enjoo depois do jantar"></textarea></label>
+    <div class="actions">
+      <button class="btn" type="button" id="ciSave">Salvar no diário</button>
+      <button class="btn ghost" type="button" id="ciLater">Agora não</button>
+    </div>
+    <p class="err" id="ciErr" role="alert"></p>
+  </div>
+</div>
+
+<div class="toast" id="toast" role="status"><span id="toastMsg"></span><button type="button" id="undoBtn">Desfazer</button></div>
+
+<script type="module" src="src/app.js"></script>
+</body>
+</html>
