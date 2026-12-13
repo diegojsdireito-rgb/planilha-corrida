@@ -122,6 +122,10 @@ export function criarMundo(canvas) {
   // câmera da corrida: bem atrás e acima dela, mirando longe na pista. A menina fica pequena, embaixo
   // na tela, e os obstáculos (e o aviso deles) aparecem com bastante antecedência.
   const CAM = { atras: 3.95, alto: 3.95, miraY: 0.6, miraZ: 6.6 };
+  // Na pista, a menina tem tamanho de criança (cerca de 1,2 m) perto das faixas, cercas e prédios;
+  // quem a persegue diminui na mesma proporção. No saguão e na tela de fim ela aparece inteira, no tamanho normal.
+  const ESCALA_MENINA = 0.74;
+  const ESCALA_PERSEGUIDOR = 0.8 * 0.82;
   let camX = 0; let camY = CAM.alto; let ultimoT = 0; let afastar = 0; let altoVoo = 0;
 
   function limparObjetos() {
@@ -222,6 +226,7 @@ export function criarMundo(canvas) {
     // na Lua o pulo parece mais flutuante: só no desenho ela sobe um tiquinho mais e desce devagar
     // (a física e as batidas continuam as mesmas da corrida)
     const sv = tema === 'lua' && s.y > 0.05 && s.voo <= 0 ? { ...s, y: s.y * 1.12 + Math.sin(Math.min(1, s.y / 1.9) * Math.PI) * 0.06 } : s;
+    menina.raiz.scale.setScalar(vitrine ? 1 : ESCALA_MENINA);
     menina.posar(sv, t, vitrine ?? (captura !== null ? 'capturada' : null));
     if (vitrine) menina.raiz.rotation.set(0, Math.PI + (visual.palco === 'galeria' ? 0.12 + Math.sin(t * 0.7) * 0.3 : 0.28 + Math.sin(t * 0.4) * 0.05), 0);
     else if (captura !== null) menina.raiz.rotation.set(0, Math.PI * kc - 0.12 * kc, 0);
@@ -237,14 +242,14 @@ export function criarMundo(canvas) {
       const de = { x: perX + 0.18, z: -dp };
       perseguidor.raiz.position.set(de.x + (alvoX - de.x) * kc, 0, de.z + (alvoZ - de.z) * kc);
       perseguidor.raiz.rotation.y = Math.PI * kc;
-      perseguidor.raiz.scale.setScalar(0.8);
+      perseguidor.raiz.scale.setScalar(ESCALA_PERSEGUIDOR);
       if (kc < 1) perseguidor.animar(t * 9); else perseguidor.segurar(t);
     } else if (perseguidor.raiz.visible) {
       perseguidor.raiz.rotation.y = 0;
       perX += (xDe(s.x) - perX) * 0.08;
       const lado = s.faixa === 0 ? -1 : 1; // fica do lado de dentro da pista
       perseguidor.raiz.position.set(perX + lado * (dp > 0.5 ? 0.32 : 0.18), 0, -dp);
-      perseguidor.raiz.scale.setScalar(0.8);
+      perseguidor.raiz.scale.setScalar(ESCALA_PERSEGUIDOR);
       perseguidor.animar(s.vivo ? s.dist * 1.4 : t * 9);
     }
 

@@ -1279,7 +1279,7 @@ export function criarMenina() {
       corpo.rotation.x = a.rotX + rola.ang;
       raiz.updateMatrixWorld(true);
       const w = Math.min(1, pesos.cambalhota * 1.15);
-      corpo.position.y += (raiz.position.y - maisBaixo()) * w;
+      corpo.position.y += (raiz.position.y - maisBaixo()) / raiz.scale.y * w; // em medidas do corpo, mesmo com a menina diminuída
       // o rastro gira junto, logo atrás da cabeça, e some no começo e no fim do giro
       const giro = rola.alvo !== rola.a0 ? (rola.ang - rola.a0) / (rola.alvo - rola.a0) : 0;
       rastro.visible = rola.ang !== 0 && giro > 0.04 && giro < 0.96;
