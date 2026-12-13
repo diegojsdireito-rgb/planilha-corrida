@@ -26,6 +26,7 @@ export function buildPdf(lib, d, ctx) {
 
   // Capa
   doc.setFillColor(...TEAL); doc.rect(0, 0, W, 30, 'F');
+  if (ctx.logo) { doc.addImage(ctx.logo, 'PNG', W - M - 21, 4.5, 21, 21); }
   doc.setTextColor(255); doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.text('Relatório de acompanhamento do tratamento', M, 13);
   doc.setFont('helvetica', 'normal'); doc.setFontSize(10);
   const age = ageFrom(p.birth);
@@ -185,8 +186,9 @@ export function buildPdf(lib, d, ctx) {
     doc.setPage(i);
     if (i > 1) {
       doc.setFillColor(...TEAL); doc.rect(0, 0, W, 12, 'F');
+      if (ctx.logo) doc.addImage(ctx.logo, 'PNG', M, 2.5, 7, 7);
       doc.setFont('helvetica', 'bold'); doc.setFontSize(9); doc.setTextColor(255);
-      doc.text(`Relatório de acompanhamento${ctx.name ? '  ·  ' + ctx.name : ''}`, M, 8);
+      doc.text(`Relatório de acompanhamento${ctx.name ? '  ·  ' + ctx.name : ''}`, ctx.logo ? M + 9.5 : M, 8);
       doc.setFont('helvetica', 'normal'); doc.text(`${fd(d.from)} a ${fd(d.to)}`, W - M, 8, { align: 'right' });
     }
     doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.setTextColor(...MUTE);

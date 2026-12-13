@@ -4,9 +4,10 @@ import { DAY, MEDS, SYM, ALERTS, LV, EVENT_TYPES, MEASURES, MOOD, APPETITE, ENER
 import { REGIONS, regionById, SITES, siteById, siteName, siteStatus, suggest, toOverview, overviewSvg, zoomSvg } from './mapa.js';
 import { at, plan, ics } from './lembretes.js';
 import { buildPdf } from './relatorio.js';
+import { guardar, listar, ler } from './copias.js';
 
 // Mesmo número da VERSAO em sw.js, para conferir qual versão o aparelho abriu.
-const VERSION = '1.0';
+const VERSION = '1.1';
 const LS = 'diario-caneta-v1';
 const REST_DAYS = 28;
 const $ = (id) => document.getElementById(id);
@@ -38,11 +39,12 @@ async function put(e, quiet) {
   const i = entries.findIndex((x) => x.id === e.id);
   if (i >= 0) entries[i] = e; else entries.push(e);
   if (!quiet) render();
+  snapSoon();
   if (mode === 'db') { try { await col.doc(e.id).set(e); } catch { setStatus('Não foi possível salvar na sua conta agora. Tente de novo.'); } }
   else if (!saveLocal()) setStatus('O aparelho não deixou salvar. Libere espaço e salve uma cópia de segurança.');
 }
 async function del(id) {
-  entries = entries.filter((x) => x.id !== id); render();
+  entries = entries.filter((x) => x.id !== id); render(); snapSoon();
   if (mode === 'db') { try { await col.doc(id).delete(); } catch { setStatus('Não foi possível apagar na sua conta agora.'); } }
   else saveLocal();
 }
@@ -79,7 +81,7 @@ async function connect() {
       if (rs) { const { id, ...r } = rs; settings = { ...settings, ...r }; }
       setStatus('Salvo na sua conta Claude, visível só para você e em qualquer aparelho.');
       render();
-      if (first) { fillSettingsForms(); if (!maybeWelcome()) maybeCheckin(); }
+      if (first) { fillSettingsForms(); renderAutoDrive(); if (!maybeWelcome()) maybeCheckin(); autoDriveRun(); }
     }, () => { clearTimeout(timer); setStatus('Salvando neste navegador (não foi possível ler sua conta).'); });
   } catch { clearTimeout(timer); }
 }
@@ -637,11 +639,24 @@ function mapImage(counts) {
     img.onerror = no; img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   });
 }
+// Logotipo do relatório: o ícone do app com os cantos arredondados.
+function logoImage() {
+  return new Promise((ok) => {
+    const img = new Image();
+    img.onload = () => {
+      const S2 = 240, c = document.createElement('canvas'); c.width = c.height = S2;
+      const x = c.getContext('2d'); x.beginPath(); x.roundRect(0, 0, S2, S2, S2 * 0.22); x.clip(); x.drawImage(img, 0, 0, S2, S2);
+      try { ok(c.toDataURL('image/png')); } catch { ok(null); }
+    };
+    img.onerror = () => ok(null); img.src = 'icones/icone-512.png';
+  });
+}
 async function makePdf() {
   const lib = await libs();
+  const logo = await logoImage();
   const d = reportData(entries, { days: days(), freq: settings.freq, profile: settings.profile });
   let img = null; try { img = await mapImage(d.sites); } catch { /* sem imagem, só a tabela */ }
-  return buildPdf(lib, d, { name: (settings.profile?.name || '').trim(), questions: $('pQ').value.trim(), profile: settings.profile, freq: settings.freq, mapImage: img }).output('blob');
+  return buildPdf(lib, d, { name: (settings.profile?.name || '').trim(), questions: $('pQ').value.trim(), profile: settings.profile, freq: settings.freq, mapImage: img, logo }).output('blob');
 }
 const pdfName = () => `relatorio-caneta-${localStr(new Date()).slice(0, 10)}.pdf`;
 async function withPdf(btn, fn) {
@@ -684,9 +699,62 @@ $('bkSave').onclick = async () => {
   try { if (await saveFile(bkName(), backupText(entries, settings), 'application/json')) { markBackup(); msg('bkMsg', 'Cópia criada. Guarde o arquivo em Arquivos, no iCloud Drive ou no Google Drive.'); } }
   catch (e) { msg('bkMsg', DLERR[e?.code] || 'Não foi possível salvar a cópia agora.', true); }
 };
+/* ---------- cópias automáticas ---------- */
+let snapT = 0, snapOk = true;
+const snapSoon = () => { clearTimeout(snapT); snapT = setTimeout(snapNow, 2500); };
+async function snapNow() {
+  if (!entries.length || !snapOk) return;
+  try { await guardar(localStr(new Date()).slice(0, 10), backupText(entries, settings), entries.length); renderSnaps(); }
+  catch { snapOk = false; $('snapBox').hidden = true; }
+}
+async function renderSnaps() {
+  let list;
+  try { list = await listar(); } catch { snapOk = false; $('snapBox').hidden = true; return; }
+  $('snapBox').hidden = false;
+  const sel = $('snapSel'), keep = sel.value;
+  sel.innerHTML = list.length ? list.map((c) => `<option value="${esc(c.dia)}">${esc(new Date(`${c.dia}T12:00`).toLocaleDateString('pt-BR', { weekday: 'short', day: '2-digit', month: '2-digit' }))} · ${c.registros} registro${c.registros === 1 ? '' : 's'}</option>`).join('')
+    : '<option value="">nenhuma ainda: a primeira sai com o próximo registro</option>';
+  if (list.some((c) => c.dia === keep)) sel.value = keep;
+  $('snapRestore').disabled = !list.length;
+}
+$('snapRestore').onclick = async () => {
+  const dia = $('snapSel').value; if (!dia) return;
+  try {
+    const bk = parseBackup(await ler(dia));
+    const r = mergeEntries(entries, bk.entries);
+    for (const x of r.changed) await put(x, true);
+    render();
+    msg('bkMsg', r.novos || r.atualizados ? `Recuperado: ${r.novos} registro${r.novos === 1 ? '' : 's'} que tinha${r.novos === 1 ? '' : 'm'} sumido.` : 'Nada para recuperar: tudo desta cópia já está no diário.');
+  } catch { msg('bkMsg', 'Não foi possível ler esta cópia.', true); }
+};
+
+// No Claude: uma cópia por semana no Google Drive, sozinha, quando há registros novos.
+let autoBusy = false;
+async function autoDriveRun(force) {
+  if (autoBusy || !settings.autoDrive || !mcp || mode !== 'db' || !entries.length) return;
+  const lastChange = Math.max(...entries.map((e) => e.updated || e.created || 0));
+  if (!force && settings.lastDrive && (Date.now() - settings.lastDrive < 7 * DAY || lastChange <= settings.lastDrive)) return;
+  autoBusy = true;
+  try {
+    await driveSave(bkName(), backupText(entries, settings), 'application/json');
+    settings.lastDrive = Date.now(); markBackup();
+  } catch (e) {
+    msg('bkMsg', `A cópia automática no Google Drive não foi feita. ${CONNERR('Google Drive')[e?.code] || 'Ela tenta de novo na próxima vez que você abrir o diário.'}`, true);
+  }
+  autoBusy = false; renderAutoDrive();
+}
+function renderAutoDrive() {
+  $('autoDriveBox').hidden = !mcp || mode !== 'db';
+  $('autoDrive').checked = !!settings.autoDrive;
+  const t = settings.lastDrive;
+  $('autoDriveTxt').textContent = !settings.autoDrive ? 'Desligada. Ao ligar, o Claude pede uma vez a sua autorização para usar o Google Drive.'
+    : t ? `Última cópia automática: ${new Date(t).toLocaleDateString('pt-BR')}. Os arquivos ficam na pasta Diário da caneta.` : 'Ligada. A primeira cópia sai agora.';
+}
+$('autoDrive').onchange = () => { settings.autoDrive = $('autoDrive').checked; putSettings(); renderAutoDrive(); if (settings.autoDrive) autoDriveRun(!settings.lastDrive); };
+
 $('bkDrive').onclick = async () => {
   const b = $('bkDrive'); b.disabled = true; msg('bkMsg', 'Salvando no Google Drive…');
-  try { await driveSave(bkName(), backupText(entries, settings), 'application/json'); markBackup(); msg('bkMsg', 'Cópia salva no Google Drive, na pasta Diário da caneta.'); }
+  try { await driveSave(bkName(), backupText(entries, settings), 'application/json'); settings.lastDrive = Date.now(); markBackup(); renderAutoDrive(); msg('bkMsg', 'Cópia salva no Google Drive, na pasta Diário da caneta.'); }
   catch (e) { msg('bkMsg', CONNERR('Google Drive')[e?.code] || 'Não deu para confirmar no Google Drive. Veja lá se o arquivo apareceu antes de tentar de novo.', true); }
   b.disabled = false;
 };
@@ -786,6 +854,7 @@ async function caps() {
   dl = d; mcp = m;
   ['icsBtn', 'pdfBtn', 'bkSave'].forEach((id) => { $(id).hidden = !dl; });
   ['gcalBtn', 'pdfDrive', 'bkDrive'].forEach((id) => { $(id).hidden = !mcp; });
+  renderAutoDrive(); autoDriveRun();
   if (!dl && !mcp) { msg('remMsg', 'Abra este diário no Claude ou instale no celular para criar os lembretes.'); msg('pdfMsg', 'Abra este diário no Claude ou instale no celular para baixar o relatório.'); }
 }
 
@@ -815,5 +884,5 @@ async function pwa() {
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { renderToday(); maybeCheckin(); } });
 setInterval(renderToday, 60000);
 
-loadLocal(); resetForm(); fillSettingsForms(); render(); tab(location.hash.slice(1), false); connect(); caps(); pwa();
+loadLocal(); resetForm(); fillSettingsForms(); render(); renderSnaps(); snapSoon(); tab(location.hash.slice(1), false); connect(); caps(); pwa();
 if (!inClaude) setTimeout(() => { if (!maybeWelcome()) maybeCheckin(); }, 400);

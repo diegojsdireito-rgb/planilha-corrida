@@ -2,7 +2,7 @@
 // Os registros não passam por aqui: ficam no localStorage do aparelho.
 // Ao mudar arquivos do app, troque a VERSAO (e a VERSION em src/app.js).
 
-const VERSAO = 'caneta-v1.0';
+const VERSAO = 'caneta-v1.1';
 const ARQUIVOS = [
   './',
   'icones/icone-180.png',
@@ -12,6 +12,7 @@ const ARQUIVOS = [
   'index.html',
   'manifest.webmanifest',
   'src/app.js',
+  'src/copias.js',
   'src/dados.js',
   'src/lembretes.js',
   'src/mapa.js',

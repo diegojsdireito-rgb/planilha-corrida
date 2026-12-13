@@ -419,6 +419,18 @@ details.more summary{cursor:pointer;font-weight:600;min-height:28px}
     <div class="panel" id="dados">
       <h2>Cópia de segurança</h2>
       <p class="lead" id="bkLead">Seus registros ficam neste aparelho. No iPhone, apagar o ícone da tela de início apaga tudo junto. Salve uma cópia de vez em quando.</p>
+      <div id="snapBox">
+        <p class="sub">Automática, neste aparelho</p>
+        <p class="hint">Todo dia em que você registra ou muda algo, o app guarda sozinho uma cópia. Ficam as dos últimos 30 dias, para recuperar um registro apagado ou alterado por engano.</p>
+        <div class="row"><label>Cópias guardadas<select id="snapSel"></select></label></div>
+        <div class="actions"><button class="btn ghost" type="button" id="snapRestore">Recuperar registros desta cópia</button></div>
+      </div>
+      <div id="autoDriveBox" hidden>
+        <p class="sub">Automática, no Google Drive</p>
+        <label class="check"><input type="checkbox" id="autoDrive"> Salvar sozinho uma cópia no Google Drive toda semana, quando houver registros novos</label>
+        <p class="hint" id="autoDriveTxt"></p>
+      </div>
+      <p class="sub">Em arquivo, fora do aparelho</p>
       <p id="bkState" style="font-weight:600;margin:8px 0 0"></p>
       <div class="actions">
         <button class="btn" type="button" id="bkSave">Salvar cópia</button>
