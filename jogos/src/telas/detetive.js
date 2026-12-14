@@ -862,8 +862,9 @@ export function montar(area, ctl) {
   }
 
   // ----- Conversa com a testemunha, com o lugar desenhado atrás -----
-  // Balões alternados: a detetive pergunta (botões) e a testemunha responde em etapas, com
-  // “digitando…” antes de cada balão. Tocar na conversa acelera.
+  // Balões alternados que andam sozinhos: a detetive faz as perguntas e a testemunha responde
+  // em etapas, com “digitando…” antes de cada balão; a criança só acompanha. Tocar na conversa
+  // acelera e “Pular conversa” mostra tudo de uma vez.
   function botaoAnotar(r, depois) {
     const v = dt.valor(r.cat, r.valor);
     const marcado = est.marcas[r.cat] === r.valor;
@@ -895,15 +896,17 @@ export function montar(area, ctl) {
     const sair = el('button', 'botao secundario dt-sair', '‹ Voltar para a cidade');
     sair.onclick = () => { ctl.som('clique'); telaCidade(); };
     const rodape = el('div', 'dt-linha-botoes'); rodape.append(sair);
+    rodape.hidden = true; // o botão de voltar só aparece quando a conversa acaba
     const caixa = el('div', 'dt-local');
     caixa.append(palco, chat, perguntas, rodape);
     trocar(hud(), caixa);
 
     // Espera que um toque na conversa (ou no palco) encurta.
     let pressa = null;
+    let pulando = false;
     caixa.addEventListener('click', (e) => { if (!e.target.closest('button') && pressa) pressa(); });
     const esperar = (ms) => new Promise((fim) => {
-      const t = setTimeout(() => { pressa = null; fim(); }, reduzido() ? Math.min(ms, 250) : ms);
+      const t = setTimeout(() => { pressa = null; fim(); }, pulando ? 0 : reduzido() ? Math.min(ms, 250) : ms);
       pressa = () => { clearTimeout(t); pressa = null; fim(); };
     });
     const rosto = (sorriso) => { eu.src = retratoDetetive(sorriso); };
@@ -914,7 +917,11 @@ export function montar(area, ctl) {
       const b = el('div', `dt-msg dt-msg-${lado}${pista ? ` dt-msg-pista dt-msg-${pista.tipo}` : ''}${instante ? ' instante' : ''}`);
       const av = lado === 'eu' ? `<img class="dt-msg-av" alt="" src="${retratoDetetive('feliz')}">` : `<span class="dt-msg-av" aria-hidden="true">${L.rosto}</span>`;
       b.innerHTML = `${av}<p>${pista ? `<b class="dt-msg-selo">${pista.tipo === 'traco' ? '📒 Como era' : '🧭 Pista'}</b>` : ''}${esc(texto)}</p>`;
-      if (pista?.tipo === 'traco' && dt.NIVEIS[caso.nivel].tracoDireto) b.querySelector('p').append(botaoAnotar(pista, (bt) => bt.replaceWith(botaoAnotar(pista, () => {}))));
+      if (pista?.tipo === 'traco' && dt.NIVEIS[caso.nivel].tracoDireto) {
+        // a característica vai sozinha para o caderno (só na primeira vez em que aparece)
+        if (!instante && est.marcas[pista.cat] !== pista.valor) { dt.anotar(est, pista.cat, pista.valor); salvar(); }
+        b.querySelector('p').append(botaoAnotar(pista, (bt) => bt.replaceWith(botaoAnotar(pista, () => {}))));
+      }
       chat.append(b);
       rolar();
       return b;
@@ -930,46 +937,52 @@ export function montar(area, ctl) {
       testemunha.classList.remove('falando');
       if (!vivo()) return false;
       balaoDe('ela', texto, opcoes);
-      ctl.som(opcoes.pista ? 'pista' : opcoes.nada ? 'nada' : 'balao');
-      await esperar(opcoes.pista ? 700 : 350);
+      if (!pulando) ctl.som(opcoes.pista ? 'pista' : opcoes.nada ? 'nada' : 'balao');
+      // tempo para ler o balão antes do próximo
+      await esperar(opcoes.pista ? 1600 : Math.min(2000, 700 + texto.length * 16));
       return vivo();
     }
 
-    function botoes() {
-      perguntas.replaceChildren();
-      const feitas = dt.perguntasFeitas(est, k);
-      // Primeiro “Você viu?”; depois, as outras. “Obrigada!” sempre fecha a conversa.
-      const lista = dt.PERGUNTAS.filter((p) => !feitas.includes(p.id) && (p.id === 'viu' || p.id === 'tchau' || feitas.includes('viu')));
-      for (const p of lista) {
-        const b = el('button', `dt-pergunta dt-pergunta-${p.id}`, `<span aria-hidden="true">${p.icone}</span> ${esc(p.texto)}`);
-        b.onclick = () => perguntar(p.id);
-        perguntas.append(b);
+    function acabou() {
+      pulando = false;
+      perguntas.replaceChildren(el('p', 'dt-sub', 'A conversa acabou! Volte para a cidade para continuar a investigação.'));
+      sair.classList.remove('secundario');
+      sair.classList.add('dt-sair-pronto');
+      rodape.hidden = false;
+      sair.scrollIntoView({ block: 'nearest', behavior: reduzido() ? 'auto' : 'smooth' });
+    }
+    // As perguntas que faltam, uma depois da outra, sem precisar tocar em nada.
+    async function conversarSozinho() {
+      const pular = el('button', 'botao secundario dt-pular-conversa', '⏩ Pular conversa');
+      pular.onclick = () => { ctl.som('clique'); pulando = true; pular.disabled = true; if (pressa) pressa(); };
+      perguntas.replaceChildren(el('p', 'dt-sub dt-toque', 'Toque na conversa para ir mais rápido'), pular);
+      for (const p of dt.PERGUNTAS) {
+        if (dt.perguntasFeitas(est, k).includes(p.id)) continue;
+        if (!await perguntar(p.id)) return;
       }
-      if (!lista.length) perguntas.append(el('p', 'dt-sub', 'A conversa acabou. Volte para a cidade!'));
+      if (vivo()) acabou();
     }
 
     async function perguntar(pid) {
-      perguntas.querySelectorAll('button').forEach((b) => { b.disabled = true; });
-      ctl.som('clique');
       const p = dt.PERGUNTAS.find((x) => x.id === pid);
       balaoDe('eu', p.texto);
+      if (!pulando) ctl.som('balao');
       rosto(pid === 'tchau' ? 'alegre' : 'feliz');
-      await esperar(300);
-      if (!vivo()) return;
+      await esperar(800);
+      if (!vivo()) return false;
       const r = dt.perguntar(caso, est, k, pid);
       salvar();
       testemunha.classList.toggle('triste', r.humor === 'nada');
       for (let n = 0; n < r.falas.length; n++) {
         const ultima = n === r.falas.length - 1;
         const pista = ultima && r.revela ? r.revela : null;
-        if (!await digitar(r.falas[n], { pista, nada: r.humor === 'nada' && ultima })) return;
+        if (!await digitar(r.falas[n], { pista, nada: r.humor === 'nada' && ultima })) return false;
       }
       rosto(r.revela ? 'uau' : r.humor === 'nada' ? 'brava' : r.humor === 'perto' ? 'uau' : 'alegre');
       if (r.revela) ctl.status(r.revela.tipo === 'traco' ? 'Pista sobre o trapalhão! 📒' : `Pista ${L.em} ${L.nome.toLowerCase()}!`, 'voce');
       else if (r.humor === 'nada') ctl.status('Ninguém viu nada por aqui…', 'robo');
       else if (r.humor === 'perto') ctl.status('Ele está por perto!', 'voce');
-      if (pid === 'tchau') { await esperar(900); if (vivo()) telaCidade(); return; }
-      botoes();
+      return vivo();
     }
 
     // A conversa: de novo do começo (sem animação) ou começando agora.
@@ -985,16 +998,15 @@ export function montar(area, ctl) {
         const r = dt.resposta(caso, est, k, pid);
         r.falas.forEach((t, n) => balaoDe('ela', t, { instante: true, pista: n === r.falas.length - 1 ? r.revela : null }));
       }
-      botoes();
+      if (dt.PERGUNTAS.every((p) => feitas.includes(p.id))) acabou(); else conversarSozinho();
       return;
     }
     (async () => {
-      perguntas.append(el('p', 'dt-sub dt-toque', 'Toque na conversa para ir mais rápido'));
       balaoDe('eu', ab.eu);
       ctl.som('balao');
-      await esperar(450);
+      await esperar(900);
       if (!vivo() || !await digitar(ab.testemunha)) return;
-      botoes();
+      conversarSozinho();
     })();
   }
 
