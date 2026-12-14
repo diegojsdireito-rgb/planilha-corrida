@@ -1,7 +1,8 @@
 // Tela do Detetive pelo Mundo: escolha da viagem (Brasil ou Mundo), investigação em cada
 // cidade (três lugares com testemunhas), mapa com o avião, caderno de suspeitos e a captura.
 // Entre as partes, a “novelinha”: cenas curtas animadas (plantão na TV, a chefe, o pouso em
-// cada cidade, o trapalhão passando correndo, a perseguição e a manchete do jornal).
+// cada cidade, o trapalhão passando correndo, a perseguição e a manchete do jornal), e mais:
+// decolagem, cidade errada, chamadas da chefe, noite no hotel, bilhete, mandado e medalha.
 import { el } from '../comum.js';
 import { prefs, guardar } from '../dados.js';
 import { retrato } from '../personagem.js';
@@ -23,6 +24,7 @@ export const INFO = {
     'Na última cidade, as testemunhas avisam que ele está perto: ache o esconderijo. Com o mandado certo, ele vai preso; sem mandado ou com o mandado errado, ele foge.',
     'Fácil: 3 cidades e pistas diretas. Médio: 5 cidades. Difícil: 7 cidades, pistas que pedem mais conhecimento e prazo mais justo.',
     'Caso resolvido dá moedas 🪙 (20, 35 ou 50, conforme o nível) e figurinhas das cidades no 📔 Álbum de viagens.',
+    'A cada caso resolvido, a Dona Coruja entrega uma medalha. Com 3, 7, 15 e 30 casos, você sobe de posto: Detetive Aprendiz, Júnior, Detetive, Super Detetive e Detetive Lendária!',
   ],
 };
 
@@ -400,6 +402,110 @@ function escritorio(c) {
   </svg>`;
 }
 
+// ---------- Mais personagens e objetos das cenas ----------
+
+// O relógio-comunicador da detetive, com a Dona Coruja na tela.
+function relogioComunicador(urgente) {
+  const k = ++serie;
+  const furos = [12, 22, 118, 128].map((y) => `<circle cx="60" cy="${y}" r="2.4" fill="#4a3ec4"/>`).join('');
+  return `<svg class="dt-nv-relogio-arte" viewBox="0 0 120 140" aria-hidden="true">
+    <defs><clipPath id="dt-rc${k}"><circle cx="60" cy="70" r="35"/></clipPath><radialGradient id="dt-rt${k}" cx=".4" cy=".35" r=".8"><stop offset="0" stop-color="${urgente ? '#ffcdd2' : '#e3f2fd'}"/><stop offset="1" stop-color="${urgente ? '#ef9a9a' : '#90caf9'}"/></radialGradient></defs>
+    <rect x="38" y="0" width="44" height="140" rx="12" fill="#6b5cf0" stroke="#4a3ec4" stroke-width="2"/>${furos}
+    <rect x="102" y="62" width="9" height="16" rx="3" fill="#c49000"/><rect x="9" y="58" width="9" height="10" rx="3" fill="#c49000"/><rect x="9" y="72" width="9" height="10" rx="3" fill="#c49000"/>
+    <circle cx="60" cy="70" r="46" fill="#ffd166" stroke="#c49000" stroke-width="3"/>
+    ${Array.from({ length: 12 }, (_, i) => { const a = (i * Math.PI) / 6; return `<circle cx="${60 + Math.sin(a) * 41}" cy="${70 - Math.cos(a) * 41}" r="${i % 3 ? 1.1 : 1.9}" fill="#8a5a00"/>`; }).join('')}
+    <circle cx="60" cy="70" r="36" fill="url(#dt-rt${k})" stroke="#3e2723" stroke-width="2"/>
+    <g clip-path="url(#dt-rc${k})"><g transform="translate(31 42) scale(.58)">${coruja()}</g></g>
+    <circle cx="60" cy="70" r="36" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="2" stroke-dasharray="20 200" transform="rotate(-140 60 70)"/>
+    <g class="dt-nv-ponteiro"><path d="M60 70 V36" stroke="#e5484d" stroke-width="2.6" stroke-linecap="round"/></g><circle cx="60" cy="70" r="3" fill="#e5484d"/>
+  </svg>`;
+}
+
+// O galo que acorda a detetive.
+const GALO = `<svg viewBox="0 0 70 70" aria-hidden="true">
+  <path d="M14 34 Q2 22 8 8 Q14 20 20 22 Q12 8 22 2 Q22 18 28 26Z" fill="#2e7d32"/><path d="M16 36 Q4 30 6 18 Q14 28 22 30Z" fill="#1565c0"/><path d="M20 30 Q12 18 18 8 Q22 22 28 28Z" fill="#e65100"/>
+  <ellipse cx="34" cy="42" rx="18" ry="15" fill="#fff8e1" stroke="#8d6e63" stroke-width="1.6"/>
+  <path d="M24 40 Q34 52 46 42" fill="none" stroke="#d7ccc8" stroke-width="2"/>
+  <path d="M40 30 Q42 14 52 14 Q60 16 58 30 Q54 38 46 38Z" fill="#fff8e1" stroke="#8d6e63" stroke-width="1.6"/>
+  <path d="M46 14 q2 -8 6 -3 q3 -7 6 0 q5 -4 4 4 q-6 2 -16 -1Z" fill="#e53935" stroke="#b71c1c" stroke-width="1"/>
+  <path d="M58 22 L68 25 L58 28Z" fill="#ffb300" stroke="#e08a12" stroke-width="1" stroke-linejoin="round"/>
+  <path d="M56 30 q3 8 -2 9 q-3 -4 0 -8Z" fill="#e53935"/>
+  <circle cx="53" cy="21" r="2.4" fill="#1d1b18"/><circle cx="53.8" cy="20.2" r=".8" fill="#fff"/>
+  <path d="M30 56 V66 M38 56 V66 M26 66 h8 M34 66 h8" stroke="#ffb300" stroke-width="2.4" stroke-linecap="round"/>
+</svg>`;
+
+// Grilo verde (cri-cri).
+const GRILO = '<svg viewBox="0 0 40 26" aria-hidden="true"><path d="M8 20 L2 25 M16 20 L13 25 M26 18 L36 4 L39 24" fill="none" stroke="#33691e" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="18" cy="15" rx="13" ry="6" fill="#7cb342" stroke="#33691e" stroke-width="1.2"/><path d="M8 13 Q18 6 28 12" fill="none" stroke="#558b2f" stroke-width="1.2"/><circle cx="6" cy="13" r="4.4" fill="#8bc34a" stroke="#33691e" stroke-width="1.2"/><circle cx="4.6" cy="12" r="1.3" fill="#1b1b1b"/><path d="M4 9 Q-2 0 -6 2 M6 9 Q4 -2 10 -4" fill="none" stroke="#33691e" stroke-width="1"/></svg>';
+
+// Folha seca voando com o vento.
+const FOLHA = (cor) => `<svg viewBox="0 0 30 20" aria-hidden="true"><path d="M2 10 Q12 -4 28 10 Q12 24 2 10Z" fill="${cor}" stroke="#6d4c41" stroke-width="1"/><path d="M2 10 H26" stroke="#6d4c41" stroke-width=".9"/></svg>`;
+
+// Bola de capim seco rolando (cidade sem ninguém suspeito).
+const CAPIM = '<svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="17" fill="#d7b46a" opacity=".55"/><g fill="none" stroke="#8d6e3a" stroke-width="1.6" stroke-linecap="round"><path d="M4 20 Q20 2 36 20 Q20 38 4 20"/><path d="M20 3 Q38 20 20 37 Q2 20 20 3"/><path d="M8 9 Q30 14 32 31"/><path d="M32 9 Q10 14 8 31"/><path d="M6 26 Q20 16 34 26"/></g></svg>';
+
+// A Juíza Tartaruga, que assina os mandados.
+const JUIZA = `<svg viewBox="0 0 100 110" aria-hidden="true">
+  <path d="M18 108 Q16 64 50 58 Q84 64 82 108Z" fill="#212121" stroke="#000" stroke-width="1.4"/>
+  <path d="M40 60 L50 78 L60 60Z" fill="#fff"/><path d="M44 62 l6 10 6 -10" fill="none" stroke="#bdbdbd" stroke-width="1"/>
+  <path d="M30 66 Q50 74 70 66" fill="none" stroke="#c49000" stroke-width="2"/>
+  <ellipse cx="50" cy="38" rx="25" ry="23" fill="#9ccc65" stroke="#33691e" stroke-width="1.8"/>
+  <path d="M32 22 Q50 8 68 22" fill="none" stroke="#7cb342" stroke-width="5" stroke-linecap="round"/>
+  <circle cx="41" cy="38" r="7.5" fill="#fff" stroke="#5d4037" stroke-width="2"/><circle cx="59" cy="38" r="7.5" fill="#fff" stroke="#5d4037" stroke-width="2"/><path d="M48.5 38 h3" stroke="#5d4037" stroke-width="2"/>
+  <circle cx="42" cy="39" r="3" fill="#1d1b18"/><circle cx="58" cy="39" r="3" fill="#1d1b18"/><circle cx="43" cy="38" r="1" fill="#fff"/><circle cx="59" cy="38" r="1" fill="#fff"/>
+  <path d="M42 50 Q50 56 58 50" fill="none" stroke="#33691e" stroke-width="2" stroke-linecap="round"/>
+  <circle cx="34" cy="48" r="3.4" fill="#ff8a80" opacity=".5"/><circle cx="66" cy="48" r="3.4" fill="#ff8a80" opacity=".5"/>
+</svg>`;
+const MARTELO = '<svg viewBox="0 0 60 40" aria-hidden="true"><rect x="22" y="14" width="34" height="5" rx="2.5" fill="#8d5a2b" stroke="#4e2e17" stroke-width="1"/><rect x="6" y="4" width="18" height="25" rx="4" fill="#a1683e" stroke="#4e2e17" stroke-width="1.4"/><rect x="6" y="9" width="18" height="3" fill="#c49000"/><rect x="6" y="21" width="18" height="3" fill="#c49000"/></svg>';
+
+// O tucano repórter do plantão.
+const TUCANO = `<svg viewBox="0 0 80 100" aria-hidden="true">
+  <ellipse cx="36" cy="96" rx="20" ry="3" fill="#000" opacity=".2"/>
+  <path d="M22 50 Q14 80 30 94 H44 Q56 78 48 50Z" fill="#1d1f26"/>
+  <path d="M26 52 Q24 66 32 70 Q42 66 42 52Z" fill="#fff8e1"/><path d="M28 70 Q36 74 42 68" fill="none" stroke="#e53935" stroke-width="3"/>
+  <circle cx="34" cy="38" r="15" fill="#1d1f26"/><path d="M24 36 Q26 26 36 28 Q38 40 28 44Z" fill="#fff8e1"/>
+  <circle cx="38" cy="32" r="5.6" fill="#4fc3f7"/><circle cx="38.6" cy="32" r="2.6" fill="#1d1b18"/><circle cx="39.4" cy="31" r=".9" fill="#fff"/>
+  <path d="M44 28 Q72 24 78 34 Q66 46 44 40Z" fill="#ffb300" stroke="#e65100" stroke-width="1.2" stroke-linejoin="round"/><path d="M44 34 Q62 34 77 35" fill="none" stroke="#e65100" stroke-width="1"/><path d="M70 28 Q78 30 78 34 Q74 32 70 32Z" fill="#1d1f26"/>
+  <path d="M30 94 v4 M42 94 v4" stroke="#90a4ae" stroke-width="2.4" stroke-linecap="round"/>
+  <g class="dt-nv-microfone"><path d="M46 62 L58 54" stroke="#37474f" stroke-width="3.4" stroke-linecap="round"/><circle cx="60" cy="52" r="5" fill="#546e7a" stroke="#263238" stroke-width="1"/><rect x="47" y="58" width="8" height="5" rx="1" fill="#e5484d" transform="rotate(-34 51 60)"/></g>
+  <path d="M42 60 Q48 64 48 58" fill="#1d1f26"/>
+</svg>`;
+
+// Medalha (cor conforme o nível) e o distintivo do posto.
+function medalhaArte(m) {
+  return `<svg viewBox="0 0 60 84" aria-hidden="true"><path d="M14 0 H28 L36 34 H22Z" fill="#e5484d"/><path d="M46 0 H32 L24 34 H38Z" fill="#3e8bff"/><path d="M20 0 H24 L30 30 M40 0 H36" stroke="#fff" stroke-width="1.6" opacity=".6"/>
+    <circle cx="30" cy="54" r="22" fill="${m.cor}" stroke="#5d4037" stroke-width="1.6"/><circle cx="30" cy="54" r="16" fill="${m.claro}" stroke="${m.cor}" stroke-width="2"/>
+    <path d="M30 42 L33.5 50 L42 50.5 L35.5 56 L37.5 64.5 L30 60 L22.5 64.5 L24.5 56 L18 50.5 L26.5 50Z" fill="${m.cor}" stroke="#5d4037" stroke-width="1"/><path d="M18 46 a14 14 0 0 1 8 -6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" opacity=".7"/></svg>`;
+}
+function distintivo(p) {
+  const estrelas = Array.from({ length: p.estrelas }, (_, i) => { const x = 50 + (i - (p.estrelas - 1) / 2) * 15; return `<path transform="translate(${x} 84) scale(.55)" d="M0 -10 L2.9 -3.1 L10 -3.1 L4.3 1.3 L6.5 8.5 L0 4.2 L-6.5 8.5 L-4.3 1.3 L-10 -3.1 L-2.9 -3.1Z" fill="#fff59d" stroke="#8a5a00" stroke-width="1.6"/>`; }).join('');
+  return `<svg viewBox="0 0 100 110" aria-hidden="true">
+    <path d="M50 4 L62 14 L78 12 L82 28 L96 36 L88 50 L94 66 L80 72 L76 88 L60 86 L50 98 L40 86 L24 88 L20 72 L6 66 L12 50 L4 36 L18 28 L22 12 L38 14Z" fill="#ffd166" stroke="#c49000" stroke-width="3" stroke-linejoin="round"/>
+    <circle cx="50" cy="48" r="28" fill="#6b5cf0" stroke="#fff" stroke-width="3"/>
+    <g transform="translate(50 46)"><circle r="12" fill="#fff" fill-opacity=".25" stroke="#fff" stroke-width="4"/><path d="M9 9 L17 17" stroke="#fff" stroke-width="5" stroke-linecap="round"/></g>
+    ${estrelas}
+  </svg>`;
+}
+
+// Quarto do hotel à noite (com a janela que amanhece).
+function quartoHotel() {
+  const k = ++serie;
+  return `<svg class="dt-nv-quarto" viewBox="0 0 160 100" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <defs><linearGradient id="dt-qn${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0d1445"/><stop offset="1" stop-color="#3949ab"/></linearGradient><linearGradient id="dt-qd${k}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffcc80"/><stop offset="1" stop-color="#fff3e0"/></linearGradient><clipPath id="dt-qj${k}"><rect x="96" y="12" width="50" height="40" rx="2"/></clipPath></defs>
+    <rect width="160" height="100" fill="#f3d9b1"/>${Array.from({ length: 9 }, (_, i) => `<path d="M${i * 20 + 6} 0 V70" stroke="#ecc995" stroke-width="5"/>`).join('')}
+    <g clip-path="url(#dt-qj${k})"><rect x="96" y="12" width="50" height="40" fill="url(#dt-qn${k})"/>
+      ${[[102, 18], [112, 30], [138, 20], [128, 40], [142, 34], [106, 44]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".9" fill="#fff"/>`).join('')}
+      <g class="dt-nv-lua"><circle cx="126" cy="24" r="7" fill="#fff9c4"/><circle cx="129" cy="22" r="6" fill="#1a237e"/></g>
+      <g class="dt-nv-amanhece"><rect x="96" y="12" width="50" height="40" fill="url(#dt-qd${k})"/><circle class="dt-nv-sol" cx="121" cy="50" r="9" fill="#ffb300"/><path d="M96 46 Q112 40 128 46 T146 44 V52 H96Z" fill="#81c784"/></g></g>
+    <rect x="94" y="10" width="54" height="44" rx="3" fill="none" stroke="#8d5a2b" stroke-width="3"/><path d="M121 12 V52 M96 32 H146" stroke="#8d5a2b" stroke-width="2"/>
+    <path d="M90 6 Q100 30 92 58 L88 58 Q94 30 86 6Z M152 6 Q142 30 150 58 L154 58 Q148 30 156 6Z" fill="#e57373"/>
+    <rect x="0" y="70" width="160" height="30" fill="#a1683e"/><path d="M0 70 H160" stroke="#7a4a26" stroke-width="2"/>
+    <g transform="translate(66 46)"><rect width="16" height="26" fill="#8d5a2b"/><rect x="-2" y="-3" width="20" height="4" rx="1" fill="#6d4325"/><path d="M8 -3 V-12" stroke="#c49000" stroke-width="1.4"/><path d="M1 -12 h14 l-3 -8 h-8Z" fill="#ffe082"/><circle class="dt-nv-abajur" cx="8" cy="-14" r="10" fill="#fff59d" opacity=".25"/></g>
+    <g transform="translate(4 40)"><rect x="0" y="0" width="8" height="40" rx="3" fill="#6d4325"/><rect x="0" y="18" width="62" height="18" rx="4" fill="#8d5a2b"/>
+      <rect x="6" y="22" width="22" height="10" rx="5" fill="#fff"/>
+      <path d="M22 16 Q40 10 62 16 L62 30 Q40 34 22 30Z" fill="#7e57c2"/><path d="M22 16 Q40 10 62 16" fill="none" stroke="#b39ddb" stroke-width="2"/>${[30, 40, 50].map((x) => `<circle cx="${x}" cy="${22 + (x % 20) / 5}" r="1.4" fill="#fff59d"/>`).join('')}</g>
+  </svg>`;
+}
+
 // Faixa de “Bem-vinda”: “ao Rio de Janeiro”, “à Cidade do Cabo”, “a Paris”.
 const AO = new Set(['rio', 'cairo', 'rec']);
 const prep = (c) => (c.nome.startsWith('Cidade') ? 'à' : AO.has(c.id) ? 'ao' : 'a');
@@ -500,6 +606,15 @@ export function montar(area, ctl) {
   };
   if (typeof document !== 'undefined') document.addEventListener('click', aoMudarNivel, true);
 
+  // O posto da detetive, pelos casos resolvidos no histórico.
+  function seloPosto() {
+    const n = dt.casosResolvidos(prefs.historico);
+    const p = dt.posto(n);
+    const prox = dt.proximoPosto(n);
+    const falta = prox ? prox.casos - n : 0;
+    return `<span class="dt-posto" title="${n} ${n === 1 ? 'caso resolvido' : 'casos resolvidos'}"><b>${p.icone} ${esc(p.nome)}</b><small>${prox ? `${falta === 1 ? 'falta 1 caso' : `faltam ${falta} casos`} para ${esc(prox.nome)}` : 'o posto mais alto!'}</small></span>`;
+  }
+
   // ----- Tela inicial: escolher a viagem -----
   function inicio() {
     caso = null; est = null; fala = null; acabando = false;
@@ -515,7 +630,7 @@ export function montar(area, ctl) {
         <g class="dt-capa-lupa"><circle cx="78" cy="76" r="20" fill="#fff" fill-opacity=".3" stroke="#6d4325" stroke-width="6"/><path d="M92 90 108 106" stroke="#6d4325" stroke-width="9" stroke-linecap="round"/><path d="M68 70a12 12 0 0 1 10-8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>
       </svg>
       <img class="dt-capa-menina" alt="" src="${retratoDetetive('uau')}">
-      <div class="dt-capa-texto"><small>Agência Lupa Mirim</small><strong>Detetive pelo Mundo</strong><span>Um trapalhão do Bando da Bagunça roubou um tesouro! Para onde vamos?</span></div>`);
+      <div class="dt-capa-texto"><small>Agência Lupa Mirim</small><strong>Detetive pelo Mundo</strong><span>Um trapalhão do Bando da Bagunça roubou um tesouro! Para onde vamos?</span>${seloPosto()}</div>`);
     const modos = el('div', 'dt-modos');
     for (const m of Object.values(dt.MODOS)) {
       const fig = a[m.id].size; const tot = dt.CIDADES[m.id].length;
@@ -595,6 +710,35 @@ export function montar(area, ctl) {
   function cenaPlantao() {
     const c = C(caso.rota[0]);
     const tesouro = esc(caso.tesouro);
+    const versao = dt.planoExtra(caso).plantao;
+    if (versao === 'camera') {
+      return {
+        status: `Alarme em ${c.nome}!`, classe: 'dt-nv-plantao dt-nv-camera', dur: 3900, sons: [[0, 'suspense'], [1500, 'sirene']],
+        html: `<div class="dt-nv-tv dt-nv-monitor"><div class="dt-nv-tela">${cena(c)}
+          <div class="dt-nv-pedestal">${PEDESTAL}</div><div class="dt-nv-puf">${PUF}</div>
+          <div class="dt-nv-corre dt-nv-corre-pe">${vulto()}</div>
+          <div class="dt-nv-rec">● REC</div><div class="dt-nv-cam">CÂMERA 3 · 02:14</div>
+          <div class="dt-nv-alarme">ALARME!</div>
+          <div class="dt-nv-chuvisco"></div></div></div>
+          ${menina('uau', 'dt-nv-menina-tv')}`,
+        legenda: `📹 A câmera de segurança filmou tudo: sumiu <b>${tesouro}</b> em ${esc(c.nome)}!`,
+      };
+    }
+    if (versao === 'reporter') {
+      return {
+        status: `Plantão ao vivo de ${c.nome}!`, classe: 'dt-nv-plantao dt-nv-reporter', dur: 4000, sons: [[0, 'plantao'], [1100, 'balao'], [1700, 'sirene']],
+        html: `<div class="dt-nv-tv"><div class="dt-nv-tela">${cena(c)}
+          <i class="dt-nv-giroflex"></i><i class="dt-nv-giroflex g2"></i>
+          <div class="dt-nv-pedestal dt-nv-pedestal-lado">${PEDESTAL}</div>
+          <div class="dt-nv-tucano">${TUCANO}</div>
+          <div class="dt-nv-fala dt-nv-fala-tucano">Sumiu ${tesouro}!</div>
+          <div class="dt-nv-aovivo">● AO VIVO</div>
+          <div class="dt-nv-letreiro"><span>TUCANO NEWS · Sumiu ${tesouro} em ${esc(c.nome)} · Testemunhas viram um vulto de chapéu e capa · A Agência Lupa Mirim já está no caso ·</span></div>
+          <div class="dt-nv-chuvisco"></div></div><i class="dt-nv-botao-tv"></i><i class="dt-nv-botao-tv b2"></i></div>
+          ${menina('uau', 'dt-nv-menina-tv')}`,
+        legenda: `🎤 O Tucano Repórter conta, ao vivo: sumiu <b>${tesouro}</b> em ${esc(c.nome)}!`,
+      };
+    }
     return {
       status: `Plantão urgente em ${c.nome}!`, classe: 'dt-nv-plantao', dur: 3800, sons: [[0, 'plantao'], [1300, 'sirene']],
       html: `<div class="dt-nv-tv"><div class="dt-nv-tela">${cena(c)}
@@ -614,7 +758,7 @@ export function montar(area, ctl) {
     return {
       status: 'Uma missão para você, detetive!', classe: 'dt-nv-chefe', dur: 4400, sons: [[300, 'coruja'], [2300, 'balao']],
       html: `${escritorio(c)}${menina('alegre', 'dt-nv-menina-chefe')}
-        <div class="dt-nv-fala dt-nv-fala-chefe">Detetive, só você pode pegar esse trapalhão!</div>
+        <div class="dt-nv-fala dt-nv-fala-chefe">${['Detetive, só você pode pegar esse trapalhão!', 'Detetive, o Bando da Bagunça atacou de novo!', 'Detetive, preciso da sua lupa neste caso!'][dt.planoExtra(caso).chefe]}</div>
         <div class="dt-nv-fala dt-nv-fala-eu">Pode deixar, chefe! 🔎</div>`,
       legenda: `<b>Dona Coruja</b>, a chefe da Agência Lupa Mirim, passa a missão: trazer de volta o tesouro até <b>${prazo.nomeDia}, ${prazo.hora}h</b>.`,
     };
@@ -728,6 +872,135 @@ export function montar(area, ctl) {
     };
   }
 
+  // ----- Mais cenas: decolagem, cidade errada, chamadas, noite, bilhete, mandado e medalha -----
+
+  function cenaDecolagem(de, para) {
+    const [ceu1, ceu2] = de.cena === 'aurora' ? CEUS.noite : CEUS.dia;
+    return {
+      status: `Decolando para ${para.nome}!`, classe: 'dt-nv-decola', dur: 2800, sons: [[0, 'decolagem']],
+      html: `<div class="dt-nv-ceu" style="--c1:${ceu1};--c2:${ceu2}"></div>
+        <div class="dt-nv-embaixo">${cena(de)}<i class="dt-nv-pista"></i></div>
+        ${['', ' n2', ' n3'].map((n) => `<i class="dt-nv-nuvem-sobe${n}">${PUF}</i>`).join('')}
+        <div class="dt-nv-decola-aviao">${AVIAO}<i class="dt-nv-rastro"></i></div>
+        <div class="dt-nv-faixa dt-nv-tchau">Tchau, <b>${esc(de.nome)}</b>!</div>
+        ${menina('alegre', 'dt-nv-menina-janela')}`,
+      legenda: `✈️ Decolando de ${esc(de.nome)} rumo a <b>${esc(para.nome)}</b>!`,
+    };
+  }
+
+  function cenaErrada() {
+    const c = C(est.onde);
+    const rostos = dt.lugaresAqui(caso, est).map((id) => dt.lugar(id));
+    return {
+      status: 'Ninguém viu nada por aqui…', classe: 'dt-nv-errada', dur: 3800, sons: [[0, 'vento'], [900, 'grilos'], [2400, 'nada']],
+      html: `${cena(c)}<div class="dt-nv-vazio"></div><div class="dt-nv-vento"></div>
+        ${['#e0a040', '#c0602b', '#9ccc65', '#d4883a'].map((cor, k) => `<i class="dt-nv-folha" style="--k:${k}">${FOLHA(cor)}</i>`).join('')}
+        <i class="dt-nv-capim">${CAPIM}</i>
+        <div class="dt-nv-grilo">${GRILO}<span>cri-cri…</span></div>
+        <div class="dt-nv-testemunhas">${rostos.map((L, k) => `<span style="--k:${k}"><b aria-hidden="true">${L.rosto}</b><i>?</i></span>`).join('')}</div>
+        <div class="dt-nv-pensa">Hum… acho que errei o caminho!</div>
+        ${menina('uau', 'dt-nv-menina-canto dt-nv-menina-pensa')}`,
+      legenda: `🍂 Em ${esc(c.nome)} ninguém viu o trapalhão… Volte e leia as pistas de novo!`,
+    };
+  }
+
+  function cenaChamada(e) {
+    const c = C(est.onde);
+    const pressa = e.quando === 'pressa';
+    const fim = dt.horario(caso.prazo);
+    return {
+      status: pressa ? 'Corra, detetive!' : 'Chamada da Dona Coruja!', classe: `dt-nv-chamada${pressa ? ' pressa' : ''}`, dur: 3900,
+      sons: pressa ? [[0, 'chamada'], [700, 'coruja'], [1300, 'tiquetaque']] : [[0, 'chamada'], [700, 'coruja'], [1500, 'balao'], [2200, 'tiquetaque']],
+      html: `${cena(c)}<div class="dt-nv-desfoque"></div>
+        <div class="dt-nv-relogio">${relogioComunicador(pressa)}<i class="dt-nv-onda"></i><i class="dt-nv-onda o2"></i></div>
+        <div class="dt-nv-fala dt-nv-fala-relogio">${pressa ? 'Corra, detetive! O tempo está acabando!' : 'Detetive, já passou da metade do prazo! Continue firme na pista!'}</div>
+        <div class="dt-nv-restam">⏰ faltam ${e.resta} h</div>
+        ${menina(pressa ? 'brava' : 'uau', 'dt-nv-menina-canto')}`,
+      legenda: pressa
+        ? `⌚ <b>Dona Coruja</b> no relógio-comunicador: <b>corra!</b> O prazo acaba ${esc(fim.nomeDia)}, ${fim.hora}h.`
+        : `⌚ <b>Dona Coruja</b> chamando no relógio-comunicador: metade do prazo já passou!`,
+    };
+  }
+
+  function cenaNoite(e) {
+    const dia = (e.dia ?? dt.horario(est.tempo).nomeDia).replace('-feira', '');
+    return {
+      status: 'Boa noite, detetive!', classe: 'dt-nv-noite', dur: 4400, sons: [[150, 'ronco'], [2700, 'galo']],
+      html: `${quartoHotel()}<div class="dt-nv-escurinho"></div>
+        <div class="dt-nv-dorme"><img class="dt-nv-dorme-rosto" alt="" src="${retratoDetetive('feliz')}"><img class="dt-nv-acorda-rosto" alt="" src="${retratoDetetive('rindo')}"><i class="dt-nv-mascara"></i></div>
+        <div class="dt-nv-zzz"><b>z</b><b>z</b><b>Z</b></div>
+        <div class="dt-nv-galo">${GALO}<span>Cocoricó!</span></div>`,
+      legenda: `🌙 Já é madrugada de ${esc(dia)}: soninho no hotel… 🐓 Cocoricó! Bom dia, detetive!`,
+    };
+  }
+
+  function cenaBilhete() {
+    const c = C(est.onde);
+    return {
+      status: 'Um bilhete do trapalhão!', classe: 'dt-nv-bilhete', dur: 4000, sons: [[200, 'carta'], [1300, 'pista'], [2200, 'risada']],
+      html: `${cena(c)}<div class="dt-nv-desfoque"></div>
+        <div class="dt-nv-espia">${vulto()}<span class="dt-nv-haha">Rá, rá, rá!</span></div>
+        <div class="dt-nv-papel"><p>Você nunca vai me pegar!</p><small>— Assinado: <b>?</b></small><i class="dt-nv-pegadinha">${pegadaArte()}</i></div>
+        ${menina('brava', 'dt-nv-menina-canto')}`,
+      legenda: '📝 Um bilhete do trapalhão! Ele quer provocar… mas é sinal de que você está na pista certa!',
+    };
+  }
+
+  function cenaMandado(id) {
+    const s = dt.suspeito(id);
+    return {
+      status: `Mandado emitido: ${s.nome}!`, classe: 'dt-nv-mandado', dur: 3900, sons: [[250, 'martelo'], [1600, 'carimbo'], [1900, 'premio']],
+      html: `<div class="dt-nv-tribunal"></div>
+        <div class="dt-nv-juiza">${JUIZA}<div class="dt-nv-bancada"><span>JUÍZA TARTARUGA</span></div><i class="dt-nv-martelo">${MARTELO}</i></div>
+        <div class="dt-nv-ordem"><small>MANDADO DE PRISÃO</small><div class="dt-nv-ordem-foto">${bicho(s)}</div><strong>${esc(s.nome)}</strong><i></i><i class="curta"></i><span class="dt-nv-aprovado">APROVADO ✓</span></div>
+        ${menina('rindo', 'dt-nv-menina-canto')}`,
+      legenda: `📜 A Juíza Tartaruga assinou o <b>mandado de prisão</b> para ${oA(s)} <b>${esc(s.nome)}</b>! Agora é achar o esconderijo.`,
+    };
+  }
+
+  function cenaCerimonia(casos) {
+    const m = dt.medalha(caso.nivel);
+    const p = dt.posto(casos);
+    return {
+      status: 'Cerimônia na Agência Lupa Mirim!', classe: 'dt-nv-cerimonia', dur: 4300, sons: [[0, 'fanfarra'], [2000, 'premio']],
+      html: `<div class="dt-nv-palcoagencia"><i class="dt-nv-luz"></i><i class="dt-nv-luz l2"></i></div>
+        <div class="dt-nv-faixa-agencia">Agência Lupa Mirim</div><i class="dt-nv-cortina"></i><i class="dt-nv-cortina c2"></i>
+        <svg class="dt-nv-coruja-palco" viewBox="0 0 100 108" aria-hidden="true">${coruja()}</svg>
+        <div class="dt-nv-heroina">${menina('rindo', '')}<i class="dt-nv-medalha">${medalhaArte(m)}</i></div>
+        <div class="dt-nv-fala dt-nv-fala-coruja">Parabéns, ${esc(p.nome.toLowerCase())}!</div>
+        <div class="dt-confete">${Array.from({ length: 18 }, (_, k) => `<i style="--x:${(k * 37) % 100}%;--d:${1.2 + (k % 6) * 0.15}s;--c:${['#ff5c8a', '#ffd21f', '#3e8bff', '#2fbf71', '#a35cff'][k % 5]}"></i>`).join('')}</div>`,
+      legenda: `🏅 Dona Coruja entrega a <b>${esc(m.nome)}</b>! Casos resolvidos: <b>${casos}</b>.`,
+    };
+  }
+
+  function cenaPromocao(p, casos) {
+    const prox = dt.proximoPosto(casos);
+    return {
+      status: `Promovida a ${p.nome}!`, classe: 'dt-nv-promocao', dur: 4200, sons: [[0, 'presente'], [600, 'fanfarra']],
+      html: `<div class="dt-nv-raios"></div>
+        <div class="dt-nv-distintivo">${distintivo(p)}</div>
+        ${menina('uau', 'dt-nv-menina-promo')}
+        <div class="dt-nv-grande dt-nv-promovida">Promovida!</div>
+        <div class="dt-nv-fita"><span>${esc(p.nome)}</span></div>
+        ${Array.from({ length: 8 }, (_, k) => `<i class="dt-nv-brilho" style="--k:${k}">✦</i>`).join('')}`,
+      legenda: `⭐ Promoção! Agora você é <b>${esc(p.nome)}</b>.${prox ? ` Próximo posto: ${esc(prox.nome)} (${prox.casos} casos).` : ' O posto mais alto da agência!'}`,
+    };
+  }
+
+  // A cena de cada extra que a lógica mandou mostrar.
+  const cenaExtra = (e) => (e.tipo === 'noite' ? cenaNoite(e) : e.tipo === 'chamada' ? cenaChamada(e) : e.tipo === 'bilhete' ? cenaBilhete() : cenaErrada());
+
+  // Quando o caderno chega a um suspeito só (pela primeira vez para ele), a cena do mandado.
+  function mandadoPendente(depois) {
+    if (!caso || est.fim) return false;
+    const m = dt.mandadoNovo(est);
+    if (!m) return false;
+    ultimoMandado = m;
+    salvar();
+    novela([cenaMandado(m)]).then((ok) => { if (ok && caso) depois(); });
+    return true;
+  }
+
   // ----- Começo do caso -----
   async function novoCaso(modo) {
     caso = dt.gerarCaso(modo, nivelAtual());
@@ -771,6 +1044,7 @@ export function montar(area, ctl) {
 
   // ----- Cidade: investigar -----
   function telaCidade() {
+    if (mandadoPendente(telaCidade)) return;
     const c = C(est.onde);
     const i = dt.indiceNaRota(caso, est);
     const final = dt.naCidadeFinal(caso, est);
@@ -822,10 +1096,14 @@ export function montar(area, ctl) {
   // Chegada numa cidade: avião pousando, carimbo e, às vezes, o trapalhão passando correndo.
   async function chegar() {
     const partes = [];
+    const extras = est.extras ?? [];
     if (!est.fim) partes.push(cenaChegada(C(est.onde)));
+    for (const e of extras) if (e.tipo === 'noite') partes.push(cenaExtra(e));
     if (est.evento) partes.push(cenaEvento(est.evento));
+    for (const e of extras) if (e.tipo !== 'noite') partes.push(cenaExtra(e));
     if (!est.fim && dt.naCidadeFinal(caso, est)) partes.push(cenaSuspense());
     delete est.evento;
+    delete est.extras;
     salvar();
     if (partes.length && !await novela(partes)) return;
     if (est.fim) return acabar();
@@ -839,6 +1117,13 @@ export function montar(area, ctl) {
     acabando = true;
     const partes = est.fim === 'tempo' ? [] : [cenaPerseguicao(), cenaDesfecho()];
     partes.push(cenaJornal());
+    if (est.fim === 'preso') {
+      // A cerimônia com a medalha e, se for a hora, a promoção (casos contados pelo histórico).
+      const antes = dt.casosResolvidos(prefs.historico);
+      partes.push(cenaCerimonia(antes + 1));
+      const p = dt.promocao(antes);
+      if (p) partes.push(cenaPromocao(p, antes + 1));
+    }
     const ok = await novela(partes);
     acabando = false;
     if (ok) terminar();
@@ -849,11 +1134,17 @@ export function montar(area, ctl) {
     const nova = !dt.jaViu(est, k);
     const f = dt.investigar(caso, est, k);
     const evento = f?.evento;
-    if (f) delete f.evento;
+    const extras = f?.extras ?? [];
+    if (f) { delete f.evento; delete f.extras; }
     fala = k;
-    if (evento) {
+    // Ordem: a noite (o tempo passou), o trapalhão ou o capanga, o bilhete ou a cidade errada e,
+    // por último, a chamada da chefe.
+    const ordem = { noite: 0, errada: 2, bilhete: 2, chamada: 3 };
+    const partes = [...extras.map((e) => [ordem[e.tipo] ?? 2, cenaExtra(e)]), ...(evento ? [[1, cenaEvento(evento)]] : [])]
+      .sort((a, b) => a[0] - b[0]).map(([, cenaX]) => cenaX);
+    if (partes.length) {
       salvar();
-      if (!await novela([cenaEvento(evento)])) return;
+      if (!await novela(partes)) return;
     }
     if (est.fim) return acabar();
     ctl.som('clique');
@@ -1091,7 +1382,14 @@ export function montar(area, ctl) {
     const ativa = ctl.ativa();
     const de = C(est.onde); const para = C(destino);
     raiz.querySelectorAll('.dt-destino, .botao').forEach((b) => { b.disabled = true; });
-    ctl.som('decolagem');
+    // Às vezes, antes do voo no mapa, a cena da decolagem (a lógica decide quando).
+    if (dt.decolagem(caso, est)) {
+      salvar();
+      if (!await novela([cenaDecolagem(de, para)])) { voando = false; return; }
+      telaMapa();
+      mapa = raiz.querySelector('.dt-mapa');
+      raiz.querySelectorAll('.dt-destino, .botao').forEach((b) => { b.disabled = true; });
+    } else ctl.som('decolagem');
     ctl.status(`Voando para ${para.nome}…`, 'voce');
     const aviao = mapa.querySelector('.dt-aviao');
     if (aviao && !reduzido()) {
@@ -1145,7 +1443,7 @@ export function montar(area, ctl) {
       for (const v of dt.VALORES[cat.id]) {
         const b = el('button', 'dt-chip', `${v.icone} ${v.nome}`);
         b.setAttribute('aria-pressed', String(est.marcas[cat.id] === v.id));
-        b.onclick = () => { dt.anotar(est, cat.id, v.id); ctl.som('clique'); salvar(); telaCaderno(); };
+        b.onclick = () => { dt.anotar(est, cat.id, v.id); ctl.som('clique'); salvar(); if (!mandadoPendente(telaCaderno)) telaCaderno(); };
         chips.append(b);
       }
       linha.append(chips);
@@ -1191,7 +1489,8 @@ export function montar(area, ctl) {
     const cenaFim = venceu
       ? `<div class="dt-fim-cena">${cena(c)}<div class="dt-jaula">${bicho(s)}<div class="dt-grades"></div></div><img class="dt-fim-menina" alt="" src="${retratoDetetive('rindo')}"><div class="dt-confete">${Array.from({ length: 18 }, (_, k) => `<i style="--x:${(k * 37) % 100}%;--d:${(k % 6) * 0.15}s;--c:${['#ff5c8a', '#ffd21f', '#3e8bff', '#2fbf71', '#a35cff'][k % 5]}"></i>`).join('')}</div></div>`
       : `<div class="dt-fim-cena">${cena(c)}<div class="dt-fuga">${bicho(s)}<span class="dt-poeira">💨</span></div><img class="dt-fim-menina" alt="" src="${retratoDetetive('feliz')}"></div>`;
-    palco.innerHTML = `${cenaFim}<div class="dt-fim-texto"><strong>${venceu ? '🎉 Caso resolvido!' : est.fim === 'tempo' ? '⏰ O prazo acabou' : '💨 Escapou!'}</strong><p>${esc(texto)}</p>${venceu ? `<span class="dt-ganho">+${moedas} 🪙</span>` : ''}</div>`;
+    const posto = venceu ? dt.posto(dt.casosResolvidos(prefs.historico) + 1) : null;
+    palco.innerHTML = `${cenaFim}<div class="dt-fim-texto"><strong>${venceu ? '🎉 Caso resolvido!' : est.fim === 'tempo' ? '⏰ O prazo acabou' : '💨 Escapou!'}</strong><p>${esc(texto)}</p>${venceu ? `<span class="dt-ganho">+${moedas} 🪙</span><p class="dt-fim-posto">${posto.icone} ${esc(dt.medalha(caso.nivel).nome[0].toUpperCase() + dt.medalha(caso.nivel).nome.slice(1))} · <b>${esc(posto.nome)}</b></p>` : ''}</div>`;
     if (venceu) {
       const fig = el('div', 'dt-fim-figs', `<b>${novas.length ? `Figurinhas novas no álbum: ${novas.length}` : 'Figurinhas desta viagem'}</b>`);
       const tira = el('div', 'dt-fim-tira');
@@ -1221,7 +1520,8 @@ export function montar(area, ctl) {
     if (!s?.caso || !s?.est || s.v !== 1) return false;
     try {
       caso = s.caso; est = s.est; fala = null;
-      delete est.evento; // salvamentos antigos não têm `novela` nem `semente`: a lógica se vira
+      delete est.evento; // salvamentos antigos não têm `novela`, `cenas` nem `semente`: a lógica se vira
+      delete est.extras;
       if (!C(est.onde)) throw new Error('cidade');
       telaCidade();
       ctl.status('Caso retomado: continue a investigação!', 'voce');
