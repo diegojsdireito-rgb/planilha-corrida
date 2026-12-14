@@ -943,13 +943,31 @@ export function montar(area, ctl) {
       return vivo();
     }
 
-    function acabou() {
+    // Fim da conversa. Depois de uma conversa ao vivo, volta sozinha para a cidade em alguns
+    // segundos (com contagem no botão); ao reabrir uma conversa já terminada, fica para reler.
+    function acabou(voltarSozinha = false) {
       pulando = false;
-      perguntas.replaceChildren(el('p', 'dt-sub', 'A conversa acabou! Volte para a cidade para continuar a investigação.'));
       sair.classList.remove('secundario');
       sair.classList.add('dt-sair-pronto');
       rodape.hidden = false;
+      if (!voltarSozinha) {
+        perguntas.replaceChildren(el('p', 'dt-sub', 'A conversa acabou! Volte para a cidade para continuar a investigação.'));
+        sair.scrollIntoView({ block: 'nearest', behavior: reduzido() ? 'auto' : 'smooth' });
+        return;
+      }
+      perguntas.replaceChildren(el('p', 'dt-sub', 'A conversa acabou! Voltando para a cidade…'));
       sair.scrollIntoView({ block: 'nearest', behavior: reduzido() ? 'auto' : 'smooth' });
+      let falta = 4;
+      const mostrar = () => { sair.textContent = `‹ Voltar para a cidade (${falta})`; };
+      mostrar();
+      const relogio = setInterval(() => {
+        if (!vivo()) { clearInterval(relogio); return; }
+        falta -= 1;
+        if (falta > 0) { mostrar(); return; }
+        clearInterval(relogio);
+        telaCidade();
+      }, 1000);
+      sair.addEventListener('click', () => clearInterval(relogio), { once: true });
     }
     // As perguntas que faltam, uma depois da outra, sem precisar tocar em nada.
     async function conversarSozinho() {
@@ -960,7 +978,7 @@ export function montar(area, ctl) {
         if (dt.perguntasFeitas(est, k).includes(p.id)) continue;
         if (!await perguntar(p.id)) return;
       }
-      if (vivo()) acabou();
+      if (vivo()) acabou(true);
     }
 
     async function perguntar(pid) {
