@@ -110,7 +110,7 @@ const PERTO = [
 
 // ---------- Tempo e níveis ----------
 
-export const HORAS = { investigar: 2, viajar: 5 };
+export const HORAS = { investigar: 2, viajar: 5, capanga: 1 };
 export const HORA_INICIAL = 8; // o caso começa segunda-feira, 8 h
 export const DIAS = ['segunda-feira', 'terça-feira', 'quarta-feira', 'quinta-feira', 'sexta-feira', 'sábado', 'domingo'];
 
@@ -356,13 +356,93 @@ export function gerarCaso(modo, nivel = 'medio', aleatorio = Math.random) {
     paradas.push({ cidade: rota[i], lugares: embaralhar(itens, aleatorio).map((it, j) => ({ lugar: lugares[j], ...it })), opcoes });
   }
   const final = { cidade: rota[n], lugares: embaralhar(LUGARES.map((l) => l.id), aleatorio).slice(0, 3), escondido: Math.floor(aleatorio() * 3) };
-  return { modo, nivel, vilao: vilao.id, rota, paradas, final, prazo: prazoMinimo(n) + cfg.folga, tesouro: cidade(modo, rota[0]).tesouro };
+  // A semente do caso decide as cenas da novelinha (sorteada por último, para não mudar o resto).
+  const sem = Math.floor(aleatorio() * 4294967296) >>> 0;
+  return { modo, nivel, vilao: vilao.id, rota, paradas, final, prazo: prazoMinimo(n) + cfg.folga, tesouro: cidade(modo, rota[0]).tesouro, semente: sem };
+}
+
+// ---------- A novelinha ----------
+// Nas cidades certas (nunca nas erradas), cerca de uma vez por cidade, o trapalhão disfarçado
+// passa correndo e deixa cair alguma coisa; às vezes um capanga tenta atrasar a detetive.
+// Tudo decidido pela semente do caso, sempre igual para o mesmo caso.
+
+export const OBJETOS = [
+  { id: 'pena', nome: 'uma pena colorida', icone: '🪶' },
+  { id: 'pegada', nome: 'pegadas de lama', icone: '🐾' },
+  { id: 'bala', nome: 'um papel de bala', icone: '🍬' },
+  { id: 'botao', nome: 'um botão do casaco', icone: '🔘' },
+];
+export const CAPANGAS = [
+  { id: 'pato', nome: 'um pato de chapéu', texto: 'Um pato de chapéu tentou atrasar você!' },
+  { id: 'sapo', nome: 'um sapo de bigode falso', texto: 'Um sapo de bigode falso ficou pulando na sua frente!' },
+];
+export const MAX_CAPANGAS = 2;
+export const objeto = (id) => OBJETOS.find((o) => o.id === id);
+export const capanga = (id) => CAPANGAS.find((c) => c.id === id);
+
+function hashTexto(t) {
+  let h = 2166136261;
+  for (const ch of t) h = Math.imul(h ^ ch.charCodeAt(0), 16777619) >>> 0;
+  return h;
+}
+
+// Uma entrada por cidade da rota com testemunhas (0 … n−1): null (nada acontece) ou
+// { tipo: 'correndo' | 'capanga', quando: 'chegar' | 'investigar', vez, objeto | capanga, horas }.
+// `vez`: na 1ª ou 2ª investigação nova da cidade. Na cidade do roubo, só ao investigar.
+export function planoDaNovela(caso) {
+  // Casos salvos antes da novelinha não têm semente: usa a rota e o trapalhão.
+  const r = semente(caso.semente ?? hashTexto(`${caso.rota.join(',')}|${caso.vilao}`));
+  const plano = [];
+  let capangas = 0;
+  for (let i = 0; i < n(caso); i++) {
+    const aparece = r() < 0.75;
+    const chegar = r() < 0.5;
+    const vez = r() < 0.5 ? 1 : 2;
+    const ehCapanga = r() < 0.3;
+    const obj = sortear(OBJETOS, r);
+    const cap = sortear(CAPANGAS, r);
+    if (!aparece) { plano.push(null); continue; }
+    const quando = i > 0 && chegar ? 'chegar' : 'investigar';
+    if (ehCapanga && capangas < MAX_CAPANGAS) {
+      capangas++;
+      plano.push({ tipo: 'capanga', quando, vez, capanga: cap.id, horas: HORAS.capanga });
+    } else {
+      plano.push({ tipo: 'correndo', quando, vez, objeto: obj.id, horas: 0 });
+    }
+  }
+  // Pelo menos uma vez no caso o trapalhão aparece correndo.
+  if (!plano.some((p) => p?.tipo === 'correndo')) {
+    const i = plano.findIndex((p) => !p);
+    const k = i >= 0 ? i : 0;
+    plano[k] = { tipo: 'correndo', quando: k > 0 ? 'chegar' : 'investigar', vez: 1, objeto: sortear(OBJETOS, r).id, horas: 0 };
+  }
+  return plano;
+}
+
+// Horas que os capangas vão tirar de quem passa por todas as cenas.
+export const horasDeCapangas = (caso) => planoDaNovela(caso).reduce((t, p) => t + (p?.horas ?? 0), 0);
+
+// Dispara a cena da cidade atual, se for a hora dela (no máximo uma vez por cidade).
+function novela(caso, est, momento) {
+  const i = indiceNaRota(caso, est);
+  if (est.fim || i < 0 || i >= n(caso)) return null;
+  if (!est.novela) est.novela = {};
+  if (est.novela[est.onde]) return null;
+  const ev = planoDaNovela(caso)[i];
+  if (!ev || ev.quando !== momento) return null;
+  if (momento === 'investigar') {
+    const feitas = Object.keys(est.vistos).filter((k) => k.startsWith(`${est.onde}:`)).length;
+    if (feitas !== ev.vez) return null;
+  }
+  est.novela[est.onde] = true;
+  if (ev.horas) gastar(caso, est, ev.horas);
+  return { ...ev, cidade: est.onde };
 }
 
 // ---------- Andamento da investigação ----------
 
 export function novoEstado(caso) {
-  return { onde: caso.rota[0], veioDe: null, passo: 0, tempo: 0, vistos: {}, marcas: {}, fim: null };
+  return { onde: caso.rota[0], veioDe: null, passo: 0, tempo: 0, vistos: {}, marcas: {}, novela: {}, fim: null };
 }
 
 const n = (caso) => caso.rota.length - 1;
@@ -405,15 +485,20 @@ function gastar(caso, est, horas) {
 }
 
 // Investiga o lugar k. Ver de novo um lugar já investigado não gasta tempo.
+// Se a novelinha tiver uma cena aqui, ela vem em `evento` (e o capanga já gastou o tempo dele).
 export function investigar(caso, est, k) {
   if (est.fim) return null;
   const f = fala(caso, est, k);
-  if (!jaViu(est, k)) { est.vistos[chave(est, k)] = true; gastar(caso, est, HORAS.investigar); }
+  const nova = !jaViu(est, k);
+  if (nova) { est.vistos[chave(est, k)] = true; gastar(caso, est, HORAS.investigar); }
   if (est.fim) return f;
   if (f.tipo === 'achou') {
     const m = mandado(est.marcas);
     est.fim = m === caso.vilao ? 'preso' : m ? 'mandadoErrado' : 'semMandado';
+    return f;
   }
+  const ev = nova ? novela(caso, est, 'investigar') : null;
+  if (ev) f.evento = ev;
   return f;
 }
 
@@ -433,6 +518,9 @@ export function viajar(caso, est, destino) {
   est.onde = destino;
   if (destino === caso.rota[est.passo + 1]) est.passo++;
   gastar(caso, est, HORAS.viajar);
+  // A cena da chegada, se houver (só nas cidades certas).
+  est.evento = novela(caso, est, 'chegar');
+  if (!est.evento) delete est.evento;
   return est;
 }
 

@@ -147,7 +147,7 @@ test('o prazo basta para quem joga certo em cada nível, e é mais justo no dif�
     const est = jogarCerto(caso);
     assert.equal(est.fim, 'preso', `${m}/${nivel}/${s}`);
     assert.ok(est.tempo <= caso.prazo);
-    assert.equal(est.tempo, dt.prazoMinimo(dt.NIVEIS[nivel].cidades));
+    assert.equal(est.tempo, dt.prazoMinimo(dt.NIVEIS[nivel].cidades) + dt.horasDeCapangas(caso), 'só os capangas tiram horas a mais');
   }
   const folga = (n) => dt.NIVEIS[n].folga;
   assert.ok(folga('facil') > folga('medio') && folga('medio') > folga('dificil'));
@@ -233,4 +233,128 @@ test('mesma semente, mesmo caso; relógio e álbum', () => {
   assert.deepEqual([...a.mundo].sort(), ['paris', 'rio']);
   assert.equal(dt.casosResolvidos(hist), 2);
   assert.deepEqual(dt.MOEDAS, { facil: 20, medio: 35, dificil: 50 });
+});
+
+// ---------- Novelinha ----------
+
+// Joga certo guardando as cenas que aconteceram, cidade a cidade.
+function jogarCertoComCenas(caso) {
+  const est = dt.novoEstado(caso);
+  const n = caso.rota.length - 1;
+  const cenas = [];
+  for (let i = 0; i < n; i++) {
+    for (let k = 0; k < 3; k++) {
+      const f = dt.investigar(caso, est, k);
+      if (f.evento) cenas.push({ ...f.evento, onde: est.onde, momento: 'investigar' });
+      if (f.tipo === 'traco') dt.anotar(est, f.cat, f.valor);
+    }
+    dt.viajar(caso, est, caso.rota[i + 1]);
+    if (est.evento) cenas.push({ ...est.evento, onde: est.onde, momento: 'chegar' });
+  }
+  const ordem = [0, 1, 2].filter((k) => k !== caso.final.escondido).concat(caso.final.escondido);
+  for (const k of ordem) { const f = dt.investigar(caso, est, k); assert.equal(f.evento, undefined, 'na cidade final a perseguição é outra cena'); }
+  return { est, cenas };
+}
+
+test('novelinha: só nas cidades da rota, no máximo uma vez por cidade, e o prazo ainda basta', () => {
+  let correndo = 0; let capangas = 0; let total = 0; let cidades = 0;
+  for (const m of MODOS) for (const nivel of NIVEIS) for (let s = 1; s <= 60; s++) {
+    const caso = dt.gerarCaso(m, nivel, dt.semente(s + 900));
+    const plano = dt.planoDaNovela(caso);
+    const n = caso.rota.length - 1;
+    assert.equal(plano.length, n, 'uma entrada por cidade com testemunhas');
+    assert.ok(plano.some((p) => p?.tipo === 'correndo'), 'o trapalhão aparece correndo pelo menos uma vez');
+    assert.ok(plano.filter((p) => p?.tipo === 'capanga').length <= dt.MAX_CAPANGAS);
+    assert.ok(plano[0] === null || plano[0].quando === 'investigar', 'na cidade do roubo, só ao investigar');
+    for (const p of plano) {
+      if (!p) continue;
+      if (p.tipo === 'correndo') assert.ok(dt.objeto(p.objeto), p.objeto);
+      else assert.ok(dt.capanga(p.capanga) && p.horas === dt.HORAS.capanga);
+    }
+    const { est, cenas } = jogarCertoComCenas(caso);
+    assert.equal(est.fim, 'preso', `${m}/${nivel}/${s}`);
+    assert.ok(est.tempo <= caso.prazo, 'o prazo basta mesmo com os capangas');
+    assert.ok(caso.prazo - est.tempo >= dt.NIVEIS[nivel].folga - dt.MAX_CAPANGAS * dt.HORAS.capanga);
+    const onde = cenas.map((c) => c.onde);
+    assert.equal(new Set(onde).size, onde.length, 'no máximo uma cena por cidade');
+    for (const c of cenas) {
+      const i = caso.rota.indexOf(c.onde);
+      assert.ok(i >= 0 && i < n, 'só em cidades da rota, antes da final');
+      assert.equal(c.momento, c.quando);
+      assert.deepEqual({ ...plano[i], cidade: c.onde }, { tipo: c.tipo, quando: c.quando, vez: c.vez, horas: c.horas, cidade: c.cidade, ...(c.objeto ? { objeto: c.objeto } : { capanga: c.capanga }) });
+    }
+    // Quem investiga tudo vê todas as cenas do plano.
+    assert.equal(cenas.length, plano.filter(Boolean).length);
+    total += cenas.length; cidades += n;
+    correndo += cenas.filter((c) => c.tipo === 'correndo').length;
+    capangas += cenas.filter((c) => c.tipo === 'capanga').length;
+  }
+  assert.ok(total / cidades > 0.55 && total / cidades < 0.95, `cerca de uma vez por cidade, mas nem sempre (${(total / cidades).toFixed(2)})`);
+  assert.ok(capangas > 0 && capangas < correndo, 'capangas aparecem às vezes');
+});
+
+test('novelinha: nunca na cidade errada, e não repete ao voltar para a cidade', () => {
+  for (let s = 1; s <= 80; s++) {
+    const caso = dt.gerarCaso(s % 2 ? 'brasil' : 'mundo', 'medio', dt.semente(s + 3000));
+    const plano = dt.planoDaNovela(caso);
+    const est = dt.novoEstado(caso);
+    for (let k = 0; k < 3; k++) dt.investigar(caso, est, k);
+    for (const errada of caso.paradas[0].opcoes.filter((id) => id !== caso.rota[1])) {
+      dt.viajar(caso, est, errada);
+      assert.equal(est.evento, undefined, 'chegar na cidade errada não mostra o trapalhão');
+      for (let k = 0; k < 3; k++) assert.equal(dt.investigar(caso, est, k).evento, undefined);
+      dt.viajar(caso, est, caso.rota[0]);
+      assert.equal(est.evento, undefined, 'voltar para a cidade do roubo não repete');
+    }
+    dt.viajar(caso, est, caso.rota[1]);
+    const viu = Boolean(est.evento) || [0, 1, 2].some((k) => dt.investigar(caso, est, k).evento);
+    assert.equal(viu, Boolean(plano[1]));
+    dt.viajar(caso, est, caso.rota[0]);
+    dt.viajar(caso, est, caso.rota[1]);
+    assert.equal(est.evento, undefined, 'a mesma cidade não tem cena duas vezes');
+  }
+});
+
+test('novelinha: determinística pela semente e funciona com casos salvos antigos (v:1)', () => {
+  const a = dt.gerarCaso('mundo', 'dificil', dt.semente(41));
+  const b = dt.gerarCaso('mundo', 'dificil', dt.semente(41));
+  assert.equal(typeof a.semente, 'number');
+  assert.deepEqual(dt.planoDaNovela(a), dt.planoDaNovela(b));
+  const planos = new Set();
+  for (let s = 1; s <= 20; s++) planos.add(JSON.stringify(dt.planoDaNovela(dt.gerarCaso('mundo', 'dificil', dt.semente(s)))));
+  assert.ok(planos.size > 10, 'casos diferentes, cenas diferentes');
+  // Salvamento antigo: caso sem semente e estado sem `novela`, passando por JSON.
+  const antigo = JSON.parse(JSON.stringify(a));
+  delete antigo.semente;
+  const estAntigo = JSON.parse(JSON.stringify(dt.novoEstado(antigo)));
+  delete estAntigo.novela;
+  assert.deepEqual(dt.planoDaNovela(antigo), dt.planoDaNovela(JSON.parse(JSON.stringify(antigo))));
+  for (let i = 0; i < antigo.rota.length - 1; i++) {
+    for (let k = 0; k < 3; k++) { const f = dt.investigar(antigo, estAntigo, k); if (f.tipo === 'traco') dt.anotar(estAntigo, f.cat, f.valor); }
+    dt.viajar(antigo, estAntigo, antigo.rota[i + 1]);
+  }
+  for (let k = 0; k < 3 && !estAntigo.fim; k++) dt.investigar(antigo, estAntigo, k);
+  assert.equal(estAntigo.fim, 'preso');
+  assert.ok(estAntigo.tempo <= antigo.prazo);
+});
+
+test('capanga gasta 1 hora e pode acabar o prazo', () => {
+  let achou = false;
+  for (let s = 1; s <= 200 && !achou; s++) {
+    const caso = dt.gerarCaso('brasil', 'facil', dt.semente(s + 7000));
+    const plano = dt.planoDaNovela(caso);
+    const i = plano.findIndex((p) => p?.tipo === 'capanga' && p.quando === 'chegar');
+    if (i < 1) continue;
+    achou = true;
+    const est = dt.novoEstado(caso);
+    for (let j = 0; j < i - 1; j++) dt.viajar(caso, est, caso.rota[j + 1]);
+    const antes = est.tempo;
+    est.tempo = caso.prazo - dt.HORAS.viajar; // chega com o tempo justinho
+    dt.viajar(caso, est, caso.rota[i]);
+    assert.equal(est.evento?.tipo, 'capanga');
+    assert.equal(est.tempo, caso.prazo + dt.HORAS.capanga);
+    assert.equal(est.fim, 'tempo', 'o atraso do capanga pode estourar o prazo');
+    assert.ok(antes >= 0);
+  }
+  assert.ok(achou, 'achou um caso com capanga na chegada');
 });
