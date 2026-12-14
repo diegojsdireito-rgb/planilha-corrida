@@ -14,10 +14,10 @@ export const INFO = {
   solo: true,
   rotuloNivel: 'Nível do próximo caso',
   regras: [
-    'Um trapalhão do Bando da Bagunça roubou um tesouro e fugiu! Escolha a viagem: 🇧🇷 Brasil (as capitais) ou 🌎 Mundo (cidades famosas).',
-    'Em cada cidade, investigue os três lugares: as testemunhas contam para onde o trapalhão foi (comidas, festas, monumentos, bandeiras, moedas…) e às vezes como ele é.',
+    'Um trapalhão do Bando da Bagunça roubou um tesouro e fugiu! Escolha a viagem: 🇧🇷 Brasil (as 27 capitais e outras cidades famosas) ou 🌎 Mundo (cidades famosas de todos os continentes).',
+    'Em cada cidade, entre nos três lugares e converse com as testemunhas: pergunte se viram alguém estranho, para onde o trapalhão foi (comidas, festas, monumentos, bandeiras…) e como ele era. Cada testemunha sabe uma coisa só!',
     'Toque em ✈️ Viajar e escolha a próxima cidade no mapa. Se ninguém viu nada por lá, você errou o caminho: volte e leia as pistas de novo.',
-    'Investigar gasta 2 horas e voar gasta 5. Se o prazo acabar, o trapalhão escapa.',
+    'Entrar num lugar gasta 2 horas (conversar à vontade lá dentro não gasta mais nada) e voar gasta 5. Se o prazo acabar, o trapalhão escapa.',
     'Nas cidades certas, às vezes o trapalhão disfarçado passa correndo e deixa cair alguma coisa: sinal de que você está no caminho certo! Cuidado com os capangas do Bando, que atrasam você 1 hora. Toque na cena para passar, ou em Pular ▶.',
     'Anote no 📒 Caderno o que as testemunhas contaram sobre o trapalhão. Quando sobrar um suspeito só, sai o mandado de prisão.',
     'Na última cidade, as testemunhas avisam que ele está perto: ache o esconderijo. Com o mandado certo, ele vai preso; sem mandado ou com o mandado errado, ele foge.',
@@ -106,6 +106,43 @@ const MONUMENTOS = {
   mesquita: () => `${mar(94)}<rect x="50" y="60" width="100" height="34" fill="#cfd8dc"/><path d="M70 60 Q100 20 130 60Z" fill="#90a4ae"/><path d="M54 60 Q66 44 78 60Z M122 60 Q134 44 146 60Z" fill="#a7b6be"/><path d="M100 30 V22" stroke="#ffb300" stroke-width="1.2"/>${[34, 46, 154, 166].map((x, k) => `<rect x="${x - 2}" y="${24 + (k % 2) * 8}" width="4" height="${70 - (k % 2) * 8}" fill="#eceff1"/><path d="M${x - 3} ${24 + (k % 2) * 8} L${x} ${12 + (k % 2) * 8} L${x + 3} ${24 + (k % 2) * 8}Z" fill="#78909c"/>`).join('')}`,
   aurora: () => `<path d="M0 30 Q50 6 100 26 T200 18" fill="none" stroke="#69f0ae" stroke-width="10" opacity=".55"/><path d="M0 44 Q60 22 120 40 T200 34" fill="none" stroke="#b388ff" stroke-width="7" opacity=".45"/><path d="M0 90 Q50 80 100 88 T200 84 V110 H0Z" fill="#eceff1"/><path d="M84 88 L92 40 L100 18 L108 40 L116 88Z" fill="#cfd8dc"/>${[0, 1, 2, 3].map((k) => `<path d="M${84 - k * 6} 88 V${60 + k * 6} H${90 - k * 6} V88Z M${110 + k * 6} 88 V${60 + k * 6} H${116 + k * 6} V88Z" fill="#b0bec5"/>`).join('')}<path d="M30 88 L42 66 L54 88Z" fill="#795548"/><path d="M38 72 L42 66 L46 72Z" fill="#fff"/><path d="M160 88 q2 -16 4 -28 q2 12 4 28Z" fill="#e3f2fd" opacity=".8"/>`,
   arranha: () => `<path d="M0 86 H200 V110 H0Z" fill="#f3d9a0"/>${[[30, 60, 14], [50, 50, 12], [140, 56, 14], [160, 66, 12]].map(([x, y, w]) => `<rect x="${x}" y="${y}" width="${w}" height="${86 - y}" fill="#b0bec5"/>${janelas(x, y, w, 86 - y, '#e3f2fd')}`).join('')}<path d="M88 86 L92 52 L95 52 L96 30 L98 30 L99 8 L100 2 L101 8 L102 30 L104 30 L105 52 L108 52 L112 86Z" fill="#cfd8dc" stroke="#90a4ae" stroke-width=".5"/>${coqueiro(176, 92, 1)}${coqueiro(20, 92, 1)}`,
+  // --- Cidades famosas do Brasil que não são capitais ---
+  cataratas: () => `<path d="M0 40 Q40 30 70 44 L70 110 H0Z" fill="#3f8f4a"/><path d="M200 36 Q160 30 132 44 L132 110 H200Z" fill="#4fa95a"/><path d="M60 44 Q100 30 142 44 L140 82 H62Z" fill="#5c9e52"/>${[66, 78, 90, 102, 114, 126].map((x, k) => `<path d="M${x} ${44 - (k % 3)} q2 20 -1 40" stroke="#fff" stroke-width="${5 + (k % 2) * 2}" fill="none" opacity=".92"/>`).join('')}${[8, 22, 36, 150, 166, 182].map((x, k) => `<path d="M${x} ${46 + k % 2 * 4} q2 22 -1 44" stroke="#e3f6ff" stroke-width="4" fill="none" opacity=".85"/>`).join('')}<path d="M0 86 Q100 78 200 86 V110 H0Z" fill="#4fb3e0"/><ellipse cx="100" cy="86" rx="60" ry="8" fill="#fff" opacity=".75"/><path d="M40 92 A60 50 0 0 1 160 92" fill="none" stroke="#ff5252" stroke-width="2" opacity=".55"/><path d="M44 92 A56 46 0 0 1 156 92" fill="none" stroke="#ffd21f" stroke-width="2" opacity=".55"/><path d="M48 92 A52 42 0 0 1 152 92" fill="none" stroke="#4caf50" stroke-width="2" opacity=".55"/><path d="M52 92 A48 38 0 0 1 148 92" fill="none" stroke="#2196f3" stroke-width="2" opacity=".5"/>`,
+  barroca: () => `<path d="M0 70 Q60 56 120 66 T200 60 V110 H0Z" fill="#7cae5c"/>${[[10, 74, '#fff3e0'], [34, 78, '#ffe0b2'], [150, 76, '#fff8e1'], [174, 72, '#ffecb3']].map(([x, y, c]) => `<rect x="${x}" y="${y}" width="22" height="${110 - y}" fill="${c}"/><path d="M${x - 2} ${y} h26 l-4 -6 h-18Z" fill="#c0603b"/><rect x="${x + 4}" y="${y + 6}" width="5" height="7" fill="#1e88e5"/><rect x="${x + 13}" y="${y + 6}" width="5" height="7" fill="#1e88e5"/>`).join('')}<rect x="66" y="40" width="68" height="52" fill="#fffdf6" stroke="#cbbfa6" stroke-width=".8"/><path d="M78 40 Q100 22 122 40Z" fill="#fffdf6" stroke="#cbbfa6" stroke-width=".8"/><circle cx="100" cy="34" r="4" fill="#5d4037"/>${[60, 128].map((x) => `<rect x="${x}" y="22" width="12" height="70" fill="#fffdf6" stroke="#cbbfa6" stroke-width=".8"/><path d="M${x - 1} 22 Q${x + 6} 10 ${x + 13} 22Z" fill="#8d6e63"/><path d="M${x + 6} 12 v-6 M${x + 3} 9 h6" stroke="#5d4037" stroke-width="1"/><rect x="${x + 3}" y="30" width="6" height="8" rx="3" fill="#5d4037"/>`).join('')}<path d="M92 92 v-16 q8 -8 16 0 v16Z" fill="#6d4c41"/><rect x="76" y="52" width="8" height="10" rx="4" fill="#90caf9"/><rect x="116" y="52" width="8" height="10" rx="4" fill="#90caf9"/><path d="M0 100 H200" stroke="#a1887f" stroke-width="10" stroke-dasharray="4 2"/>`,
+  chale: () => `${grama(92, '#8bc97a')}<ellipse cx="150" cy="98" rx="40" ry="6" fill="#4fc3f7"/>${[[22, '#fff3e0', '#8d4a2b'], [76, '#ffe0b2', '#6d4c41'], [128, '#fff8e1', '#a0522d']].map(([x, c, t]) => `<rect x="${x}" y="58" width="40" height="34" fill="${c}"/><path d="M${x - 6} 60 L${x + 20} 30 L${x + 46} 60Z" fill="${t}"/><path d="M${x} 62 H${x + 40} M${x} 92 V58 M${x + 40} 92 V58 M${x + 20} 58 V92" stroke="#6d4c41" stroke-width="1.4"/><rect x="${x + 5}" y="66" width="9" height="9" fill="#90caf9" stroke="#6d4c41"/><rect x="${x + 26}" y="66" width="9" height="9" fill="#90caf9" stroke="#6d4c41"/><path d="M${x + 4} 77 h11 M${x + 25} 77 h11" stroke="#e53935" stroke-width="2"/>`).join('')}${Array.from({ length: 16 }, (_, k) => `<circle cx="${6 + k * 12.5}" cy="${98 + (k % 2) * 3}" r="4" fill="${['#64b5f6', '#9575cd', '#f48fb1', '#7986cb'][k % 4]}"/>`).join('')}`,
+  colonial: () => `${mar(88)}<path d="M120 88 L200 60 V88Z" fill="#4f9a48" opacity=".8"/><path d="M0 70 Q40 40 80 64 L100 88 H0Z" fill="#5a8f4e"/>${[[8, '#1e88e5'], [36, '#fbc02d'], [64, '#43a047'], [92, '#e53935']].map(([x, c]) => `<rect x="${x}" y="64" width="26" height="26" fill="#fff"/><path d="M${x - 2} 64 h30 l-3 -6 h-24Z" fill="#c0603b"/><rect x="${x + 4}" y="70" width="6" height="8" fill="${c}"/><rect x="${x + 15}" y="70" width="6" height="8" fill="${c}"/><rect x="${x + 10}" y="80" width="6" height="10" fill="${c}"/>`).join('')}<path d="M0 92 H120" stroke="#9e9e9e" stroke-width="4" stroke-dasharray="3 2"/><g transform="translate(150 84)"><path d="M-20 0 h40 l-6 8 h-28Z" fill="#fff"/><path d="M-20 0 h40" stroke="#e53935" stroke-width="2"/><path d="M0 0 V-30 L18 -4Z" fill="#ffcc80"/><path d="M-2 0 V-24 L-16 -4Z" fill="#fff59d"/></g>`,
+  aguaclara: () => `<rect width="200" height="110" fill="#7fdcf0"/><path d="M0 0 H200 V20 Q100 26 0 20Z" fill="#b3ecff"/><path d="M0 20 Q100 26 200 20" stroke="#fff" stroke-width="1.6" fill="none"/>${[20, 70, 130, 180].map((x) => `<path d="M${x} 20 l-8 90 M${x + 10} 20 l6 90" stroke="#fff" stroke-width="5" opacity=".15"/>`).join('')}<path d="M0 98 Q50 90 100 96 T200 94 V110 H0Z" fill="#e8d7a8"/>${[[20, 96], [150, 94], [178, 98]].map(([x, y]) => `<path d="M${x} ${y} q-4 -16 2 -26 q2 12 4 26Z" fill="#43a047"/><path d="M${x + 6} ${y} q4 -14 -2 -22 q0 10 -2 22Z" fill="#66bb6a"/>`).join('')}${[[60, 50, '#ffb300'], [96, 64, '#fb8c00'], [128, 44, '#ffd54f'], [80, 80, '#90a4ae'], [150, 70, '#ffb300']].map(([x, y, c]) => `<g transform="translate(${x} ${y})"><ellipse rx="9" ry="4.5" fill="${c}"/><path d="M8 0 l6 -4 v8Z" fill="${c}"/><circle cx="-5" cy="-1" r="1" fill="#333"/><path d="M-2 -4 q3 -3 6 0" stroke="${c}" stroke-width="1.4" fill="none"/></g>`).join('')}<g transform="translate(40 34)"><ellipse rx="10" ry="4" fill="#ff7043"/><rect x="-16" y="-2" width="8" height="4" rx="2" fill="#263238"/><path d="M-4 -4 v-12" stroke="#ff7043" stroke-width="2"/></g>${[30, 34, 38].map((x, k) => `<circle cx="${x + k}" cy="${26 - k * 5}" r="${1.2 + k * 0.4}" fill="none" stroke="#fff" stroke-width=".7"/>`).join('')}`,
+  imperial: () => `<path d="M0 70 L30 40 L60 62 L90 34 L130 60 L160 38 L200 64 V110 H0Z" fill="#6aa35c"/>${grama(92, '#8fd17c')}<rect x="40" y="56" width="120" height="36" fill="#ffd8a8"/><rect x="80" y="46" width="40" height="46" fill="#ffcc80"/><path d="M76 46 h48 l-24 -12Z" fill="#fff3e0" stroke="#e0b47a"/><path d="M36 56 h128 v-4 h-128Z" fill="#fff3e0"/>${[46, 58, 128, 140, 152].map((x) => `<rect x="${x}" y="62" width="6" height="10" fill="#fff" stroke="#e0b47a" stroke-width=".6"/><rect x="${x}" y="76" width="6" height="10" fill="#fff" stroke="#e0b47a" stroke-width=".6"/>`).join('')}${[84, 96, 108].map((x) => `<rect x="${x}" y="52" width="6" height="14" rx="3" fill="#fff"/>`).join('')}<path d="M94 92 v-14 q6 -6 12 0 v14Z" fill="#8d6e63"/><g transform="translate(100 28)"><path d="M-7 0 L-8 -8 L-4 -4 L0 -10 L4 -4 L8 -8 L7 0Z" fill="#ffd54f" stroke="#c49000" stroke-width=".8"/><circle cx="0" cy="-12" r="1.4" fill="#e53935"/></g>${arvore(20, 92, 1.4)}${arvore(182, 92, 1.4)}`,
+  doisirmaos: () => `${mar(74)}<path d="M84 76 Q90 34 104 30 Q114 36 112 76Z" fill="#6d8f4a"/><path d="M110 76 Q118 40 130 38 Q140 44 138 76Z" fill="#5c7f3e"/><path d="M90 50 q8 -4 14 2 M116 52 q8 -4 14 2" stroke="#8bc34a" stroke-width="3" fill="none"/><path d="M0 76 Q30 60 56 76Z" fill="#7cae5c"/>${areia(96)}${coqueiro(20, 98, 1.2)}<g transform="translate(132 84)"><path d="M-14 4 Q-4 -14 14 -4 Q6 -2 4 4 Q-4 2 -14 4Z" fill="#78909c"/><path d="M0 -8 l2 -6 l3 5Z" fill="#78909c"/><circle cx="8" cy="-4" r=".9" fill="#fff"/></g><path d="M122 88 q4 -3 8 0 q4 3 8 0" stroke="#fff" stroke-width="1" fill="none"/>`,
+  navios: () => `${mar(80)}<path d="M0 92 Q100 84 200 92 V110 H0Z" fill="#f3d9a0"/><path d="M0 96 H200 V104 H0Z" fill="#7cc96b"/>${Array.from({ length: 12 }, (_, k) => `<circle cx="${8 + k * 17}" cy="100" r="2.4" fill="${['#e53935', '#ffd21f', '#ab47bc'][k % 3]}"/>`).join('')}<g transform="translate(40 60)"><path d="M0 10 h90 l-8 12 h-76Z" fill="#37474f"/>${[0, 1, 2, 3, 4, 5].map((k) => `<rect x="${8 + k * 12}" y="${k % 2 ? 0 : -6}" width="11" height="${k % 2 ? 10 : 16}" fill="${['#e53935', '#1e88e5', '#ffb300', '#43a047', '#ef6c00', '#8e24aa'][k]}" stroke="#263238" stroke-width=".4"/>`).join('')}<rect x="78" y="-12" width="10" height="22" fill="#eceff1"/><rect x="80" y="-8" width="6" height="3" fill="#90caf9"/></g><g transform="translate(164 40)"><path d="M0 40 V0 h4 V40" fill="#ffb300"/><path d="M2 2 L-24 2 L-24 6" fill="none" stroke="#ffb300" stroke-width="2.6"/><path d="M-24 6 V18" stroke="#555" stroke-width=".8"/></g>`,
+  bandeirinhas: () => `${grama(92, '#c5a467')}<path d="M0 96 H200 V110 H0Z" fill="#b3875a"/>${[[10, 22, 190, 22], [0, 40, 200, 44]].map(([x1, y1, x2, y2], j) => `<path d="M${x1} ${y1} Q100 ${y1 + 16} ${x2} ${y2}" fill="none" stroke="#795548" stroke-width=".7"/>${Array.from({ length: 13 }, (_, k) => { const x = x1 + (k + 0.5) * (x2 - x1) / 13; const y = y1 + 16 * (1 - Math.pow((x - 100) / 100, 2)) * 0.75; return `<path d="M${x - 5} ${y} h10 l-5 8Z" fill="${['#e53935', '#ffd21f', '#1e88e5', '#43a047', '#ff7aa8', '#ff9800'][(k + j * 2) % 6]}"/>`; }).join('')}`).join('')}<g transform="translate(100 84)"><path d="M-12 8 L12 8 L8 4 L-8 4Z" fill="#6d4c41"/><path d="M-8 4 q-2 -12 8 -20 q10 8 8 20Z" fill="#ff7043"/><path d="M-4 4 q0 -8 4 -12 q4 4 4 12Z" fill="#ffd54f"/></g>${[[68, '#e91e63'], [132, '#1e88e5']].map(([x, c]) => `<g transform="translate(${x} 72)"><circle cx="0" cy="-6" r="4" fill="#ffcc80"/><path d="M-6 -12 h12 l-6 -6Z" fill="#fbc02d"/><path d="M-6 0 h12 l4 16 h-20Z" fill="${c}"/><path d="M-8 6 h16" stroke="#fff" stroke-width="1.4" stroke-dasharray="2 2"/><path d="M-3 16 v8 M3 16 v8" stroke="#5d4037" stroke-width="2"/></g>`).join('')}`,
+  barro: () => `<path d="M0 84 H200 V110 H0Z" fill="#d7a86e"/><path d="M0 40 h200 v8 h-200Z" fill="#e57373"/>${[0, 40, 80, 120, 160].map((x, k) => `<path d="M${x} 48 l20 10 l20 -10Z" fill="${k % 2 ? '#fff176' : '#4fc3f7'}"/>`).join('')}<rect x="10" y="74" width="180" height="10" fill="#8d5a2b"/>${[[30, '#c0603b', '#1e88e5'], [62, '#b5562f', '#e53935'], [94, '#c0603b', '#43a047'], [126, '#a84f2a', '#ffb300'], [158, '#c0603b', '#8e24aa']].map(([x, b, r], k) => `<g transform="translate(${x} 74)"><ellipse cx="0" cy="0" rx="9" ry="2" fill="#6d4c41" opacity=".4"/><path d="M-6 0 q0 -14 6 -16 q6 2 6 16Z" fill="${r}"/><circle cx="0" cy="-20" r="5" fill="${b}"/><path d="M-6 -22 h12 l-2 -5 h-8Z" fill="${k % 2 ? '#fbc02d' : '#6d4c41'}"/><path d="M-6 -10 l-5 ${k % 2 ? -6 : 4} M6 -10 l5 ${k % 2 ? 4 : -6}" stroke="${b}" stroke-width="2.4" stroke-linecap="round"/></g>`).join('')}${[[20, 96], [70, 100], [120, 96], [172, 100]].map(([x, y]) => `<path d="M${x - 6} ${y} q0 -10 6 -10 q6 0 6 10Z" fill="#b5562f"/><path d="M${x - 3} ${y - 10} h6" stroke="#8d3f20" stroke-width="2"/>`).join('')}`,
+  bois: () => `<path d="M0 86 H200 V110 H0Z" fill="#7cb862"/><path d="M0 40 Q50 20 100 40 V86 H0Z" fill="#ffcdd2"/><path d="M100 40 Q150 20 200 40 V86 H100Z" fill="#bbdefb"/>${Array.from({ length: 40 }, (_, k) => { const x = 4 + (k % 20) * 10; const y = 56 + Math.floor(k / 20) * 9 + (k % 2) * 2; return `<circle cx="${x}" cy="${y}" r="2.6" fill="${x < 100 ? (k % 3 ? '#e53935' : '#fff') : (k % 3 ? '#1e63d6' : '#fff')}"/>`; }).join('')}<path d="M0 50 Q50 32 100 50" stroke="#e53935" stroke-width="3" fill="none"/><path d="M100 50 Q150 32 200 50" stroke="#1e63d6" stroke-width="3" fill="none"/>${[[76, '#fff', '#e53935', 'coracao'], [130, '#263238', '#1e63d6', 'estrela']].map(([x, cor, manto, sinal]) => `<g transform="translate(${x} 76) scale(.82)"><path d="M-22 -2 Q-24 -18 -8 -20 H14 Q24 -18 22 -2 L18 8 H-18Z" fill="${manto}" stroke="#ffd54f" stroke-width="1.6"/><path d="M-20 8 Q0 14 20 8" stroke="#ffd54f" stroke-width="2" fill="none"/>${[-14, -6, 2, 10].map((d) => `<path d="M${d} 8 v6" stroke="#ffd54f" stroke-width="1.4"/>`).join('')}<path d="M14 -18 q14 -10 16 -2 q-2 8 -10 6Z" fill="${cor}" stroke="#333" stroke-width=".6"/><path d="M22 -24 q-4 -8 -10 -6 M26 -24 q6 -6 10 -2" stroke="#f5f5f5" stroke-width="2.2" fill="none"/><circle cx="24" cy="-16" r="1" fill="${cor === '#fff' ? '#333' : '#fff'}"/>${sinal === 'estrela' ? '<path d="M22 -22 l1 2 2 .2 -1.5 1.4 .5 2 -2 -1 -2 1 .5 -2 -1.5 -1.4 2 -.2Z" fill="#ffd54f"/>' : '<path d="M22 -21 q-2 -2 -3 0 q0 2 3 4 q3 -2 3 -4 q-1 -2 -3 0Z" fill="#e53935"/>'}</g>`).join('')}`,
+  caravela: () => `${mar(80)}${areia(96)}${coqueiro(18, 100, 1.3)}${coqueiro(184, 100, 1.2)}<path d="M150 80 Q170 50 200 56 V80Z" fill="#e0a96d"/><g transform="translate(86 78)"><path d="M-30 0 h62 l-8 12 h-46Z" fill="#8d5a2b"/><path d="M-30 0 l-4 -6 h10Z M32 0 l6 -8 v8Z" fill="#6d4c41"/><path d="M-8 0 V-44 M14 0 V-36" stroke="#5d4037" stroke-width="1.6"/><path d="M-20 -40 Q-8 -30 4 -40 V-14 Q-8 -8 -20 -14Z" fill="#fffde7" stroke="#bcaaa4" stroke-width=".6"/><path d="M-14 -34 h12 M-8 -38 v20" stroke="#e53935" stroke-width="3"/><path d="M4 -32 Q14 -24 24 -32 V-10 Q14 -6 4 -10Z" fill="#fffde7" stroke="#bcaaa4" stroke-width=".6"/><path d="M8 -26 h12 M14 -30 v16" stroke="#e53935" stroke-width="2.4"/><path d="M-8 -44 l8 3 l-8 3Z" fill="#1e88e5"/></g>`,
+  enxaimel: () => `${grama(94, '#8bc97a')}${[[8, '#fff8e1', '#c62828'], [56, '#ffe0b2', '#6d4c41'], [104, '#fff3e0', '#c62828'], [152, '#fffde7', '#5d4037']].map(([x, c, t]) => `<rect x="${x}" y="50" width="42" height="44" fill="${c}"/><path d="M${x - 3} 52 L${x + 21} 22 L${x + 45} 52Z" fill="${t}"/><g stroke="#4e342e" stroke-width="2"><path d="M${x} 50 H${x + 42} M${x} 72 H${x + 42} M${x} 94 V50 M${x + 42} 94 V50 M${x + 21} 50 V94"/><path d="M${x} 50 L${x + 21} 72 M${x + 42} 50 L${x + 21} 72 M${x} 94 L${x + 21} 72" stroke-width="1.4"/></g><rect x="${x + 5}" y="56" width="8" height="9" fill="#90caf9" stroke="#4e342e"/><rect x="${x + 29}" y="56" width="8" height="9" fill="#90caf9" stroke="#4e342e"/><rect x="${x + 5}" y="64" width="8" height="3" fill="#e53935"/><rect x="${x + 29}" y="64" width="8" height="3" fill="#e53935"/>`).join('')}<path d="M0 30 Q100 44 200 30" stroke="#795548" stroke-width=".6" fill="none"/>${Array.from({ length: 12 }, (_, k) => `<path d="M${k * 17 + 6} ${32 + 9 * Math.sin((k / 11) * Math.PI)} h8 l-4 6Z" fill="${['#1e88e5', '#fff', '#e53935'][k % 3]}"/>`).join('')}`,
+  chapada: () => `<path d="M0 60 L10 38 H54 L64 62 L80 50 H112 L122 64 V110 H0Z" fill="#c8794a"/><path d="M10 38 H54 L56 44 H8Z M80 50 H112 L114 55 H78Z" fill="#5c8f4a"/><path d="M120 66 L134 34 H188 L200 58 V110 H120Z" fill="#b5653d"/><path d="M134 34 H188 L190 40 H132Z" fill="#5c8f4a"/>${[[20, 60], [44, 64], [150, 54], [172, 60]].map(([x, y]) => `<path d="M${x} ${y} h10 M${x + 2} ${y + 8} h14" stroke="#8d4a2b" stroke-width="1.4"/>`).join('')}<path d="M156 34 q2 30 -2 58" stroke="#e3f6ff" stroke-width="3" fill="none"/>${grama(92, '#7cae5c')}<ellipse cx="156" cy="96" rx="18" ry="4" fill="#4fc3f7"/><path d="M30 100 Q70 94 100 104" stroke="#a0522d" stroke-width="6" fill="none" opacity=".6"/><g transform="translate(80 96)"><path d="M-5 0 L0 -7 L5 0 L0 4Z" fill="#f8bbd0" stroke="#d81b60" stroke-width=".8"/><path d="M8 -6 l1 -3 1 3 3 1 -3 1 -1 3 -1 -3 -3 -1Z" fill="#fff"/></g>`,
+  flores: () => `${grama(66, '#8fd17c')}${['#e53935', '#ffd21f', '#ff7aa8', '#ab47bc', '#ff9800', '#e53935'].map((c, k) => `<path d="M0 ${70 + k * 7} Q100 ${64 + k * 7} 200 ${70 + k * 7} V${76 + k * 7} Q100 ${70 + k * 7} 0 ${76 + k * 7}Z" fill="${c}"/>`).join('')}<path d="M112 70 L116 30 H132 L136 70Z" fill="#8d6e63"/><path d="M112 30 h24 l-12 -12Z" fill="#5d4037"/><g transform="translate(124 30)" class="dt-pas2"><path d="M0 0 L-4 -26 L4 -26Z M0 0 L26 -4 L26 4Z M0 0 L4 26 L-4 26Z M0 0 L-26 4 L-26 -4Z" fill="#fff" stroke="#bcaaa4" stroke-width=".6"/><circle r="2.2" fill="#5d4037"/></g><rect x="120" y="52" width="8" height="18" fill="#5d4037"/><g transform="translate(46 0)"><rect x="20" y="44" width="34" height="24" fill="#fff3e0"/><path d="M16 44 L37 26 L58 44Z" fill="#e65100"/><path d="M30 32 h14 v12 h-14Z" fill="#fff3e0"/><rect x="26" y="50" width="8" height="8" fill="#90caf9"/><rect x="40" y="54" width="8" height="14" fill="#6d4c41"/></g>`,
+  // --- Cidades novas do mundo ---
+  gondola: () => `<path d="M0 74 H200 V110 H0Z" fill="#3e9fb5"/>${[[0, 30, 46, '#ef9a9a'], [46, 22, 40, '#ffcc80'], [86, 34, 30, '#fff59d'], [140, 26, 60, '#f8bbd0']].map(([x, y, w, c]) => `<rect x="${x}" y="${y}" width="${w}" height="${74 - y}" fill="${c}"/>${[0, 1, 2].map((i) => `<path d="M${x + 6 + i * (w - 12) / 2.5} ${y + 22} v-6 q3 -4 6 0 v6Z" fill="#5d4037"/>`).join('')}<rect x="${x}" y="${y}" width="${w}" height="3" fill="#a1887f"/>`).join('')}<path d="M116 74 V54 Q128 40 140 54 V74" fill="none" stroke="#efe6d2" stroke-width="5"/><path d="M0 80 q10 -3 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0" fill="none" stroke="#b2ebf2" stroke-width="1.2"/><g transform="translate(70 90)"><path d="M-36 -4 Q0 6 36 -6 Q40 -10 42 -16 Q40 -6 30 0 Q0 10 -32 2 Q-38 0 -40 -8 Q-38 -4 -36 -4Z" fill="#212121"/><path d="M36 -10 l6 -2 l-2 6Z" fill="#cfd8dc"/><g transform="translate(-14 -6)"><path d="M0 0 V-18" stroke="#3e2723" stroke-width="2"/><rect x="-4" y="-16" width="8" height="10" fill="#fff"/><path d="M-4 -14 h8 M-4 -11 h8 M-4 -8 h8" stroke="#e53935" stroke-width="1.2"/><circle cy="-20" r="3.4" fill="#ffcc80"/><path d="M-5 -22 h10 l-2 -3 h-6Z" fill="#fdd835"/><path d="M2 -14 L18 8" stroke="#5d4037" stroke-width="1.4"/></g></g>${[[90, 20], [110, 16]].map(([x, y]) => `<path d="M${x} ${y} q3 -3 6 0 q3 -3 6 0" stroke="#555" stroke-width="1" fill="none"/>`).join('')}`,
+  urso: () => `${grama(92, '#cfc6b0')}<rect x="0" y="40" width="200" height="52" fill="#f5e6c8"/>${[0, 40, 80, 120, 160].map((x) => `<rect x="${x + 6}" y="48" width="12" height="18" fill="#90caf9" stroke="#bcaaa4"/><rect x="${x + 22}" y="48" width="12" height="18" fill="#90caf9" stroke="#bcaaa4"/><path d="M${x + 4} 68 h32" stroke="#455a64" stroke-width="2"/>`).join('')}<rect x="0" y="36" width="200" height="5" fill="#d7ccc8"/><rect x="82" y="80" width="36" height="12" fill="#bcaaa4"/><g transform="translate(118 80)"><path d="M0 0 V-40" stroke="#6d4c41" stroke-width="4"/><circle cy="-46" r="16" fill="#558b2f"/><circle cx="-10" cy="-40" r="9" fill="#689f38"/><circle cx="10" cy="-38" r="9" fill="#689f38"/>${[[-8, -48], [6, -52], [12, -40], [-12, -38], [0, -40]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="2.2" fill="#e53935"/>`).join('')}</g><g transform="translate(96 80)"><path d="M-14 0 q-2 -14 4 -22 q10 -8 18 0 q6 10 2 22Z" fill="#6d4c41"/><path d="M8 -20 q8 -6 14 -14" stroke="#6d4c41" stroke-width="5" stroke-linecap="round"/><circle cx="2" cy="-28" r="8" fill="#6d4c41"/><circle cx="-3" cy="-34" r="2.6" fill="#5d4037"/><circle cx="7" cy="-34" r="2.6" fill="#5d4037"/><ellipse cx="4" cy="-25" rx="3.4" ry="2.4" fill="#8d6e63"/><circle cx="5" cy="-26" r="1" fill="#222"/></g>`,
+  rodagigante: () => `${grama(94, '#9ccc65')}<g transform="translate(100 50)"><path d="M0 0 L-24 44 M0 0 L24 44" stroke="#c62828" stroke-width="3"/><circle r="38" fill="none" stroke="#c62828" stroke-width="2.4"/><circle r="30" fill="none" stroke="#e57373" stroke-width="1"/>${Array.from({ length: 15 }, (_, k) => { const a = (k / 15) * Math.PI * 2; return `<path d="M0 0 L${38 * Math.cos(a)} ${38 * Math.sin(a)}" stroke="#e57373" stroke-width=".7"/><rect x="${38 * Math.cos(a) - 4}" y="${38 * Math.sin(a) - 1}" width="8" height="6" rx="1.4" fill="${k % 2 ? '#c62828' : '#ef5350'}"/>`; }).join('')}<circle r="3.4" fill="#7f0000"/></g>${arvore(28, 94, 1.5)}${arvore(176, 94, 1.5, '#43a047')}<path d="M140 94 h40 v-10 l-20 -8 l-20 8Z" fill="#fff8e1" stroke="#d7ccc8"/>`,
+  relogio: () => `${grama(94, '#b0bec5')}<rect x="20" y="52" width="40" height="42" fill="#ffccbc"/><path d="M18 52 L40 34 L62 52Z" fill="#d84315"/><rect x="140" y="56" width="44" height="38" fill="#fff9c4"/><path d="M138 56 L162 36 L186 56Z" fill="#bf360c"/><rect x="72" y="30" width="56" height="64" fill="#efe6d2" stroke="#bcaaa4"/><path d="M70 30 L80 4 L90 30 M110 30 L120 4 L130 30" fill="#455a64"/><path d="M86 30 L100 12 L114 30Z" fill="#37474f"/><circle cx="100" cy="56" r="18" fill="#1e3a5f" stroke="#ffd54f" stroke-width="2.4"/><circle cx="100" cy="56" r="12" fill="#3e6ca8" stroke="#ffd54f" stroke-width=".8"/>${Array.from({ length: 12 }, (_, k) => { const a = (k / 12) * Math.PI * 2; return `<circle cx="${100 + 15 * Math.cos(a)}" cy="${56 + 15 * Math.sin(a)}" r=".9" fill="#ffd54f"/>`; }).join('')}<path d="M100 56 L100 44 M100 56 L108 60" stroke="#ffd54f" stroke-width="1.6" stroke-linecap="round"/><circle cx="106" cy="50" r="2.4" fill="#ffd54f"/><rect x="80" y="78" width="8" height="10" fill="#8d6e63"/><rect x="112" y="78" width="8" height="10" fill="#8d6e63"/>`,
+  pagode: () => `${grama(94, '#c5e1a5')}<rect x="20" y="80" width="160" height="14" fill="#fff8e1"/>${[[50, 44, 30], [100, 20, 40], [150, 44, 30]].map(([x, y, w]) => `<rect x="${x - w / 2}" y="${y + 24}" width="${w}" height="${56 - y}" fill="#fff3e0"/>${[0, 1, 2].map((i) => `<path d="M${x - w / 2 - 6 + i * 4} ${y + 24 - i * 8} L${x} ${y + 10 - i * 8} L${x + w / 2 + 6 - i * 4} ${y + 24 - i * 8} q-6 -1 -8 -4 L${x} ${y + 14 - i * 8} L${x - w / 2 + 2 + i * 4} ${y + 20 - i * 8} q-2 3 -8 4Z" fill="${i % 2 ? '#43a047' : '#e65100'}" stroke="#ffd54f" stroke-width=".8"/>`).join('')}<path d="M${x} ${y - 6} V${y - 22}" stroke="#ffd54f" stroke-width="2"/>`).join('')}<g transform="translate(30 98)"><rect x="-8" y="-10" width="18" height="8" rx="2" fill="#1e88e5"/><path d="M-8 -10 q8 -8 18 0" fill="#ffd54f"/><circle cx="-6" cy="-1" r="2.2" fill="#333"/><circle cx="8" cy="-1" r="2.2" fill="#333"/></g>`,
+  seul: () => `<path d="M0 70 Q60 30 120 56 T200 50 V110 H0Z" fill="#6aa35c"/><path d="M100 46 V12" stroke="#eceff1" stroke-width="3"/><rect x="96" y="22" width="8" height="6" rx="2" fill="#eceff1"/><path d="M100 12 V2" stroke="#e53935" stroke-width="1"/>${grama(94, '#c5b48f')}<rect x="40" y="70" width="120" height="24" fill="#c62828"/>${[46, 62, 78, 94, 110, 126, 142].map((x) => `<rect x="${x}" y="72" width="5" height="22" fill="#2e7d32"/>`).join('')}<path d="M30 72 Q100 62 170 72 L160 60 Q100 52 40 60Z" fill="#455a64"/><path d="M30 72 q-6 -2 -8 -8 M170 72 q6 -2 8 -8" stroke="#455a64" stroke-width="2" fill="none"/><path d="M40 60 h120" stroke="#26a69a" stroke-width="2"/>${[[20, '#e53935'], [180, '#1e88e5']].map(([x, c]) => `<g transform="translate(${x} 96)"><path d="M-5 0 l2 -14 h6 l2 14Z" fill="${c}"/><circle cy="-17" r="3.4" fill="#ffcc80"/><path d="M-6 -19 h12 l-2 -4 h-8Z" fill="#212121"/></g>`).join('')}`,
+  marina: () => `${mar(84)}${[[60, 30], [86, 28], [112, 30]].map(([x, y]) => `<path d="M${x} 84 L${x + 4} ${y} H${x + 16} L${x + 18} 84Z" fill="#cfd8dc"/>${janelas(x + 4, y, 14, 84 - y, '#e3f2fd')}`).join('')}<path d="M54 30 Q90 18 140 26 L136 32 H56Z" fill="#78909c"/><path d="M60 26 h70" stroke="#43a047" stroke-width="2"/>${[[172, 70], [186, 64], [198, 72]].map(([x, y]) => `<path d="M${x} 86 V${y}" stroke="#5d4037" stroke-width="2"/><path d="M${x - 8} ${y} Q${x} ${y - 10} ${x + 8} ${y}Z" fill="#7b1fa2"/><path d="M${x - 6} ${y - 2} l-4 -4 M${x + 6} ${y - 2} l4 -4" stroke="#ab47bc" stroke-width="1.2"/>`).join('')}<g transform="translate(146 84)"><rect x="-10" y="-6" width="20" height="8" fill="#eceff1"/><path d="M-6 -6 q-2 -14 6 -18 q8 -2 8 6 q-2 6 -6 6 q6 2 4 6Z" fill="#fafafa" stroke="#b0bec5" stroke-width=".6"/><path d="M-4 -22 q-4 -4 0 -6" stroke="#fafafa" stroke-width="2" fill="none"/><circle cx="3" cy="-20" r=".9" fill="#333"/><path d="M8 -18 q12 -2 16 6" stroke="#b3e5fc" stroke-width="1.6" fill="none"/></g>`,
+  carros: () => `${mar(70)}<rect x="0" y="70" width="200" height="8" fill="#eceff1"/><path d="M0 78 H200 V110 H0Z" fill="#9e9e9e"/><path d="M0 94 H200" stroke="#fff" stroke-width="1.4" stroke-dasharray="10 8"/>${[[20, '#4dd0e1'], [60, '#ffb74d'], [100, '#f06292'], [140, '#ffd54f'], [176, '#81c784']].map(([x, c]) => `<rect x="${x - 16}" y="${40 - (x % 3) * 2}" width="30" height="30" fill="${c}"/><rect x="${x - 12}" y="${46 - (x % 3) * 2}" width="6" height="8" fill="#fff"/><rect x="${x}" y="${46 - (x % 3) * 2}" width="6" height="8" fill="#fff"/>`).join('')}${[[74, '#e91e63'], [128, '#00bcd4']].map(([x, c]) => `<g transform="translate(${x} 92) scale(.9)"><path d="M-24 0 v-8 q0 -4 6 -5 l8 -7 h18 l8 7 q8 1 8 5 v8Z" fill="${c}" stroke="#333" stroke-width=".6"/><path d="M-8 -19 h14 l5 6 h-24Z" fill="#b3e5fc"/><rect x="-24" y="-6" width="48" height="2" fill="#fff"/><circle cx="-14" cy="1" r="5" fill="#333"/><circle cx="14" cy="1" r="5" fill="#333"/><circle cx="-14" cy="1" r="2" fill="#eee"/><circle cx="14" cy="1" r="2" fill="#eee"/></g>`).join('')}`,
+  monserrate: () => `<path d="M0 100 L60 30 Q80 14 100 26 L200 90 V110 H0Z" fill="#4f8f45"/><path d="M40 60 Q70 50 90 64" stroke="#2e7d32" stroke-width="6" fill="none" opacity=".5"/><rect x="74" y="14" width="18" height="12" fill="#fafafa"/><path d="M72 14 h22 l-11 -8Z" fill="#e53935"/><path d="M83 6 V0" stroke="#fafafa" stroke-width="1.2"/><path d="M84 22 L190 96" stroke="#555" stroke-width=".8"/><g transform="translate(140 60)"><path d="M0 -6 v6" stroke="#555"/><rect x="-6" y="0" width="12" height="9" rx="2" fill="#e53935"/><rect x="-4" y="2" width="8" height="3" fill="#b3e5fc"/></g>${[[10, 76, 12], [24, 70, 10], [160, 84, 12], [176, 78, 14]].map(([x, y, w]) => `<rect x="${x}" y="${y}" width="${w}" height="${110 - y}" fill="#ffcc80"/>${janelas(x, y, w, 110 - y, '#fff')}`).join('')}`,
+  golden: () => `<path d="M0 60 Q40 48 70 60 V110 H0Z" fill="#8d9e6a"/><path d="M150 64 Q180 50 200 58 V110 H150Z" fill="#8d9e6a"/>${mar(80)}<rect x="0" y="68" width="200" height="4" fill="#d84315"/>${[56, 146].map((x) => `<rect x="${x - 4}" y="14" width="8" height="70" fill="#e64a19"/><path d="M${x - 6} 30 h12 M${x - 6} 48 h12" stroke="#bf360c" stroke-width="2"/>`).join('')}<path d="M0 30 Q30 64 56 14 Q101 74 146 14 Q172 64 200 30" fill="none" stroke="#e64a19" stroke-width="2"/>${Array.from({ length: 15 }, (_, k) => { const x = 60 + k * 6; const t = (x - 101) / 45; return `<path d="M${x} 68 V${14 + 58 * (1 - t * t) * 0.95 + 1}" stroke="#ff8a65" stroke-width=".6"/>`; }).join('')}<g fill="#fff" opacity=".85"><ellipse cx="30" cy="62" rx="22" ry="5"/><ellipse cx="176" cy="64" rx="24" ry="5"/></g>`,
+  letreiro: () => `<path d="M0 72 Q50 30 110 48 T200 40 V110 H0Z" fill="#a1887f"/><path d="M0 84 Q60 64 120 76 T200 72 V110 H0Z" fill="#8d6e63"/>${'HOLLYWOOD'.split('').map((l, k) => `<text x="${100 + (k - 4) * 11}" y="${54 - Math.cos((k - 4) / 3) * 4}" text-anchor="middle" font-size="12" font-weight="900" fill="#fff" font-family="system-ui, sans-serif" stroke="#9e9e9e" stroke-width=".4">${l}</text>`).join('')}${grama(96, '#c5e1a5')}${[[20, 100], [182, 100], [160, 102]].map(([x, y]) => `<path d="M${x} ${y} Q${x + 2} ${y - 30} ${x + 4} ${y - 52}" stroke="#8d6e63" stroke-width="2" fill="none"/><g fill="#43a047" transform="translate(${x + 4} ${y - 52})"><path d="M0 0 q-10 -2 -14 6 q6 -4 14 -6Z"/><path d="M0 0 q10 -3 14 4 q-6 -4 -14 -4Z"/><path d="M0 0 q-4 -8 -12 -8 q8 2 12 8Z"/><path d="M0 0 q4 -8 12 -6 q-8 1 -12 6Z"/></g>`).join('')}<g transform="translate(100 104)">${[0, 1, 2, 3, 4].map((k) => `<path d="M${-30 + k * 15} -2 l2 -5 l2 5 l5 0 l-4 3 l2 5 l-5 -3 l-5 3 l2 -5 l-4 -3Z" fill="#ff8a80"/>`).join('')}</g>`,
+  minarete: () => `<path d="M0 86 H200 V110 H0Z" fill="#e2b07a"/><path d="M0 60 L40 30 L80 56 L120 26 L170 54 L200 40 V86 H0Z" fill="#b0a4c8" opacity=".6"/><path d="M34 34 L40 30 L46 34Z M114 30 L120 26 L126 30Z" fill="#fff"/><rect x="90" y="18" width="22" height="68" fill="#c86b3c"/><rect x="88" y="14" width="26" height="6" fill="#a95a32"/><rect x="95" y="6" width="12" height="9" fill="#c86b3c"/><circle cx="101" cy="3" r="2" fill="#ffd54f"/>${[30, 46, 62].map((y) => `<rect x="96" y="${y}" width="10" height="8" rx="5" fill="#7a3b1c"/>`).join('')}<rect x="10" y="58" width="70" height="28" fill="#d9825a"/><rect x="128" y="62" width="64" height="24" fill="#d9825a"/>${[[18, '#1e88e5'], [40, '#ffb300'], [60, '#43a047'], [136, '#e53935'], [158, '#8e24aa'], [178, '#00acc1']].map(([x, c]) => `<path d="M${x - 6} 70 h12 l-6 -6Z" fill="${c}"/><path d="M${x} 70 v8" stroke="${c}" stroke-width="1"/><ellipse cx="${x}" cy="80" rx="3.4" ry="4" fill="${c}" opacity=".85"/>`).join('')}${coqueiro(70, 98, 1.1)}<g transform="translate(150 100)"><path d="M-14 0 V-8 q2 -8 10 -6 q4 -8 10 -2 q6 0 8 6 V0" fill="#c49a5c"/><path d="M12 -8 q6 -2 6 -12 q4 0 4 4" stroke="#c49a5c" stroke-width="3" fill="none"/><path d="M-12 0 v6 M-4 0 v6 M4 0 v6 M10 0 v6" stroke="#a07838" stroke-width="2"/></g>`,
+  canal: () => `<path d="M0 50 Q30 40 60 52 V110 H0Z" fill="#4f9a48"/><path d="M140 52 Q170 40 200 48 V110 H140Z" fill="#4f9a48"/><rect x="56" y="60" width="88" height="50" fill="#9e9e9e"/><rect x="60" y="64" width="80" height="46" fill="#3e9fb5"/><path d="M100 64 V110" stroke="#616161" stroke-width="3"/><rect x="60" y="64" width="40" height="10" fill="#4fc3f7" opacity=".6"/><g transform="translate(80 70)"><path d="M-18 0 h36 l-4 8 h-28Z" fill="#e53935"/>${[0, 1, 2, 3].map((k) => `<rect x="${-14 + k * 7}" y="-6" width="6" height="6" fill="${['#1e88e5', '#ffb300', '#43a047', '#8e24aa'][k]}"/>`).join('')}<rect x="10" y="-12" width="6" height="12" fill="#fff"/></g>${[[150, 30], [166, 22], [184, 36]].map(([x, y]) => `<rect x="${x}" y="${y}" width="12" height="${70 - y}" fill="#b0bec5"/>${janelas(x, y, 12, 70 - y, '#e3f2fd')}`).join('')}<path d="M0 104 H56 M144 104 H200" stroke="#ffd54f" stroke-width="2" stroke-dasharray="6 4"/>`,
+  castelo: () => `<path d="M30 110 L50 60 Q70 44 100 48 Q140 44 160 62 L180 110Z" fill="#6d6d6d"/><path d="M50 60 Q70 44 100 48" stroke="#4caf50" stroke-width="3" fill="none"/>${grama(100, '#7cb862')}<rect x="60" y="30" width="80" height="22" fill="#9e9e9e"/>${Array.from({ length: 10 }, (_, k) => `<rect x="${60 + k * 8}" y="26" width="5" height="5" fill="#9e9e9e"/>`).join('')}${[[66, 12], [126, 16]].map(([x, y]) => `<rect x="${x - 6}" y="${y}" width="14" height="${40 - y + 12}" fill="#8a8a8a"/>${[0, 1, 2].map((i) => `<rect x="${x - 6 + i * 5}" y="${y - 4}" width="4" height="4" fill="#8a8a8a"/>`).join('')}<rect x="${x - 1}" y="${y + 8}" width="4" height="6" fill="#37474f"/>`).join('')}${[80, 96, 112].map((x) => `<rect x="${x}" y="36" width="5" height="8" rx="2.5" fill="#37474f"/>`).join('')}<path d="M126 16 V4" stroke="#5d4037" stroke-width="1"/><path d="M126 4 h10 v6 h-10Z" fill="#1565c0"/><path d="M126 4 l10 6 M136 4 l-10 6" stroke="#fff" stroke-width="1.2"/><g transform="translate(172 98)"><path d="M-8 0 q0 -12 8 -14 q8 2 8 14Z" fill="#fff"/><path d="M-4 -12 h-6 v4" stroke="#fafafa" stroke-width="2" fill="none"/><path d="M2 -14 l3 -8" stroke="#ffd54f" stroke-width="1.6"/><path d="M-8 -6 h16" stroke="#e1bee7" stroke-width="1"/></g>`,
+  portas: () => `${mar(96)}<rect x="0" y="30" width="200" height="66" fill="#c0573a"/>${janelas(0, 30, 200, 30, '#fff8e1')}${[[16, '#e53935'], [56, '#1e88e5'], [96, '#ffd21f'], [136, '#43a047'], [176, '#8e24aa']].map(([x, c]) => `<rect x="${x - 10}" y="62" width="20" height="34" fill="#efe6d2"/><path d="M${x - 10} 62 a10 10 0 0 1 20 0Z" fill="#fff8e1" stroke="#efe6d2"/><path d="M${x - 8} 62 a8 8 0 0 1 16 0" stroke="#bcaaa4" stroke-width=".6" fill="none"/><rect x="${x - 7}" y="64" width="14" height="30" fill="${c}"/><circle cx="${x + 4}" cy="80" r="1.2" fill="#ffd54f"/>`).join('')}<path d="M40 104 Q100 88 160 104" fill="none" stroke="#fafafa" stroke-width="3"/><path d="M40 104 Q100 92 160 104" fill="none" stroke="#bdbdbd" stroke-width="1"/><g transform="translate(184 18)"><path d="M0 0 q-6 -6 0 -10 q6 4 0 10 q-6 4 -10 0 q4 -6 10 0 q6 4 10 0 q-4 -6 -10 0Z" fill="#43a047"/><path d="M0 0 q2 6 6 8" stroke="#43a047" stroke-width="1.4" fill="none"/></g>`,
+  nyhavn: () => `${mar(84)}${[[0, '#ffb74d'], [26, '#e57373'], [52, '#4fc3f7'], [78, '#fff176'], [104, '#81c784'], [130, '#ff8a65'], [156, '#ba68c8'], [182, '#4db6ac']].map(([x, c], k) => `<rect x="${x}" y="${34 + (k % 3) * 6}" width="24" height="${50 - (k % 3) * 6}" fill="${c}"/><path d="M${x} ${34 + (k % 3) * 6} l12 -10 l12 10Z" fill="#8d4a2b"/>${[0, 1, 2].map((r) => `<rect x="${x + 4}" y="${44 + (k % 3) * 6 + r * 11}" width="5" height="6" fill="#fff"/><rect x="${x + 15}" y="${44 + (k % 3) * 6 + r * 11}" width="5" height="6" fill="#fff"/>`).join('')}`).join('')}<g transform="translate(60 92)"><path d="M-22 0 h44 l-6 8 h-32Z" fill="#5d4037"/><path d="M-4 0 V-26" stroke="#3e2723" stroke-width="1.4"/><path d="M-4 -24 L10 -4 H-4Z" fill="#fff"/></g><g transform="translate(160 98)"><ellipse cx="0" cy="6" rx="16" ry="5" fill="#757575"/><path d="M-4 4 q-2 -12 4 -16 q6 0 4 10 q6 2 12 -2 q-4 8 -16 8Z" fill="#558b2f"/><circle cx="1" cy="-14" r="3.4" fill="#558b2f"/></g>`,
+  viking: () => `<path d="M0 50 L30 20 L60 46 L90 24 L120 50 L150 18 L200 52 V110 H0Z" fill="#5b7a8c"/><path d="M24 26 L30 20 L36 26Z M84 30 L90 24 L96 30Z M144 24 L150 18 L156 24Z" fill="#fff"/>${mar(70)}<g transform="translate(100 84)"><path d="M-50 -6 Q0 10 50 -6 Q58 -18 54 -28 Q52 -16 44 -12 Q0 0 -44 -12 Q-52 -16 -54 -28 Q-58 -18 -50 -6Z" fill="#8d5a2b" stroke="#5d4037" stroke-width="1"/><path d="M54 -28 q6 -4 4 -10 q-4 2 -4 10Z M-54 -28 q-6 -4 -4 -10 q4 2 4 10Z" fill="#5d4037"/>${[-30, -15, 0, 15, 30].map((x) => `<circle cx="${x}" cy="-8" r="5" fill="${['#e53935', '#ffd54f', '#1e88e5', '#ffd54f', '#e53935'][(x / 15 + 2)]}" stroke="#5d4037" stroke-width=".8"/>`).join('')}<path d="M0 -10 V-56" stroke="#5d4037" stroke-width="2"/><path d="M-24 -54 h48 v30 h-48Z" fill="#fff"/><path d="M-24 -50 h48 M-24 -42 h48 M-24 -34 h48 M-24 -26 h48" stroke="#e53935" stroke-width="3"/></g>`,
+  torii: () => `${grama(94, '#9ccc65')}${[[30, 1], [70, 0.85], [104, 0.72], [134, 0.6], [158, 0.5]].map(([x, s]) => `<g transform="translate(${x + 20 * (1 - s)} ${94 - 6 * (1 - s)}) scale(${s})"><rect x="-20" y="-60" width="6" height="60" fill="#e53935"/><rect x="14" y="-60" width="6" height="60" fill="#e53935"/><path d="M-30 -64 Q0 -70 30 -64 L28 -58 H-28Z" fill="#212121"/><rect x="-26" y="-58" width="52" height="5" fill="#e53935"/><rect x="-22" y="-48" width="44" height="4" fill="#e53935"/><rect x="-20" y="-4" width="6" height="4" fill="#212121"/><rect x="14" y="-4" width="6" height="4" fill="#212121"/></g>`).join('')}${[178, 190].map((x) => `<path d="M${x} 94 V20" stroke="#7cb342" stroke-width="4"/><path d="M${x} 50 h-3 M${x} 70 h-3 M${x} 30 h3" stroke="#558b2f" stroke-width="1"/><path d="M${x} 30 q8 -4 12 -2 M${x} 46 q-8 -4 -12 -2" stroke="#8bc34a" stroke-width="2" fill="none"/>`).join('')}<g transform="translate(12 92)"><path d="M-4 0 h8 l-2 -6 h-4Z M-6 -6 h12 v-3 h-12Z M-3 -9 h6 v-5 h-6Z M-6 -14 h12 l-6 -5Z" fill="#9e9e9e"/></g>`,
+  petronas: () => `${grama(96, '#9ccc65')}${[[78, '#cfd8dc'], [122, '#cfd8dc']].map(([x]) => `<path d="M${x - 10} 96 V40 L${x - 8} 30 L${x - 5} 22 L${x - 3} 14 L${x} 2 L${x + 3} 14 L${x + 5} 22 L${x + 8} 30 L${x + 10} 40 V96Z" fill="#cfd8dc" stroke="#90a4ae" stroke-width=".6"/>${[44, 52, 60, 68, 76, 84].map((y) => `<path d="M${x - 10} ${y} H${x + 10}" stroke="#90a4ae" stroke-width=".6"/>`).join('')}<path d="M${x} 2 V-6" stroke="#90a4ae" stroke-width="1"/>`).join('')}<rect x="88" y="52" width="24" height="4" fill="#90a4ae"/><path d="M88 56 L96 64 M112 56 L104 64" stroke="#90a4ae" stroke-width="1"/>${[[20, 60, 16], [40, 70, 14], [150, 66, 16], [172, 58, 14]].map(([x, y, w]) => `<rect x="${x}" y="${y}" width="${w}" height="${96 - y}" fill="#90a4ae"/>${janelas(x, y, w, 96 - y, '#e3f2fd')}`).join('')}`,
+  equador: () => `<path d="M0 60 L40 26 L70 50 L110 16 L150 48 L200 30 V110 H0Z" fill="#7986cb"/><path d="M34 32 L40 26 L46 32Z M104 22 L110 16 L116 22Z" fill="#fff"/>${grama(90, '#9ccc65')}<rect x="80" y="44" width="40" height="46" fill="#bcaaa4"/><path d="M76 44 h48 l-4 -6 h-40Z" fill="#a1887f"/><circle cx="100" cy="24" r="12" fill="#ffd54f" stroke="#a1887f" stroke-width="2"/><path d="M88 24 h24 M100 12 v24" stroke="#a1887f" stroke-width="1"/><rect x="98" y="34" width="4" height="10" fill="#a1887f"/><path d="M100 90 V110" stroke="#ffd21f" stroke-width="4"/><path d="M100 90 V110" stroke="#e53935" stroke-width="1.6" stroke-dasharray="3 2"/><text x="60" y="104" font-size="7" font-weight="800" fill="#4e342e" font-family="system-ui, sans-serif">N</text><text x="134" y="104" font-size="7" font-weight="800" fill="#4e342e" font-family="system-ui, sans-serif">S</text><g transform="translate(68 98) scale(.8)"><ellipse rx="12" ry="7" fill="#6d4c41"/><path d="M-8 -3 h16 M-4 -6 v6 M4 -6 v6" stroke="#4e342e" stroke-width=".8"/><circle cx="14" cy="-2" r="3.4" fill="#8d6e63"/><path d="M-8 5 v3 M8 5 v3" stroke="#8d6e63" stroke-width="2.6"/></g>`,
 };
 
 const CEUS = {
@@ -116,6 +153,72 @@ function cena(c, { classe = '' } = {}) {
   const ceu = c.cena === 'aurora' ? CEUS.noite : ['usina', 'jangada', 'piramide', 'savana', 'arranha'].includes(c.cena) ? CEUS.tarde : CEUS.dia;
   const sol = c.cena === 'aurora' ? '<circle cx="170" cy="18" r="6" fill="#fff9c4"/><g fill="#fff"><circle cx="20" cy="12" r=".9"/><circle cx="60" cy="8" r=".8"/><circle cx="140" cy="10" r=".9"/><circle cx="186" cy="40" r=".7"/></g>' : `<circle cx="178" cy="20" r="9" fill="#fff59d" opacity=".9"/>${nuvem(140, 22)}${nuvem(70, 36, 0.7)}`;
   return `<svg class="dt-cena ${classe}" viewBox="0 0 200 110" preserveAspectRatio="xMidYMid slice" role="img" aria-label="${esc(c.nome)}"><defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${ceu[0]}"/><stop offset="1" stop-color="${ceu[1]}"/></linearGradient></defs><rect width="200" height="110" fill="url(#${id})"/>${sol}${(MONUMENTOS[c.cena] ?? MONUMENTOS.predios)()}</svg>`;
+}
+
+// ---------- Cenários dos lugares (o fundo da conversa) ----------
+// Caixa de 200 × 120; a detetive e a testemunha ficam na frente, perto do chão (y ≈ 96).
+
+const piso = (cor1, cor2, y = 92) => `<path d="M0 ${y} H200 V120 H0Z" fill="${cor1}"/>${Array.from({ length: 11 }, (_, k) => `<path d="M${k * 20 - 10} 120 L${100 + (k * 20 - 110) * 0.55} ${y}" stroke="${cor2}" stroke-width=".8"/>`).join('')}<path d="M0 ${y + 9} H200 M0 ${y + 19} H200" stroke="${cor2}" stroke-width=".7"/>`;
+const quadro = (x, y, w, h, dentro, moldura = '#c49000') => `<rect x="${x - 2}" y="${y - 2}" width="${w + 4}" height="${h + 4}" rx="1" fill="${moldura}"/><rect x="${x}" y="${y}" width="${w}" height="${h}" fill="#fffdf2"/><g transform="translate(${x} ${y})">${dentro}</g>`;
+const lampada = (x, y = 0, c = '#ffe9a8') => `<path d="M${x} ${y} V${y + 10}" stroke="#555" stroke-width=".8"/><path d="M${x - 6} ${y + 16} Q${x} ${y + 6} ${x + 6} ${y + 16}Z" fill="#455a64"/><circle cx="${x}" cy="${y + 16.5}" r="2.4" fill="${c}"/><path d="M${x - 10} ${y + 40} L${x - 5} ${y + 16} H${x + 5} L${x + 10} ${y + 40}Z" fill="${c}" opacity=".18"/>`;
+
+const LOCAIS = {
+  mercado: () => `<rect width="200" height="120" fill="#ffe8c2"/><path d="M0 0 H200 V10 H0Z" fill="#c98a4b"/>${Array.from({ length: 9 }, (_, k) => `<path d="M${k * 24 - 6} 10 V30" stroke="#a86d36" stroke-width="2"/>`).join('')}<path d="M0 22 Q50 30 100 22 T200 22" stroke="#795548" stroke-width=".6" fill="none"/>${Array.from({ length: 16 }, (_, k) => `<path d="M${k * 13} ${22 + 3 * Math.sin(k)} h8 l-4 7Z" fill="${['#e53935', '#ffd21f', '#43a047', '#1e88e5'][k % 4]}"/>`).join('')}${lampada(60, 10)}${lampada(140, 10)}
+    ${[[4, '#e53935'], [104, '#43a047']].map(([x, c]) => `<g transform="translate(${x} 0)"><path d="M0 40 h92 l-6 14 h-80Z" fill="${c}"/>${[0, 1, 2, 3, 4, 5].map((i) => `<path d="M${6 + i * 14} 54 h7 l0 -14 h-7Z" fill="#fff" opacity=".85"/>`).join('')}<path d="M6 54 q7 6 14 0 q7 6 14 0 q7 6 14 0 q7 6 14 0 q7 6 14 0 q7 6 12 0" fill="${c}"/><rect x="8" y="54" width="3" height="40" fill="#8d5a2b"/><rect x="80" y="54" width="3" height="40" fill="#8d5a2b"/><rect x="4" y="76" width="84" height="18" fill="#a86d36"/><path d="M4 80 h84 M4 86 h84" stroke="#8d5a2b" stroke-width=".7"/></g>`).join('')}
+    <g>${Array.from({ length: 7 }, (_, k) => `<circle cx="${14 + k * 10}" cy="72" r="5" fill="#ff9800"/><circle cx="${12 + k * 10}" cy="70" r="1.2" fill="#ffe0b2"/>`).join('')}${Array.from({ length: 6 }, (_, k) => `<circle cx="${18 + k * 11}" cy="66" r="4.6" fill="#e53935"/><path d="M${18 + k * 11} 61 v-2" stroke="#2e7d32" stroke-width="1"/>`).join('')}</g>
+    <g>${[0, 1, 2].map((k) => `<ellipse cx="${122 + k * 22}" cy="70" rx="11" ry="7" fill="#2e7d32"/><path d="M${113 + k * 22} 68 q9 -4 18 0 M${113 + k * 22} 72 q9 -4 18 0" stroke="#81c784" stroke-width="1.2" fill="none"/>`).join('')}${[0, 1, 2].map((k) => `<path d="M${118 + k * 22} 62 q6 -10 14 -10 q-6 4 -8 12Z" fill="#fdd835" stroke="#c49000" stroke-width=".6"/>`).join('')}</g>
+    ${piso('#d9b48a', '#c49a70', 94)}<g transform="translate(96 104)"><rect x="-12" y="-14" width="24" height="16" rx="2" fill="#a1683e"/><path d="M-12 -10 h24 M-12 -5 h24" stroke="#7a4a26" stroke-width=".8"/><circle cx="-5" cy="-16" r="4" fill="#7cb342"/><circle cx="4" cy="-16" r="4" fill="#fbc02d"/></g>`,
+  museu: () => `<rect width="200" height="120" fill="#f3e2c7"/><rect width="200" height="12" fill="#e2c9a1"/><path d="M0 12 H200" stroke="#c9a876" stroke-width="2"/>${[8, 192].map((x) => `<rect x="${x - 6}" y="12" width="12" height="82" fill="#efe6d2" stroke="#d6caae"/><rect x="${x - 8}" y="12" width="16" height="5" fill="#e0d6c0"/><rect x="${x - 8}" y="89" width="16" height="5" fill="#e0d6c0"/>${[0, 1, 2].map((i) => `<path d="M${x - 3 + i * 3} 18 V88" stroke="#e0d6c0" stroke-width=".8"/>`).join('')}`).join('')}
+    ${quadro(24, 24, 34, 26, '<rect width="34" height="26" fill="#8fd3ff"/><path d="M0 18 Q10 10 20 16 T34 12 V26 H0Z" fill="#66bb6a"/><circle cx="26" cy="7" r="4" fill="#ffd54f"/>')}
+    ${quadro(72, 18, 26, 34, '<rect width="26" height="34" fill="#3e2c23"/><ellipse cx="13" cy="15" rx="7" ry="8.5" fill="#e0b48a"/><path d="M6 12 q7 -12 14 0 q-2 -8 -7 -8 q-5 0 -7 8Z" fill="#3e2723"/><path d="M3 34 q10 -14 20 0Z" fill="#4e342e"/><path d="M10 18 q3 2 6 0" stroke="#7a3b1c" stroke-width=".8" fill="none"/>')}
+    ${quadro(112, 26, 30, 24, '<rect width="30" height="24" fill="#fff8e1"/><circle cx="9" cy="10" r="6" fill="#e53935"/><rect x="15" y="4" width="11" height="11" fill="#1e88e5"/><path d="M4 22 L14 14 L24 22Z" fill="#fbc02d"/>')}
+    ${quadro(152, 22, 30, 30, '<rect width="30" height="30" fill="#1a237e"/>' + Array.from({ length: 6 }, (_, k) => `<path d="M${3 + k * 5} ${18 + (k % 2) * 4} q3 -6 6 0" stroke="#ffd54f" stroke-width="1.4" fill="none"/>`).join('') + '<circle cx="22" cy="8" r="4" fill="#fff59d"/>')}
+    <g transform="translate(100 72)"><rect x="-10" y="6" width="20" height="18" fill="#efe6d2" stroke="#cbbfa6"/><rect x="-12" y="4" width="24" height="4" fill="#e0d6c0"/><ellipse cx="0" cy="-6" rx="7" ry="8" fill="#eceff1" stroke="#b0bec5" stroke-width=".7"/><path d="M-6 -10 q6 -8 12 0" fill="#cfd8dc"/><path d="M-9 4 q9 -10 18 0Z" fill="#eceff1" stroke="#b0bec5" stroke-width=".7"/><path d="M-3 -5 h1.6 M1.4 -5 h1.6" stroke="#90a4ae" stroke-width=".8"/></g>
+    <g transform="translate(150 70)" fill="none" stroke="#f5f0e1" stroke-width="2.2" stroke-linecap="round"><path d="M-22 20 Q-10 -2 8 2 Q18 4 24 -8"/><path d="M24 -8 q4 -6 8 -2 q-2 6 -8 4"/>${[-16, -8, 0, 8].map((x) => `<path d="M${x} ${8 - (x + 16) / 4} v10"/>`).join('')}<path d="M-12 12 v12 M6 8 v16"/></g>
+    <g fill="#c49000">${[34, 166].map((x) => `<rect x="${x - 1.4}" y="80" width="2.8" height="14"/><circle cx="${x}" cy="79" r="2.4"/>`).join('')}</g><path d="M34 82 Q100 92 166 82" stroke="#c62828" stroke-width="2.2" fill="none"/>
+    ${piso('#b5835a', '#9c6b45')}<rect x="60" y="100" width="80" height="20" fill="#c62828" opacity=".55"/>`,
+  aeroporto: () => `<rect width="200" height="120" fill="#e3eef6"/><rect x="0" y="8" width="200" height="66" fill="#8fd0ff"/><path d="M0 60 Q60 54 120 60 T200 58 V74 H0Z" fill="#9e9e9e"/><path d="M0 66 H200" stroke="#fff" stroke-width="1" stroke-dasharray="8 6"/>${nuvem(40, 22)}${nuvem(150, 30, 0.8)}<g transform="translate(130 44) scale(.9)"><path d="M-40 8 Q-40 0 -28 0 H30 Q44 1 48 8 Q44 14 32 14 H-28 Q-40 14 -40 8Z" fill="#fff" stroke="#8aa0b8"/><path d="M-36 2 L-44 -14 H-32 L-22 2Z" fill="#e5484d"/><path d="M-6 10 L8 10 L-2 26 H-12Z" fill="#d6dee8" stroke="#8aa0b8"/>${Array.from({ length: 8 }, (_, k) => `<circle cx="${-20 + k * 6}" cy="5" r="1.4" fill="#7cc8ff"/>`).join('')}<path d="M36 3 Q44 4 46 7 H38Z" fill="#3a6ea5"/></g><g transform="translate(30 30)"><rect x="-3" y="0" width="6" height="30" fill="#cfd8dc"/><path d="M-9 0 h18 l-3 -8 h-12Z" fill="#90caf9" stroke="#78909c"/></g>${Array.from({ length: 9 }, (_, k) => `<rect x="${k * 25 - 2}" y="8" width="4" height="66" fill="#607d8b"/>`).join('')}<rect x="0" y="6" width="200" height="4" fill="#607d8b"/><rect x="0" y="72" width="200" height="4" fill="#607d8b"/>
+    <g transform="translate(66 14)"><rect width="68" height="24" rx="2" fill="#263238"/><text x="4" y="8" font-size="5" fill="#ffd54f" font-family="monospace" font-weight="700">PARTIDAS ✈</text>${['VOO 12  09:40  ✓', 'VOO 37  10:15  ✓', 'VOO 51  11:00  …'].map((t, k) => `<text x="4" y="${13.5 + k * 4.6}" font-size="3.8" fill="#b9f6ca" font-family="monospace">${t}</text>`).join('')}</g>
+    ${piso('#cfd8dc', '#b0bec5', 92)}${[0, 1, 2, 3].map((k) => `<rect x="${8 + k * 14}" y="84" width="12" height="8" rx="2" fill="#1e88e5"/><rect x="${8 + k * 14}" y="80" width="12" height="5" rx="2" fill="#42a5f5"/>`).join('')}<g transform="translate(176 96)"><rect x="-8" y="-20" width="16" height="20" rx="3" fill="#ff7043"/><rect x="-3" y="-26" width="6" height="7" rx="1" fill="none" stroke="#5d4037" stroke-width="1.4"/><circle cx="-5" cy="1" r="1.6" fill="#333"/><circle cx="5" cy="1" r="1.6" fill="#333"/><path d="M-8 -12 h16" stroke="#ffd54f" stroke-width="2"/></g>`,
+  porto: () => `<rect width="200" height="120" fill="#bfe6ff"/>${nuvem(40, 16)}${nuvem(160, 24, 0.7)}<circle cx="176" cy="12" r="7" fill="#fff59d"/><path d="M0 52 H200 V100 H0Z" fill="#3aa0e8"/>${[58, 66, 74].map((y) => `<path d="M0 ${y} q10 -3 20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0 t20 0" fill="none" stroke="#bfe6ff" stroke-width="1" opacity=".7"/>`).join('')}
+    <g transform="translate(70 50)"><path d="M0 0 h100 l-10 14 h-82Z" fill="#c62828"/><rect x="0" y="-2" width="100" height="3" fill="#fff"/>${[0, 1, 2, 3, 4, 5, 6].map((k) => `<rect x="${6 + k * 11}" y="${k % 2 ? -12 : -20}" width="10" height="${k % 2 ? 10 : 18}" fill="${['#1e88e5', '#ffb300', '#43a047', '#8e24aa', '#ef6c00', '#00acc1', '#e53935'][k]}" stroke="#263238" stroke-width=".4"/>`).join('')}<rect x="84" y="-28" width="12" height="26" fill="#fafafa"/><rect x="86" y="-24" width="8" height="3" fill="#90caf9"/><rect x="88" y="-36" width="4" height="8" fill="#e53935"/></g>
+    <g transform="translate(24 54)"><path d="M-14 0 h28 l-4 6 h-20Z" fill="#fff"/><path d="M0 0 V-26 L14 -2Z" fill="#fff59d" stroke="#e0c050" stroke-width=".5"/><path d="M-2 -2 V-20 L-12 -2Z" fill="#fff"/></g>
+    <g transform="translate(186 20)"><rect x="-5" y="0" width="10" height="34" fill="#fff"/><rect x="-5" y="8" width="10" height="6" fill="#e53935"/><rect x="-5" y="22" width="10" height="6" fill="#e53935"/><rect x="-6" y="-6" width="12" height="6" fill="#ffd54f"/><path d="M-6 -6 h12 l-6 -5Z" fill="#424242"/></g>
+    ${[[100, 14], [120, 8], [40, 30]].map(([x, y]) => `<path d="M${x} ${y} q3 -3 6 0 q3 -3 6 0" stroke="#455a64" stroke-width="1.2" fill="none"/>`).join('')}
+    <path d="M0 90 H200 V120 H0Z" fill="#a1683e"/>${Array.from({ length: 14 }, (_, k) => `<path d="M${k * 15} 90 V120" stroke="#7a4a26" stroke-width="1"/>`).join('')}<path d="M0 90 H200" stroke="#6d4325" stroke-width="2"/>${[20, 180].map((x) => `<rect x="${x - 4}" y="80" width="8" height="12" rx="2" fill="#5d4037"/><path d="M${x - 4} 84 h8" stroke="#ffd54f" stroke-width="1.2"/>`).join('')}<path d="M16 82 Q60 76 96 92" stroke="#d7b48a" stroke-width="1.6" fill="none"/><g transform="translate(150 106)"><circle r="7" fill="none" stroke="#e53935" stroke-width="3.4"/><circle r="7" fill="none" stroke="#fff" stroke-width="3.4" stroke-dasharray="5.5 5.5"/></g>`,
+  biblioteca: () => `<rect width="200" height="120" fill="#e9d8bd"/>${[0, 136].map((x0) => `<g transform="translate(${x0} 0)"><rect width="64" height="94" fill="#8d5a2b"/>${[8, 30, 52, 74].map((y) => `<rect x="4" y="${y}" width="56" height="20" fill="#5d3a1e"/>${Array.from({ length: 11 }, (_, k) => `<rect x="${5 + k * 5}" y="${y + 3 + (k * 7) % 5}" width="4.4" height="${17 - (k * 7) % 5}" fill="${['#e53935', '#1e88e5', '#fbc02d', '#43a047', '#8e24aa', '#ef6c00', '#00897b'][(k + y) % 7]}"/>`).join('')}`).join('')}</g>`).join('')}
+    <circle cx="100" cy="30" r="20" fill="#bfe6ff" stroke="#8d5a2b" stroke-width="3"/><path d="M80 30 H120 M100 10 V50" stroke="#8d5a2b" stroke-width="2"/>${nuvem(94, 26, 0.5)}
+    <g transform="translate(140 6)"><path d="M0 0 L10 88 M16 0 L26 88" stroke="#a1683e" stroke-width="2"/>${[12, 26, 40, 54, 68, 82].map((y) => `<path d="M${y / 8.8} ${y} H${16 + y / 8.8}" stroke="#a1683e" stroke-width="1.8"/>`).join('')}</g>
+    <g transform="translate(100 84)"><rect x="-26" y="0" width="52" height="5" fill="#6d4325"/><rect x="-22" y="5" width="3" height="12" fill="#6d4325"/><rect x="19" y="5" width="3" height="12" fill="#6d4325"/><path d="M-18 0 l8 -5 h10 l-2 5Z" fill="#fff" stroke="#bcaaa4" stroke-width=".5"/><path d="M14 0 V-14" stroke="#455a64" stroke-width="1"/><path d="M8 -14 h12 l-3 -6 h-6Z" fill="#43a047"/><circle cx="14" cy="-13" r="1.4" fill="#ffe082"/><g transform="translate(-4 -10)"><circle r="7" fill="#64b5f6"/><path d="M-5 -2 q4 -3 6 2 q2 3 5 1 M-4 4 q3 -1 5 1" stroke="#66bb6a" stroke-width="1.6" fill="none"/><path d="M0 7 v3 M-4 10 h8" stroke="#8d5a2b" stroke-width="1.4"/></g></g>
+    ${piso('#a5774c', '#8d5f38', 94)}<ellipse cx="100" cy="110" rx="60" ry="8" fill="#7b1fa2" opacity=".35"/>`,
+  hotel: () => `<rect width="200" height="120" fill="#f8e7d6"/>${Array.from({ length: 10 }, (_, k) => `<path d="M${k * 22 + 4} 0 V92" stroke="#efd3b8" stroke-width="6"/>`).join('')}<path d="M0 52 H200" stroke="#d7b48a" stroke-width="2"/>
+    <g transform="translate(100 4)"><path d="M0 0 V8" stroke="#c49000"/><path d="M-20 14 Q0 4 20 14" stroke="#c49000" stroke-width="1.6" fill="none"/>${[-18, -9, 0, 9, 18].map((x) => `<path d="M${x} ${14 - Math.abs(x) / 3} v4" stroke="#c49000" stroke-width=".7"/><path d="M${x - 2} ${18 - Math.abs(x) / 3} l2 5 l2 -5Z" fill="#fffde7" stroke="#ffe082" stroke-width=".4"/>`).join('')}</g>
+    <g transform="translate(150 22)"><rect width="40" height="58" fill="#cfd8dc" stroke="#90a4ae"/><path d="M20 0 V58" stroke="#90a4ae"/><rect x="12" y="-8" width="16" height="6" rx="2" fill="#263238"/><text x="20" y="-3.4" font-size="4.6" text-anchor="middle" fill="#ffd54f" font-family="monospace">▲ 3</text></g>
+    <g transform="translate(24 26)"><rect width="38" height="22" fill="#8d5a2b"/>${Array.from({ length: 8 }, (_, k) => `<path d="M${5 + (k % 4) * 9} ${5 + Math.floor(k / 4) * 10} v4" stroke="#ffd54f" stroke-width="1.4"/><circle cx="${5 + (k % 4) * 9}" cy="${10 + Math.floor(k / 4) * 10}" r="1.6" fill="#ffd54f"/>`).join('')}</g>
+    <g transform="translate(76 22)"><rect width="52" height="18" rx="2" fill="#c62828"/><text x="26" y="12.5" font-size="8" text-anchor="middle" fill="#fff" font-weight="800" font-family="system-ui, sans-serif">HOTEL ★★★</text></g>
+    <g transform="translate(14 92)"><path d="M-6 0 q-2 -12 6 -14 q8 2 6 14Z" fill="#8d6e63"/><path d="M0 -14 q-12 -14 -4 -26 M0 -14 q10 -16 4 -28 M0 -14 q2 -18 -8 -22" stroke="#43a047" stroke-width="4" fill="none" stroke-linecap="round"/></g>
+    ${piso('#d9a679', '#c08a5c', 92)}<g transform="translate(60 62)"><rect width="80" height="30" fill="#6d4325"/><rect x="-3" y="-4" width="86" height="5" rx="2" fill="#4e2e17"/><path d="M6 8 h68 M6 18 h68" stroke="#8d5a2b" stroke-width="1.2"/><g transform="translate(22 -4)"><path d="M-6 0 a6 6 0 0 1 12 0Z" fill="#ffd54f" stroke="#c49000" stroke-width=".6"/><circle cy="-6.6" r="1.2" fill="#c49000"/><rect x="-7" y="-.6" width="14" height="1.6" fill="#c49000"/></g><path d="M48 -4 l12 -2 v-6 h-12Z" fill="#fffdf2" stroke="#bcaaa4" stroke-width=".5"/></g>
+    <g transform="translate(178 108)"><rect x="-14" y="-4" width="28" height="3" fill="#c49000"/><path d="M-12 -4 V-30 Q0 -38 12 -30 V-4" stroke="#c49000" stroke-width="1.6" fill="none"/><rect x="-10" y="-20" width="12" height="16" rx="2" fill="#5c6bc0"/><rect x="3" y="-15" width="8" height="11" rx="2" fill="#ef5350"/><circle cx="-10" cy="0" r="2" fill="#555"/><circle cx="10" cy="0" r="2" fill="#555"/></g>`,
+  praca: () => `<rect width="200" height="120" fill="#bfe6ff"/>${nuvem(30, 18)}${nuvem(130, 12, 0.8)}<circle cx="178" cy="16" r="8" fill="#fff59d"/>${[[0, 46, '#90a4ae'], [22, 34, '#b0bec5'], [150, 40, '#a7b6be'], [176, 30, '#90a4ae']].map(([x, y, c]) => `<rect x="${x}" y="${y}" width="22" height="${70 - y}" fill="${c}"/>${janelas(x, y, 22, 70 - y)}`).join('')}<path d="M0 66 Q100 58 200 66 V120 H0Z" fill="#8fd17c"/>${arvore(52, 70, 2.2)}${arvore(150, 70, 2.4, '#43a047')}${arvore(18, 74, 1.6, '#66bb6a')}
+    <path d="M60 120 Q100 80 140 120Z" fill="#e8d7a8"/><g transform="translate(100 82)"><ellipse rx="26" ry="6" fill="#90a4ae"/><ellipse cy="-2" rx="24" ry="5" fill="#4fc3f7"/><rect x="-3" y="-18" width="6" height="16" fill="#b0bec5"/><ellipse cy="-18" rx="10" ry="3" fill="#90a4ae"/><path d="M0 -20 q-8 -10 -14 0 M0 -20 q8 -10 14 0 M0 -20 v-10" stroke="#b3e5fc" stroke-width="1.6" fill="none"/></g>
+    <g transform="translate(176 76)"><path d="M0 30 V0" stroke="#37474f" stroke-width="2"/><path d="M-5 0 h10 l-2 -7 h-6Z" fill="#37474f"/><circle cy="-3" r="2" fill="#ffe082"/></g>
+    <g transform="translate(30 98)"><rect x="-20" y="-10" width="40" height="3" rx="1" fill="#8d5a2b"/><rect x="-20" y="-4" width="40" height="3" rx="1" fill="#8d5a2b"/><rect x="-20" y="-16" width="40" height="3" rx="1" fill="#a1683e"/><path d="M-16 -1 v8 M16 -1 v8" stroke="#37474f" stroke-width="2"/></g>
+    ${[[70, 108], [80, 112], [132, 110]].map(([x, y]) => `<g transform="translate(${x} ${y})"><ellipse rx="5" ry="3.4" fill="#90a4ae"/><circle cx="4" cy="-3" r="2.4" fill="#78909c"/><path d="M6 -3 l2 .6 -2 .6Z" fill="#ff9800"/><circle cx="4.6" cy="-3.4" r=".5" fill="#111"/></g>`).join('')}
+    ${Array.from({ length: 10 }, (_, k) => `<circle cx="${6 + k * 20 + (k > 4 ? 6 : 0)}" cy="${116 - (k % 2) * 3}" r="2.6" fill="${['#ff7aa8', '#ffd21f', '#e53935', '#ab47bc'][k % 4]}"/>`).join('')}`,
+  sorveteria: () => `<rect width="200" height="120" fill="#ffe4ef"/>${Array.from({ length: 12 }, (_, k) => `<rect x="${k * 18}" y="0" width="9" height="92" fill="#ffd1e3"/>`).join('')}<path d="M0 0 H200 V14 H0Z" fill="#ff7aa8"/>${Array.from({ length: 14 }, (_, k) => `<path d="M${k * 15} 14 a7.5 7.5 0 0 0 15 0Z" fill="${k % 2 ? '#ff7aa8' : '#fff'}"/>`).join('')}
+    <g transform="translate(24 24)"><rect width="56" height="38" rx="3" fill="#4e342e"/><text x="28" y="9" text-anchor="middle" font-size="6" font-weight="800" fill="#fff" font-family="system-ui, sans-serif">SABORES</text>${['Morango', 'Chocolate', 'Creme', 'Limão'].map((t, k) => `<circle cx="7" cy="${15 + k * 6.4}" r="2" fill="${['#ff7aa8', '#6d4c41', '#fff3c4', '#c5e1a5'][k]}"/><text x="12" y="${17 + k * 6.4}" font-size="4.6" fill="#fff" font-family="system-ui, sans-serif">${t}</text>`).join('')}</g>
+    <g transform="translate(168 18)"><path d="M-10 26 L0 60 L10 26Z" fill="#e0a96d"/><path d="M-8 30 L6 44 M-4 26 L8 38 M8 30 L-6 44" stroke="#c4884a" stroke-width=".8"/><circle cx="0" cy="22" r="11" fill="#ff7aa8"/><circle cx="-6" cy="12" r="9" fill="#fff3c4"/><circle cx="6" cy="8" r="9" fill="#8d6e63"/><circle cx="2" cy="-2" r="3" fill="#e53935"/>${[[-8, 18], [4, 20], [-2, 10], [8, 6]].map(([x, y], k) => `<rect x="${x}" y="${y}" width="3" height="1.2" rx=".6" fill="${['#1e88e5', '#ffd21f', '#43a047', '#fff'][k]}" transform="rotate(${k * 40} ${x} ${y})"/>`).join('')}</g>
+    ${piso('#f8bbd0', '#f48fb1', 94)}<g transform="translate(40 66)"><rect width="120" height="30" fill="#fff" stroke="#f48fb1" stroke-width="1.4"/><rect x="2" y="2" width="116" height="12" fill="#e1f5fe" opacity=".8"/>${['#ff7aa8', '#6d4c41', '#fff3c4', '#c5e1a5', '#ffcc80', '#b39ddb'].map((c, k) => `<rect x="${5 + k * 19}" y="6" width="16" height="7" rx="1" fill="#cfd8dc"/><ellipse cx="${13 + k * 19}" cy="7" rx="7" ry="3" fill="${c}"/>`).join('')}<path d="M0 16 H120" stroke="#f48fb1" stroke-width="1.4"/>${[0, 1, 2, 3, 4, 5, 6].map((k) => `<path d="M${k * 20} 30 V16" stroke="#ffd1e3" stroke-width="10"/>`).join('')}</g>`,
+  estacao: () => `<rect width="200" height="120" fill="#dde7ee"/><path d="M0 34 Q100 -6 200 34 V40 H0Z" fill="#78909c"/>${Array.from({ length: 9 }, (_, k) => `<path d="M${k * 25} 40 Q${k * 25 + 12} ${6 + Math.abs(k - 4) * 3} ${k * 25 + 25} 40" stroke="#607d8b" stroke-width="1.2" fill="none"/>`).join('')}<path d="M0 36 Q100 0 200 36" fill="none" stroke="#546e7a" stroke-width="3"/>${Array.from({ length: 8 }, (_, k) => `<rect x="${k * 28 + 4}" y="12" width="14" height="${14 + (k % 2) * 2}" fill="#bfe6ff" opacity=".6"/>`).join('')}
+    <g transform="translate(100 44)"><path d="M0 -8 V-2" stroke="#37474f" stroke-width="1.2"/><circle r="9" fill="#fffdf2" stroke="#37474f" stroke-width="2"/><path d="M0 0 V-6 M0 0 H4" stroke="#263238" stroke-width="1.4" stroke-linecap="round"/></g>
+    <g transform="translate(0 50)"><rect x="6" y="10" width="190" height="30" rx="6" fill="#1e88e5"/><path d="M196 16 q8 10 0 24" fill="#1565c0"/><rect x="6" y="28" width="190" height="4" fill="#ffd21f"/>${Array.from({ length: 8 }, (_, k) => `<rect x="${14 + k * 22}" y="14" width="14" height="10" rx="2" fill="#bfe6ff"/>`).join('')}<rect x="94" y="14" width="12" height="22" rx="1" fill="#90caf9" stroke="#1565c0"/></g>
+    <path d="M0 92 H200 V120 H0Z" fill="#b0bec5"/><path d="M0 92 H200 V96 H0Z" fill="#ffd21f"/>${Array.from({ length: 20 }, (_, k) => `<rect x="${k * 10}" y="92" width="5" height="4" fill="#263238" opacity=".5"/>`).join('')}${Array.from({ length: 8 }, (_, k) => `<path d="M${k * 28} 120 L${k * 28 + 10} 96" stroke="#90a4ae" stroke-width=".8"/>`).join('')}
+    <g transform="translate(176 76)"><rect x="-1.4" y="0" width="2.8" height="16" fill="#37474f"/><rect x="-10" y="-8" width="20" height="9" rx="1.4" fill="#2e7d32"/><text x="0" y="-1.6" font-size="6" text-anchor="middle" fill="#fff" font-weight="800" font-family="system-ui, sans-serif">2</text></g>`,
+};
+
+function cenarioLugar(id) {
+  const k = ++serie;
+  return `<svg class="dt-local-fundo" viewBox="0 0 200 120" preserveAspectRatio="xMidYMid slice" aria-hidden="true" data-k="${k}">${(LOCAIS[id] ?? LOCAIS.praca)()}</svg>`;
 }
 
 // Os trapalhões: rostinho com orelhas, cores e o acessório de cada um.
@@ -375,7 +478,7 @@ export function montar(area, ctl) {
   area.append(raiz);
   let caso = null;
   let est = null;
-  let fala = null; // { k, ...fala } do último lugar investigado
+  let fala = null; // índice do último lugar em que a detetive conversou
   let carimbar = false;
   let ultimoMandado = null;
 
@@ -493,7 +596,7 @@ export function montar(area, ctl) {
     const c = C(caso.rota[0]);
     const tesouro = esc(caso.tesouro);
     return {
-      status: `Plantão urgente em ${c.nome}!`, classe: 'dt-nv-plantao', dur: 3800, sons: [[0, 'xeque'], [1300, 'vupt'], [1500, 'quebra']],
+      status: `Plantão urgente em ${c.nome}!`, classe: 'dt-nv-plantao', dur: 3800, sons: [[0, 'plantao'], [1300, 'sirene']],
       html: `<div class="dt-nv-tv"><div class="dt-nv-tela">${cena(c)}
         <div class="dt-nv-pedestal">${PEDESTAL}</div><div class="dt-nv-puf">${PUF}</div>
         <div class="dt-nv-corre dt-nv-corre-tv">${vulto()}</div>
@@ -509,7 +612,7 @@ export function montar(area, ctl) {
     const c = C(caso.rota[0]);
     const prazo = dt.horario(caso.prazo);
     return {
-      status: 'Uma missão para você, detetive!', classe: 'dt-nv-chefe', dur: 4400, sons: [[300, 'carta'], [2300, 'item']],
+      status: 'Uma missão para você, detetive!', classe: 'dt-nv-chefe', dur: 4400, sons: [[300, 'coruja'], [2300, 'balao']],
       html: `${escritorio(c)}${menina('alegre', 'dt-nv-menina-chefe')}
         <div class="dt-nv-fala dt-nv-fala-chefe">Detetive, só você pode pegar esse trapalhão!</div>
         <div class="dt-nv-fala dt-nv-fala-eu">Pode deixar, chefe! 🔎</div>`,
@@ -521,7 +624,7 @@ export function montar(area, ctl) {
     const [ceu1, ceu2] = c.cena === 'aurora' ? CEUS.noite : CEUS.dia;
     const de = caso.modo === 'brasil' ? c.uf : c.bandeira;
     return {
-      status: `Chegando ${prep(c)} ${c.nome}!`, classe: 'dt-nv-chegada', dur: 3500, sons: [[0, 'voo'], [1700, 'carta'], [2350, 'captura']],
+      status: `Chegando ${prep(c)} ${c.nome}!`, classe: 'dt-nv-chegada', dur: 3500, sons: [[0, 'pouso'], [2350, 'carimbo']],
       html: `<div class="dt-nv-ceu" style="--c1:${ceu1};--c2:${ceu2}">${['', ' n2', ' n3'].map((n) => `<i class="dt-nv-nuvem${n}">${PUF}</i>`).join('')}<i class="dt-nv-pista"></i></div>
         <div class="dt-nv-aviao">${AVIAO}</div>
         <div class="dt-nv-revela">${cena(c)}</div>
@@ -537,7 +640,7 @@ export function montar(area, ctl) {
     if (ev.tipo === 'capanga') {
       const k = dt.capanga(ev.capanga);
       return {
-        status: `Um capanga do Bando! −${ev.horas} h`, classe: 'dt-nv-capanga', dur: 3400, sons: [[150, 'goma'], [1200, 'xeque']],
+        status: `Um capanga do Bando! −${ev.horas} h`, classe: 'dt-nv-capanga', dur: 3400, sons: [[150, 'capanga'], [1200, 'capanga']],
         html: `${cena(c)}<div class="dt-nv-corre dt-nv-corre-longe">${vulto()}</div>
           <div class="dt-nv-capanga-arte dt-nv-${ev.capanga}">${capangaArte(ev.capanga)}</div>
           <div class="dt-nv-menos">−${ev.horas} h ⏰</div>${menina('brava', 'dt-nv-menina-canto')}`,
@@ -549,7 +652,7 @@ export function montar(area, ctl) {
       ? `<div class="dt-nv-pegadas">${[0, 1, 2, 3, 4].map((k) => `<i style="--k:${k}">${pegadaArte()}</i>`).join('')}</div>`
       : `<div class="dt-nv-cai">${objetoArte(ev.objeto)}</div>`;
     return {
-      status: 'O trapalhão passou correndo!', classe: 'dt-nv-correndo', dur: 3400, sons: [[250, 'vupt'], [1450, 'item']],
+      status: 'O trapalhão passou correndo!', classe: 'dt-nv-correndo', dur: 3400, sons: [[150, 'sirene'], [1450, 'pista']],
       html: `${cena(c)}<div class="dt-nv-velocidade"></div>${cai}
         <div class="dt-nv-corre dt-nv-corre-rua">${vulto()}<i class="dt-nv-poeira">${PUF}</i></div>
         <div class="dt-nv-exclama">!</div>${menina('uau', 'dt-nv-menina-canto')}`,
@@ -560,7 +663,7 @@ export function montar(area, ctl) {
   function cenaSuspense() {
     const c = C(est.onde);
     return {
-      status: 'Ele está por perto!', classe: 'dt-nv-suspense', dur: 3200, sons: [[400, 'passo'], [900, 'passo'], [1400, 'passo'], [1900, 'xeque']],
+      status: 'Ele está por perto!', classe: 'dt-nv-suspense', dur: 3200, sons: [[200, 'suspense']],
       html: `${cena(c)}<div class="dt-nv-escuro"></div>
         <div class="dt-nv-olhos"><svg viewBox="0 0 30 12" aria-hidden="true"><ellipse cx="8" cy="6" rx="4" ry="3" fill="#ffe14d"/><ellipse cx="22" cy="6" rx="4" ry="3" fill="#ffe14d"/><circle cx="9" cy="6" r="1.4" fill="#1d1530"/><circle cx="23" cy="6" r="1.4" fill="#1d1530"/></svg></div>
         <div class="dt-nv-pegadas dt-nv-pegadas-noite">${[0, 1, 2, 3].map((k) => `<i style="--k:${k}">${pegadaArte()}</i>`).join('')}</div>
@@ -572,7 +675,7 @@ export function montar(area, ctl) {
   function cenaPerseguicao() {
     const c = C(est.onde);
     return {
-      status: 'Pega, detetive!', classe: 'dt-nv-persegue', dur: 2700, sons: [[0, 'turbo'], [1200, 'vupt']],
+      status: 'Pega, detetive!', classe: 'dt-nv-persegue', dur: 2700, sons: [[0, 'passos'], [700, 'sirene'], [1400, 'passos']],
       html: `<div class="dt-nv-rolagem">${cena(c)}${cena(c)}</div><i class="dt-nv-chao"></i><div class="dt-nv-velocidade"></div>
         <div class="dt-nv-corre dt-nv-corre-fixo">${vulto()}<i class="dt-nv-poeira">${PUF}</i></div>
         <div class="dt-nv-cacadora">${menina('brava', '')}<i class="dt-nv-poeira">${PUF}</i></div>
@@ -587,7 +690,7 @@ export function montar(area, ctl) {
     const disfarce = `<div class="dt-nv-disfarce"><svg viewBox="0 0 60 40" aria-hidden="true"><ellipse cx="30" cy="30" rx="22" ry="5" fill="#2a2140"/><path d="M17 30 Q17 12 30 12 Q43 12 43 30Z" fill="#2a2140"/><path d="M17.4 25 Q30 28 42.6 25 L42.8 28.6 Q30 31.6 17.2 28.6Z" fill="#e5484d"/></svg></div>`;
     if (est.fim === 'preso') {
       return {
-        status: `Peguei ${oA(s)} ${s.nome}!`, classe: 'dt-nv-captura', dur: 3200, sons: [[200, 'captura'], [900, 'apito']],
+        status: `Peguei ${oA(s)} ${s.nome}!`, classe: 'dt-nv-captura', dur: 3200, sons: [[200, 'jaula'], [900, 'apito']],
         html: `${cena(c)}<div class="dt-nv-zap"><svg viewBox="0 0 100 70" aria-hidden="true"><path d="M50 2 L58 20 L78 8 L72 28 L98 30 L76 42 L90 62 L66 54 L60 70 L50 54 L38 68 L36 50 L10 60 L24 42 L2 34 L26 28 L18 8 L40 20Z" fill="#ffd54f" stroke="#e65100" stroke-width="2.4" stroke-linejoin="round"/><text x="50" y="42" text-anchor="middle" font-size="17" font-weight="900" fill="#d84315" font-family="system-ui, sans-serif">PEGUEI!</text></svg></div>
           ${disfarce}<div class="dt-jaula dt-nv-jaula">${bicho(s)}<div class="dt-grades"></div></div>${menina('rindo', 'dt-nv-menina-canto')}`,
         legenda: `🎉 Era ${oA(s)} <b>${esc(s.nome)}</b>! Com o mandado certo, ${s.pronome} vai direto para a jaula!`,
@@ -595,7 +698,7 @@ export function montar(area, ctl) {
     }
     const porque = est.fim === 'semMandado' ? 'Sem mandado não dá para prender…' : `O mandado era para ${esc(dt.suspeito(dt.mandado(est.marcas))?.nome ?? 'outro trapalhão')}!`;
     return {
-      status: `${s.nome} escapou!`, classe: 'dt-nv-escapa', dur: 3200, sons: [[300, 'vupt'], [800, 'raposa'], [1500, 'raposa']],
+      status: `${s.nome} escapou!`, classe: 'dt-nv-escapa', dur: 3200, sons: [[200, 'sirene'], [900, 'risada']],
       html: `${cena(c)}${disfarce}<div class="dt-nv-ri">${bicho(s)}<span class="dt-nv-haha">Rá, rá, rá!</span><i class="dt-nv-poeira">${PUF}</i></div>${menina('brava', 'dt-nv-menina-canto')}`,
       legenda: `💨 ${porque} ${oA(s).toUpperCase()} <b>${esc(s.nome)}</b> tirou o disfarce e escapou rindo!`,
     };
@@ -615,7 +718,7 @@ export function montar(area, ctl) {
       ? `${cena(c)}<div class="dt-jaula">${bicho(s)}<div class="dt-grades"></div></div>${menina('rindo', 'dt-nv-menina-foto')}`
       : `${cena(c)}<div class="dt-nv-ri dt-nv-ri-foto">${bicho(s)}</div>${menina('feliz', 'dt-nv-menina-foto')}`;
     return {
-      status: 'Saiu no jornal!', classe: `dt-nv-jornal ${venceu ? 'venceu' : 'perdeu'}`, dur: 4200, sons: [[0, 'carta'], [900, venceu ? 'presente' : 'passo']],
+      status: 'Saiu no jornal!', classe: `dt-nv-jornal ${venceu ? 'venceu' : 'perdeu'}`, dur: 4200, sons: [[0, 'jornal'], [900, venceu ? 'presente' : 'risada']],
       html: `<div class="dt-jornal">
         <div class="dt-jornal-topo"><small>Edição extra</small><b>O Diário da Lupa</b><small>${esc(h.nomeDia)}</small></div>
         <h4 class="dt-jornal-manchete">${manchete}</h4>
@@ -675,39 +778,45 @@ export function montar(area, ctl) {
     if (carimbar) {
       // Depois da cena da chegada o carimbo já está batido: só aparece, sem som.
       cartao.insertAdjacentHTML('beforeend', carimbo(c, dt.horario(est.tempo).texto));
-      if (carimbar === 'fixo') cartao.lastElementChild.classList.add('fixo'); else ctl.som('captura');
+      if (carimbar === 'fixo') cartao.lastElementChild.classList.add('fixo'); else ctl.som('carimbo');
       carimbar = false;
     }
     const lugares = el('div', 'dt-lugares');
     dt.lugaresAqui(caso, est).forEach((id, k) => {
       const L = dt.lugar(id);
       const visto = dt.jaViu(est, k);
-      const b = el('button', `dt-lugar${visto ? ' visto' : ''}${fala?.k === k ? ' atual' : ''}`, `<span class="dt-lugar-ic">${L.icone}</span><strong>${L.nome}</strong><small>${visto ? '✓ visto' : `🕑 ${dt.HORAS.investigar} h`}</small>`);
-      b.setAttribute('aria-label', `${L.nome}${visto ? ', já investigado' : `, investigar gasta ${dt.HORAS.investigar} horas`}`);
+      const b = el('button', `dt-lugar${visto ? ' visto' : ''}${fala === k ? ' atual' : ''}`, `<span class="dt-lugar-ic">${L.icone}</span><strong>${L.nome}</strong><small>${visto ? '💬 conversar' : `🕑 ${dt.HORAS.investigar} h`}</small>`);
+      b.setAttribute('aria-label', `${L.nome}${visto ? ', já investigado: conversar de novo' : `, investigar gasta ${dt.HORAS.investigar} horas`}`);
       b.onclick = () => investigar(k);
       lugares.append(b);
     });
+    // O que as testemunhas desta cidade já contaram (ou o convite para investigar).
     const balao = el('div', 'dt-conversa');
-    if (fala) {
-      const L = dt.lugar(dt.lugaresAqui(caso, est)[fala.k]);
-      const tracoBotao = fala.tipo === 'traco' && dt.NIVEIS[caso.nivel].tracoDireto;
-      balao.innerHTML = `<span class="dt-rosto" aria-hidden="true">${L.rosto}</span><div class="dt-balao dt-balao-${fala.tipo}"><small>${esc(L.quem[0].toUpperCase() + L.quem.slice(1))}, ${L.em} ${esc(L.nome.toLowerCase())}:</small><p>${esc(fala.texto)}</p></div>`;
-      if (tracoBotao) {
-        const v = dt.valor(fala.cat, fala.valor);
-        const marcado = est.marcas[fala.cat] === fala.valor;
-        const ba = el('button', `dt-anotar${marcado ? ' feito' : ''}`, marcado ? `✓ Anotado: ${v.icone} ${v.nome}` : `📒 Anotar: ${v.icone} ${v.nome}`);
-        ba.onclick = () => { if (est.marcas[fala.cat] !== fala.valor) dt.anotar(est, fala.cat, fala.valor); ctl.som('acerto'); salvar(); telaCidade(); };
-        balao.querySelector('.dt-balao').append(ba);
+    const reveladas = dt.revelacoesAqui(caso, est);
+    if (reveladas.length) {
+      const nota = el('div', 'dt-balao dt-balao-notas', '<small>📝 O que descobri aqui:</small>');
+      const lista = el('ul', 'dt-notas');
+      for (const r of reveladas) {
+        const L = dt.lugar(dt.lugaresAqui(caso, est)[r.k]);
+        const li = el('li', r.tipo === 'traco' ? 'traco' : '', `<span aria-hidden="true">${L.icone}</span><span>${esc(r.texto)}</span>`);
+        if (r.tipo === 'traco' && dt.NIVEIS[caso.nivel].tracoDireto) li.querySelector('span:last-child').append(botaoAnotar(r, () => telaCidade()));
+        lista.append(li);
       }
+      nota.append(lista);
+      balao.append(el('span', 'dt-rosto dt-rosto-eu', `<img alt="" src="${retratoDetetive('alegre')}">`), nota);
     } else {
-      balao.innerHTML = `<span class="dt-rosto dt-rosto-eu"><img alt="" src="${retratoDetetive(final ? 'brava' : est.passo > 0 ? 'alegre' : 'feliz')}"></span><div class="dt-balao dt-balao-eu"><p>${final ? 'Chegamos! Sinto cheiro de trapalhada… Onde ele se escondeu?' : i === 0 && est.passo === 0 && !Object.keys(est.vistos).length ? `Vamos perguntar por aí para onde o trapalhão fugiu.` : 'Vamos investigar! Toque num lugar para conversar com as testemunhas.'}</p></div>`;
+      const visitou = [0, 1, 2].some((k) => dt.jaViu(est, k));
+      const texto = final ? 'Chegamos! Sinto cheiro de trapalhada… Onde ele se escondeu?'
+        : visitou ? (i < 0 ? 'Hum… ninguém viu nada por aqui. Será que errei o caminho?' : 'Vamos perguntar mais! Toque num lugar para conversar.')
+        : i === 0 && est.passo === 0 && !Object.keys(est.vistos).length ? 'Vamos perguntar por aí para onde o trapalhão fugiu.' : 'Vamos investigar! Toque num lugar para conversar com as testemunhas.';
+      balao.innerHTML = `<span class="dt-rosto dt-rosto-eu"><img alt="" src="${retratoDetetive(final ? 'brava' : est.passo > 0 ? 'alegre' : 'feliz')}"></span><div class="dt-balao dt-balao-eu"><p>${texto}</p></div>`;
     }
     const acoes = el('div', 'dt-acoes');
     const voar = el('button', 'dt-acao dt-acao-voar', `✈️<span>Viajar<small>🕑 ${dt.HORAS.viajar} h</small></span>`);
     voar.onclick = () => { ctl.som('clique'); telaMapa(); };
     acoes.append(voar, botaoCaderno());
     trocar(hud(), cartao, lugares, balao, acoes);
-    if (!fala) ctl.status(final ? `Você chegou a ${c.nome}. O trapalhão está por perto!` : `Investigue os lugares de ${c.nome}`, 'voce');
+    if (fala === null) ctl.status(final ? `Você chegou a ${c.nome}. O trapalhão está por perto!` : `Investigue os lugares de ${c.nome}`, 'voce');
   }
 
   // Chegada numa cidade: avião pousando, carimbo e, às vezes, o trapalhão passando correndo.
@@ -741,18 +850,152 @@ export function montar(area, ctl) {
     const f = dt.investigar(caso, est, k);
     const evento = f?.evento;
     if (f) delete f.evento;
-    fala = { k, ...f };
+    fala = k;
     if (evento) {
       salvar();
       if (!await novela([cenaEvento(evento)])) return;
     }
     if (est.fim) return acabar();
-    if (nova) ctl.som(f.tipo === 'beco' ? 'passo' : f.tipo === 'perto' ? 'xeque' : f.tipo === 'traco' ? 'item' : 'carta');
-    else ctl.som('clique');
-    const L = dt.lugar(dt.lugaresAqui(caso, est)[k]);
-    ctl.status(f.tipo === 'beco' ? 'Ninguém viu nada por aqui…' : f.tipo === 'perto' ? 'Ele está por perto!' : f.tipo === 'traco' ? 'Pista sobre o trapalhão! 📒' : `Pista ${L.em} ${L.nome.toLowerCase()}!`, f.tipo === 'beco' ? 'robo' : 'voce');
+    ctl.som('clique');
     salvar();
-    telaCidade();
+    telaLugar(k, nova);
+  }
+
+  // ----- Conversa com a testemunha, com o lugar desenhado atrás -----
+  // Balões alternados: a detetive pergunta (botões) e a testemunha responde em etapas, com
+  // “digitando…” antes de cada balão. Tocar na conversa acelera.
+  function botaoAnotar(r, depois) {
+    const v = dt.valor(r.cat, r.valor);
+    const marcado = est.marcas[r.cat] === r.valor;
+    const ba = el('button', `dt-anotar${marcado ? ' feito' : ''}`, marcado ? `✓ Anotado: ${v.icone} ${v.nome}` : `📒 Anotar: ${v.icone} ${v.nome}`);
+    ba.onclick = (e) => {
+      e.stopPropagation();
+      if (est.marcas[r.cat] !== r.valor) { dt.anotar(est, r.cat, r.valor); ctl.som('pista'); } else ctl.som('clique');
+      salvar();
+      depois(ba);
+    };
+    return ba;
+  }
+
+  function telaLugar(k, nova) {
+    const c = C(est.onde);
+    const id = dt.lugaresAqui(caso, est)[k];
+    const L = dt.lugar(id);
+    const ativa = ctl.ativa();
+    const palco = el('div', 'dt-local-palco', `${cenarioLugar(id)}
+      <div class="dt-local-placa"><span aria-hidden="true">${L.icone}</span> ${esc(L.nome)} <small>· ${esc(c.nome)}</small></div>
+      <img class="dt-local-eu" alt="" src="${retratoDetetive('feliz')}">
+      <div class="dt-local-testemunha"><span class="dt-local-rosto" aria-hidden="true">${L.rosto}</span><small>${esc(L.quem)}</small></div>`);
+    const eu = palco.querySelector('.dt-local-eu');
+    const testemunha = palco.querySelector('.dt-local-testemunha');
+    const chat = el('div', 'dt-chat');
+    chat.setAttribute('aria-live', 'polite');
+    chat.setAttribute('aria-label', `Conversa com ${L.quem}`);
+    const perguntas = el('div', 'dt-perguntas');
+    const sair = el('button', 'botao secundario dt-sair', '‹ Voltar para a cidade');
+    sair.onclick = () => { ctl.som('clique'); telaCidade(); };
+    const rodape = el('div', 'dt-linha-botoes'); rodape.append(sair);
+    const caixa = el('div', 'dt-local');
+    caixa.append(palco, chat, perguntas, rodape);
+    trocar(hud(), caixa);
+
+    // Espera que um toque na conversa (ou no palco) encurta.
+    let pressa = null;
+    caixa.addEventListener('click', (e) => { if (!e.target.closest('button') && pressa) pressa(); });
+    const esperar = (ms) => new Promise((fim) => {
+      const t = setTimeout(() => { pressa = null; fim(); }, reduzido() ? Math.min(ms, 250) : ms);
+      pressa = () => { clearTimeout(t); pressa = null; fim(); };
+    });
+    const rosto = (sorriso) => { eu.src = retratoDetetive(sorriso); };
+    const rolar = () => { chat.scrollTop = chat.scrollHeight; };
+    const vivo = () => ativa() && caixa.isConnected;
+
+    function balaoDe(lado, texto, { pista = null, instante = false } = {}) {
+      const b = el('div', `dt-msg dt-msg-${lado}${pista ? ` dt-msg-pista dt-msg-${pista.tipo}` : ''}${instante ? ' instante' : ''}`);
+      const av = lado === 'eu' ? `<img class="dt-msg-av" alt="" src="${retratoDetetive('feliz')}">` : `<span class="dt-msg-av" aria-hidden="true">${L.rosto}</span>`;
+      b.innerHTML = `${av}<p>${pista ? `<b class="dt-msg-selo">${pista.tipo === 'traco' ? '📒 Como era' : '🧭 Pista'}</b>` : ''}${esc(texto)}</p>`;
+      if (pista?.tipo === 'traco' && dt.NIVEIS[caso.nivel].tracoDireto) b.querySelector('p').append(botaoAnotar(pista, (bt) => bt.replaceWith(botaoAnotar(pista, () => {}))));
+      chat.append(b);
+      rolar();
+      return b;
+    }
+    async function digitar(texto, opcoes = {}) {
+      const d = el('div', 'dt-msg dt-msg-ela dt-digitando', `<span class="dt-msg-av" aria-hidden="true">${L.rosto}</span><p><i></i><i></i><i></i></p>`);
+      d.setAttribute('aria-label', `${L.quem} está digitando`);
+      chat.append(d); rolar();
+      testemunha.classList.add('falando');
+      ctl.som('digitando');
+      await esperar(Math.min(1300, 520 + texto.length * 12));
+      d.remove();
+      testemunha.classList.remove('falando');
+      if (!vivo()) return false;
+      balaoDe('ela', texto, opcoes);
+      ctl.som(opcoes.pista ? 'pista' : opcoes.nada ? 'nada' : 'balao');
+      await esperar(opcoes.pista ? 700 : 350);
+      return vivo();
+    }
+
+    function botoes() {
+      perguntas.replaceChildren();
+      const feitas = dt.perguntasFeitas(est, k);
+      // Primeiro “Você viu?”; depois, as outras. “Obrigada!” sempre fecha a conversa.
+      const lista = dt.PERGUNTAS.filter((p) => !feitas.includes(p.id) && (p.id === 'viu' || p.id === 'tchau' || feitas.includes('viu')));
+      for (const p of lista) {
+        const b = el('button', `dt-pergunta dt-pergunta-${p.id}`, `<span aria-hidden="true">${p.icone}</span> ${esc(p.texto)}`);
+        b.onclick = () => perguntar(p.id);
+        perguntas.append(b);
+      }
+      if (!lista.length) perguntas.append(el('p', 'dt-sub', 'A conversa acabou. Volte para a cidade!'));
+    }
+
+    async function perguntar(pid) {
+      perguntas.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+      ctl.som('clique');
+      const p = dt.PERGUNTAS.find((x) => x.id === pid);
+      balaoDe('eu', p.texto);
+      rosto(pid === 'tchau' ? 'alegre' : 'feliz');
+      await esperar(300);
+      if (!vivo()) return;
+      const r = dt.perguntar(caso, est, k, pid);
+      salvar();
+      testemunha.classList.toggle('triste', r.humor === 'nada');
+      for (let n = 0; n < r.falas.length; n++) {
+        const ultima = n === r.falas.length - 1;
+        const pista = ultima && r.revela ? r.revela : null;
+        if (!await digitar(r.falas[n], { pista, nada: r.humor === 'nada' && ultima })) return;
+      }
+      rosto(r.revela ? 'uau' : r.humor === 'nada' ? 'brava' : r.humor === 'perto' ? 'uau' : 'alegre');
+      if (r.revela) ctl.status(r.revela.tipo === 'traco' ? 'Pista sobre o trapalhão! 📒' : `Pista ${L.em} ${L.nome.toLowerCase()}!`, 'voce');
+      else if (r.humor === 'nada') ctl.status('Ninguém viu nada por aqui…', 'robo');
+      else if (r.humor === 'perto') ctl.status('Ele está por perto!', 'voce');
+      if (pid === 'tchau') { await esperar(900); if (vivo()) telaCidade(); return; }
+      botoes();
+    }
+
+    // A conversa: de novo do começo (sem animação) ou começando agora.
+    const ab = dt.abertura(caso, est, k);
+    const feitas = dt.perguntasFeitas(est, k);
+    ctl.status(`Conversando com ${L.quem}`, 'voce');
+    if (!nova) {
+      balaoDe('eu', ab.eu, { instante: true });
+      balaoDe('ela', ab.testemunha, { instante: true });
+      for (const pid of feitas) {
+        const p = dt.PERGUNTAS.find((x) => x.id === pid);
+        balaoDe('eu', p.texto, { instante: true });
+        const r = dt.resposta(caso, est, k, pid);
+        r.falas.forEach((t, n) => balaoDe('ela', t, { instante: true, pista: n === r.falas.length - 1 ? r.revela : null }));
+      }
+      botoes();
+      return;
+    }
+    (async () => {
+      perguntas.append(el('p', 'dt-sub dt-toque', 'Toque na conversa para ir mais rápido'));
+      balaoDe('eu', ab.eu);
+      ctl.som('balao');
+      await esperar(450);
+      if (!vivo() || !await digitar(ab.testemunha)) return;
+      botoes();
+    })();
   }
 
   // ----- Mapa e viagem -----
@@ -818,7 +1061,7 @@ export function montar(area, ctl) {
     const ativa = ctl.ativa();
     const de = C(est.onde); const para = C(destino);
     raiz.querySelectorAll('.dt-destino, .botao').forEach((b) => { b.disabled = true; });
-    ctl.som('voo');
+    ctl.som('decolagem');
     ctl.status(`Voando para ${para.nome}…`, 'voce');
     const aviao = mapa.querySelector('.dt-aviao');
     if (aviao && !reduzido()) {
@@ -861,10 +1104,10 @@ export function montar(area, ctl) {
     const caixa = el('div', 'dt-caderno');
     const descobertos = dt.tracosDescobertos(caso, est);
     if (descobertos.length) {
-      const dicas = el('div', 'dt-dicas', `<b>As testemunhas contaram:</b><ul>${caso.paradas.flatMap((p, i) => p.lugares.filter((l, k) => l.tipo === 'traco' && est.vistos[`${caso.rota[i]}:${k}`]).map((l) => `<li>“${esc(l.texto)}”</li>`)).join('')}</ul>`);
+      const dicas = el('div', 'dt-dicas', `<b>As testemunhas contaram:</b><ul>${descobertos.map((l) => `<li>“${esc(l.texto)}”</li>`).join('')}</ul>`);
       caixa.append(dicas);
     } else {
-      caixa.append(el('div', 'dt-dicas', 'Ainda ninguém contou como o trapalhão é. Converse com as testemunhas!'));
+      caixa.append(el('div', 'dt-dicas', 'Ainda ninguém contou como o trapalhão é. Pergunte às testemunhas: “Como era o trapalhão?”'));
     }
     for (const cat of dt.CATEGORIAS) {
       const linha = el('div', 'dt-cat', `<span class="dt-cat-nome">${cat.icone} ${cat.nome}</span>`);
@@ -936,7 +1179,7 @@ export function montar(area, ctl) {
     palco.append(linha);
     trocar(palco);
     if (venceu) ctl.som('apito');
-    else ctl.som('vupt');
+    else ctl.som('risada');
     const extra = { nivel: caso.nivel, modo: caso.modo, horas: est.tempo };
     if (venceu) Object.assign(extra, { cidades: [...caso.rota], pontos: moedas });
     ctl.fim(venceu ? 'vitoria' : 'derrota', venceu ? `Caso resolvido! +${moedas} moedas` : est.fim === 'tempo' ? 'O prazo acabou. Tente de novo!' : `${s.nome} escapou. Tente de novo!`, null, extra);
