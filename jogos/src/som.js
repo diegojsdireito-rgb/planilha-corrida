@@ -87,6 +87,45 @@ function ruido(c, inicio, dur, { vol = 0.25, freq = 2500 } = {}) {
   src.start(c.currentTime + inicio);
 }
 
+// Ruído com filtro passa-baixa que desliza (motor de avião, vento) e volume que cresce e some.
+function rumor(c, inicio, dur, { de = 300, ate = 1200, vol = 0.3, subida = 0.3 } = {}) {
+  const n = Math.floor(c.sampleRate * dur);
+  const buf = c.createBuffer(1, n, c.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+  const src = c.createBufferSource();
+  src.buffer = buf;
+  const f = c.createBiquadFilter();
+  f.type = 'lowpass';
+  const t0 = c.currentTime + inicio;
+  f.frequency.setValueAtTime(de, t0);
+  f.frequency.exponentialRampToValueAtTime(ate, t0 + dur);
+  const g = c.createGain();
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol, t0 + dur * subida);
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  src.connect(f).connect(g).connect(c.destination);
+  src.start(t0);
+}
+
+// Tom que passa por várias frequências (sirene, risada, pio de coruja).
+function curva(c, pontos, inicio, { tipo = 'sine', vol = 0.12 } = {}) {
+  const o = c.createOscillator();
+  const g = c.createGain();
+  const t0 = c.currentTime + inicio;
+  const fim = pontos[pontos.length - 1][0];
+  o.type = tipo;
+  o.frequency.setValueAtTime(pontos[0][1], t0);
+  for (const [t, f] of pontos.slice(1)) o.frequency.linearRampToValueAtTime(f, t0 + t);
+  g.gain.setValueAtTime(0.0001, t0);
+  g.gain.exponentialRampToValueAtTime(vol, t0 + 0.03);
+  g.gain.setValueAtTime(vol, t0 + Math.max(0.04, fim - 0.08));
+  g.gain.exponentialRampToValueAtTime(0.0001, t0 + fim);
+  o.connect(g).connect(c.destination);
+  o.start(t0);
+  o.stop(t0 + fim + 0.02);
+}
+
 const SONS = {
   clique: (c) => tom(c, 660, 0, 0.05, { tipo: 'triangle', vol: 0.08 }),
   mover: (c) => { tom(c, 420, 0, 0.09, { tipo: 'sine', vol: 0.2, ate: 300 }); ruido(c, 0, 0.03, { vol: 0.15, freq: 1800 }); },
@@ -146,6 +185,39 @@ const SONS = {
   chocolate: (c) => { tom(c, 220, 0, 0.25, { tipo: 'sine', vol: 0.2, ate: 150 }); ruido(c, 0.02, 0.12, { vol: 0.15, freq: 500 }); },
   corrente: (c) => { for (let k = 0; k < 3; k++) { tom(c, 2200 + k * 300, k * 0.05, 0.05, { tipo: 'square', vol: 0.035 }); ruido(c, k * 0.05, 0.03, { vol: 0.2, freq: 5000 }); } },
   caixa: (c) => { ruido(c, 0, 0.08, { vol: 0.3, freq: 1200 }); tom(c, 660, 0.03, 0.12, { tipo: 'triangle', vol: 0.12, ate: 990 }); },
+  // ---- Detetive pelo Mundo ----
+  // sirene de polícia subindo e descendo: o trapalhão fugindo
+  sirene: (c) => { const p = []; for (let k = 0; k <= 6; k++) p.push([k * 0.3, k % 2 ? 1250 : 700]); curva(c, p, 0, { tipo: 'square', vol: 0.045 }); curva(c, p.map(([t, f]) => [t, f * 1.5]), 0, { tipo: 'triangle', vol: 0.05 }); },
+  // turbina crescendo e o avião subindo
+  decolagem: (c) => { rumor(c, 0, 2.2, { de: 250, ate: 2600, vol: 0.32, subida: 0.6 }); tom(c, 110, 0, 2.2, { tipo: 'sawtooth', vol: 0.045, ate: 360 }); tom(c, 1800, 0.3, 1.8, { tipo: 'sine', vol: 0.025, ate: 3400 }); },
+  // turbina baixando, o pneu chiando na pista e o tranco das rodas
+  pouso: (c) => { rumor(c, 0, 1.6, { de: 2200, ate: 300, vol: 0.28, subida: 0.15 }); tom(c, 340, 0, 1.4, { tipo: 'sawtooth', vol: 0.04, ate: 110 }); ruido(c, 1.15, 0.28, { vol: 0.35, freq: 3800 }); ruido(c, 1.18, 0.12, { vol: 0.5, freq: 160 }); },
+  // carimbo batendo no passaporte
+  carimbo: (c) => { ruido(c, 0, 0.09, { vol: 0.6, freq: 180 }); tom(c, 150, 0, 0.12, { tipo: 'sine', vol: 0.25, ate: 70 }); ruido(c, 0.01, 0.05, { vol: 0.2, freq: 1800 }); },
+  // vinheta de plantão do jornal da TV
+  plantao: (c) => { [[0, 392], [0.18, 392], [0.36, 523], [0.62, 784]].forEach(([t, f], k) => { tom(c, f, t, k === 3 ? 0.55 : 0.15, { tipo: 'sawtooth', vol: 0.05 }); tom(c, f / 2, t, k === 3 ? 0.55 : 0.15, { tipo: 'square', vol: 0.04 }); }); ruido(c, 0.62, 0.3, { vol: 0.15, freq: 5000 }); },
+  // pio da Dona Coruja: uh-uh
+  coruja: (c) => { curva(c, [[0, 420], [0.12, 470], [0.26, 380]], 0, { vol: 0.2 }); curva(c, [[0, 400], [0.18, 450], [0.42, 340]], 0.34, { vol: 0.2 }); },
+  // balão novo na conversa
+  balao: (c) => { tom(c, 620, 0, 0.07, { tipo: 'sine', vol: 0.14, ate: 1100 }); ruido(c, 0, 0.03, { vol: 0.12, freq: 3000 }); },
+  // os três pontinhos de "digitando"
+  digitando: (c) => [0, 0.09, 0.18].forEach((t) => tom(c, 1500, t, 0.035, { tipo: 'sine', vol: 0.07 })),
+  // pista anotada: brilhinho de lupa
+  pista: (c) => { [1047, 1319, 1568, 2093].forEach((f, k) => tom(c, f, k * 0.05, 0.18, { tipo: 'sine', vol: 0.09 })); ruido(c, 0, 0.2, { vol: 0.08, freq: 7000 }); },
+  // ninguém viu nada: "hum…" desanimado
+  nada: (c) => { curva(c, [[0, 330], [0.25, 300], [0.5, 250]], 0, { tipo: 'triangle', vol: 0.12 }); },
+  // passos apressados de quem corre
+  passos: (c) => { for (let k = 0; k < 6; k++) { ruido(c, k * 0.11, 0.05, { vol: 0.45, freq: k % 2 ? 260 : 340 }); } },
+  // risada de trapalhão: rá, rá, rá!
+  risada: (c) => [0, 0.2, 0.4].forEach((t, k) => { curva(c, [[0, 520 - k * 50], [0.12, 380 - k * 50]], t, { tipo: 'sawtooth', vol: 0.11 }); ruido(c, t, 0.06, { vol: 0.12, freq: 1200 }); }),
+  // capanga atrapalhando: quém-quém do pato de chapéu
+  capanga: (c) => [0, 0.2].forEach((t) => { curva(c, [[0, 700], [0.1, 520], [0.16, 480]], t, { tipo: 'sawtooth', vol: 0.06 }); ruido(c, t, 0.12, { vol: 0.15, freq: 900 }); }),
+  // suspense: notas graves tremendo
+  suspense: (c) => { [[0, 98], [0.5, 104], [1.0, 98], [1.5, 117]].forEach(([t, f]) => tom(c, f, t, 0.45, { tipo: 'triangle', vol: 0.18 })); tom(c, 196, 1.5, 0.6, { tipo: 'sine', vol: 0.06, ate: 185 }); },
+  // portinhola da jaula fechando
+  jaula: (c) => { ruido(c, 0, 0.15, { vol: 0.4, freq: 2500 }); [1180, 1770, 2360].forEach((f) => tom(c, f, 0, 0.6, { tipo: 'triangle', vol: 0.05, ate: f * 0.98 })); ruido(c, 0.02, 0.1, { vol: 0.4, freq: 200 }); },
+  // jornal girando e parando na mesa
+  jornal: (c) => { rumor(c, 0, 0.6, { de: 1500, ate: 5000, vol: 0.18, subida: 0.5 }); ruido(c, 0.62, 0.12, { vol: 0.35, freq: 900 }); },
   premio: (c) => [784, 988, 1175, 1568, 1976].forEach((f, k) => tom(c, f, k * 0.07, 0.18, { tipo: 'triangle', vol: 0.14 })),
   acerto: (c) => tom(c, 1046, 0, 0.12, { tipo: 'sine', vol: 0.12 }),
   erro: (c) => tom(c, 180, 0, 0.22, { tipo: 'sawtooth', vol: 0.07, ate: 120 }),

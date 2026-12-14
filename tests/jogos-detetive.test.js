@@ -51,8 +51,8 @@ test('filtro do caderno e mandado', () => {
 });
 
 test('dados das cidades: completos, sem repetição e com pistas suficientes', () => {
-  assert.equal(dt.CIDADES.brasil.length, 27, 'as 26 capitais e Brasília');
-  assert.ok(dt.CIDADES.mundo.length >= 25);
+  assert.ok(dt.CIDADES.brasil.length >= 40, 'as 27 capitais e mais cidades famosas');
+  assert.ok(dt.CIDADES.mundo.length >= 45);
   for (const m of MODOS) {
     const ids = new Set(); const nomes = new Set();
     for (const c of dt.CIDADES[m]) {
@@ -65,7 +65,8 @@ test('dados das cidades: completos, sem repetição e com pistas suficientes', (
       if (m === 'mundo') assert.ok(c.pais && c.bandeira);
       else assert.match(c.uf, /^[A-Z]{2}$/);
     }
-    assert.equal(new Set(dt.CIDADES.brasil.map((c) => c.uf)).size, 27, 'um estado por capital');
+    // As 27 primeiras são as capitais, uma por estado (e o DF).
+    assert.equal(new Set(dt.CIDADES.brasil.slice(0, 27).map((c) => c.uf)).size, 27, 'um estado por capital');
   }
   // As pistas de uma cidade não podem citar o nome de outra cidade do mesmo modo
   // (senão a pista apontaria para o lugar errado).
@@ -357,4 +358,179 @@ test('capanga gasta 1 hora e pode acabar o prazo', () => {
     assert.ok(antes >= 0);
   }
   assert.ok(achou, 'achou um caso com capanga na chegada');
+});
+
+// ---------- Cidades novas ----------
+
+const CAPITAIS_MUNDO = new Set(['roma', 'madri', 'londres', 'toquio']);
+const ESTADOS = { PR: /Paraná|paranaense/, MG: /Minas Gerais|[Mm]ineir/, RS: /Rio Grande do Sul|gaúch/, MS: /Mato Grosso do Sul|sul-mato-grossense/,
+  PE: /Pernambuco|pernambucan/, PB: /Paraíba|paraiban/, AM: /estado do Amazonas|amazonense|capital do Amazonas/, BA: /Bahia|baian/, SC: /Santa Catarina|catarinense/,
+  SP: /paulista/, RJ: /fluminense/ };
+const PAISES = { 'Itália': /Itália|italian/, Espanha: /Espanha|espanhol/, 'Estados Unidos': /Estados Unidos|americano|EUA/, 'Japão': /Japão|japonês|japonesa/ };
+
+test('cidades novas: as famosas que não são capitais e as do mundo, com dados certinhos', () => {
+  const br = dt.CIDADES.brasil.map((c) => c.id);
+  for (const id of ['foz', 'ouropreto', 'gramado', 'paraty', 'bonito', 'petropolis', 'noronha', 'santos', 'campina', 'caruaru', 'parintins', 'portoseguro', 'blumenau', 'lencois', 'holambra']) assert.ok(br.includes(id), id);
+  const mu = dt.CIDADES.mundo.map((c) => c.id);
+  for (const id of ['veneza', 'madri', 'viena', 'praga', 'bangkok', 'seul', 'singapura', 'havana', 'bogota', 'saofrancisco', 'losangeles', 'marrakech', 'panama', 'edimburgo', 'dublin', 'copenhague', 'oslo', 'kyoto', 'kualalumpur', 'quito']) assert.ok(mu.includes(id), id);
+  // Coordenadas no lugar certo do mapa (conferência grossa).
+  const perto = (m, id, lon, lat) => { const c = dt.cidade(m, id); assert.ok(Math.abs(c.lon - lon) < 1.5 && Math.abs(c.lat - lat) < 1.5, `${id}: ${c.lon}, ${c.lat}`); };
+  perto('brasil', 'foz', -54.6, -25.5); perto('brasil', 'noronha', -32.4, -3.9); perto('brasil', 'parintins', -56.7, -2.6); perto('brasil', 'gramado', -50.9, -29.4);
+  perto('mundo', 'singapura', 103.8, 1.3); perto('mundo', 'quito', -78.5, -0.2); perto('mundo', 'havana', -82.4, 23.1); perto('mundo', 'oslo', 10.8, 59.9); perto('mundo', 'saofrancisco', -122.4, 37.8);
+  assert.match(dt.MODOS.brasil.descricao, /27 capitais/);
+  assert.match(dt.MODOS.mundo.descricao, new RegExp(`^${dt.CIDADES.mundo.length} `));
+  // Todas do Brasil dentro do mapa do Brasil (mais ou menos).
+  for (const c of dt.CIDADES.brasil) assert.ok(c.lon > -74.5 && c.lon < -32 && c.lat > -34 && c.lat < 5.5, c.id);
+});
+
+test('cidades do mesmo estado ou país: pistas de adivinhar que não servem para as duas', () => {
+  const todas = [...dt.CIDADES.brasil.map((c) => ({ m: 'brasil', c, grupo: c.uf })), ...dt.CIDADES.mundo.map((c) => ({ m: 'mundo', c, grupo: c.pais }))];
+  const capitalBr = new Set(dt.CIDADES.brasil.slice(0, 27).map((c) => c.id));
+  for (const { m, c, grupo } of todas) {
+    const irmas = todas.filter((o) => o.m === m && o.grupo === grupo && o.c !== c);
+    for (const t of c.indiretas) {
+      // Bandeira e dinheiro são do país (ou do estado) inteiro: não servem quando há duas cidades dele.
+      if (irmas.length) assert.ok(!/bandeira|dinheiro|trocou|\beuros?\b|dólar|\blibras?\b|\bienes?\b/.test(t), `${c.id}: "${t}"`);
+      // O euro é de muitos países: nunca serve de pista.
+      assert.ok(!/\beuro\b/.test(t), `${c.id}: "${t}"`);
+      // Falar do estado ou do país só vale para a capital, dizendo “capital”.
+      const re = m === 'brasil' ? ESTADOS[grupo] : PAISES[grupo];
+      if (irmas.length && re && re.test(t)) {
+        const ehCapital = m === 'brasil' ? capitalBr.has(c.id) : CAPITAIS_MUNDO.has(c.id);
+        assert.ok(ehCapital && /capital/.test(t), `${m}/${c.id} fala do estado/país sem ser a capital: "${t}"`);
+      }
+    }
+  }
+});
+
+test('as pistas não repetem a mesma frase em duas cidades', () => {
+  for (const m of MODOS) {
+    const vistas = new Map();
+    for (const c of dt.CIDADES[m]) for (const t of [...c.diretas, ...c.indiretas]) {
+      assert.ok(!vistas.has(t), `${m}: "${t}" em ${c.id} e ${vistas.get(t)}`);
+      vistas.set(t, c.id);
+    }
+  }
+});
+
+// ---------- A conversa com as testemunhas ----------
+
+test('conversa: cada pergunta revela exatamente o que o lugar entrega', () => {
+  for (const m of MODOS) for (const nivel of NIVEIS) for (let s = 1; s <= 25; s++) {
+    const caso = dt.gerarCaso(m, nivel, dt.semente(s + 4000));
+    const est = dt.novoEstado(caso);
+    for (let i = 0; i < caso.rota.length - 1; i++) {
+      for (let k = 0; k < 3; k++) {
+        const f = dt.investigar(caso, est, k);
+        assert.deepEqual(dt.perguntasFeitas(est, k), [], 'a conversa começa sem perguntas');
+        const ab = dt.abertura(caso, est, k);
+        assert.ok(ab.eu && ab.testemunha);
+        const r = Object.fromEntries(dt.PERGUNTAS.map((p) => [p.id, dt.perguntar(caso, est, k, p.id)]));
+        assert.equal(r.viu.revela, null);
+        assert.equal(r.tchau.revela, null);
+        assert.ok(r.viu.falas.length >= 1 && r.viu.humor === 'sim', 'na cidade certa, a testemunha viu');
+        const reveladas = [r.destino.revela, r.como.revela].filter(Boolean);
+        assert.equal(reveladas.length, 1, 'cada lugar entrega uma coisa só');
+        const p = reveladas[0];
+        assert.equal(p.tipo, f.tipo);
+        assert.equal(p.texto, f.texto);
+        if (f.tipo === 'destino') { assert.ok(r.destino.revela); assert.equal(r.como.revela, null); assert.ok(r.destino.falas.includes(f.texto)); }
+        else { assert.ok(r.como.revela); assert.equal(r.destino.revela, null); assert.equal(p.cat, f.cat); assert.equal(p.valor, f.valor); assert.ok(r.como.falas.includes(f.texto)); }
+        // A pista só aparece na resposta da pergunta certa.
+        for (const id of ['viu', 'tchau', f.tipo === 'destino' ? 'como' : 'destino']) assert.ok(!r[id].falas.includes(f.texto), id);
+        assert.deepEqual(dt.perguntasFeitas(est, k), ['viu', 'destino', 'como', 'tchau']);
+        if (f.tipo === 'traco') dt.anotar(est, f.cat, f.valor);
+      }
+      assert.equal(dt.revelacoesAqui(caso, est).length, 3);
+      dt.viajar(caso, est, caso.rota[i + 1]);
+    }
+    // Na cidade final: “está por perto”, sem pista nova.
+    const outro = [0, 1, 2].find((k) => k !== caso.final.escondido);
+    dt.investigar(caso, est, outro);
+    for (const p of dt.PERGUNTAS) { const r = dt.perguntar(caso, est, outro, p.id); assert.equal(r.revela, null); if (p.id !== 'tchau') assert.equal(r.humor, 'perto'); }
+  }
+});
+
+test('conversa: na cidade errada ninguém revela nada', () => {
+  const pistas = new Set([...dt.CIDADES.brasil, ...dt.CIDADES.mundo].flatMap((c) => [...c.diretas, ...c.indiretas].flatMap((t) => [dt.comPronome(t, 'ele'), dt.comPronome(t, 'ela')])));
+  const tracos = new Set(Object.values(dt.VALORES).flat().flatMap((v) => [v.direta, v.indireta].flatMap((t) => [dt.comPronome(t, 'ele'), dt.comPronome(t, 'ela')])));
+  for (let s = 1; s <= 40; s++) {
+    const caso = dt.gerarCaso(s % 2 ? 'brasil' : 'mundo', 'medio', dt.semente(s + 5000));
+    const est = dt.novoEstado(caso);
+    const errada = caso.paradas[0].opcoes.find((id) => id !== caso.rota[1]);
+    dt.viajar(caso, est, errada);
+    for (let k = 0; k < 3; k++) {
+      assert.equal(dt.perguntar(caso, est, k, 'viu'), null, 'antes de entrar no lugar não dá para perguntar');
+      dt.investigar(caso, est, k);
+      for (const p of dt.PERGUNTAS) {
+        const r = dt.perguntar(caso, est, k, p.id);
+        assert.equal(r.revela, null);
+        assert.equal(r.humor, 'nada');
+        for (const t of r.falas) assert.ok(!pistas.has(t) && !tracos.has(t), t);
+      }
+    }
+    assert.deepEqual(dt.revelacoesAqui(caso, est), []);
+  }
+});
+
+test('conversa: perguntar não gasta tempo, e o caderno só mostra o que foi perguntado', () => {
+  let testou = false;
+  for (let s = 1; s <= 30 && !testou; s++) {
+    const caso = dt.gerarCaso('brasil', 'facil', dt.semente(s + 6000));
+    const est = dt.novoEstado(caso);
+    const k = caso.paradas[0].lugares.findIndex((l) => l.tipo === 'traco');
+    const antes = est.tempo;
+    const f = dt.investigar(caso, est, k);
+    if (f.evento) continue; // sem capanga no meio, para contar as horas certinho
+    testou = true;
+    assert.equal(est.tempo, antes + dt.HORAS.investigar);
+    assert.deepEqual(dt.tracosDescobertos(caso, est), [], 'entrou, mas ainda não perguntou como era');
+    dt.perguntar(caso, est, k, 'viu');
+    dt.perguntar(caso, est, k, 'destino');
+    assert.deepEqual(dt.tracosDescobertos(caso, est), []);
+    dt.perguntar(caso, est, k, 'como');
+    dt.perguntar(caso, est, k, 'como');
+    assert.deepEqual(dt.tracosDescobertos(caso, est), [{ cat: f.cat, valor: f.valor, texto: f.texto }]);
+    assert.deepEqual(dt.perguntasFeitas(est, k), ['viu', 'destino', 'como'], 'sem repetir');
+    assert.equal(est.tempo, antes + dt.HORAS.investigar, 'conversar não gasta tempo');
+    dt.investigar(caso, est, k);
+    assert.deepEqual(dt.perguntasFeitas(est, k), ['viu', 'destino', 'como'], 'voltar ao lugar mantém a conversa');
+    assert.equal(dt.perguntar(caso, est, k, 'dança'), null, 'pergunta que não existe');
+  }
+  assert.ok(testou);
+});
+
+test('conversa: salvamento antigo (v:1, sem `ouvidas`) continua funcionando', () => {
+  const caso = dt.gerarCaso('mundo', 'medio', dt.semente(321));
+  const est = dt.novoEstado(caso);
+  for (let k = 0; k < 3; k++) dt.investigar(caso, est, k);
+  const antigo = JSON.parse(JSON.stringify(est));
+  delete antigo.ouvidas;
+  const tr = caso.paradas[0].lugares.filter((l) => l.tipo === 'traco');
+  assert.equal(dt.tracosDescobertos(caso, antigo).length, tr.length, 'no jogo antigo, entrar no lugar já contava');
+  assert.equal(dt.revelacoesAqui(caso, antigo).length, 3);
+  assert.deepEqual(dt.perguntasFeitas(antigo, 0), []);
+  const r = dt.perguntar(caso, antigo, 0, 'destino');
+  assert.ok(r);
+  assert.deepEqual(antigo.ouvidas, { [`${caso.rota[0]}:0`]: ['destino'] });
+});
+
+test('conversa: frases variadas, mas sempre iguais para a mesma partida', () => {
+  const frases = { viu: new Set(), destino: new Set(), como: new Set(), oi: new Set() };
+  for (let s = 1; s <= 30; s++) {
+    const caso = dt.gerarCaso('mundo', 'medio', dt.semente(s + 8000));
+    const est = dt.novoEstado(caso);
+    for (let k = 0; k < 3; k++) {
+      dt.investigar(caso, est, k);
+      const a = dt.resposta(caso, est, k, 'viu');
+      assert.deepEqual(a, dt.resposta(caso, est, k, 'viu'));
+      assert.deepEqual(a, dt.resposta(JSON.parse(JSON.stringify(caso)), est, k, 'viu'));
+      frases.viu.add(a.falas[0]);
+      frases.oi.add(dt.abertura(caso, est, k).eu);
+      const d = dt.resposta(caso, est, k, 'destino'); if (d.revela) frases.destino.add(d.falas[0]);
+      const c = dt.resposta(caso, est, k, 'como'); if (c.revela) frases.como.add(c.falas[0]);
+    }
+  }
+  assert.ok(frases.viu.size >= 4 && frases.destino.size >= 3 && frases.como.size >= 3 && frases.oi.size >= 3, JSON.stringify(Object.fromEntries(Object.entries(frases).map(([k, v]) => [k, v.size]))));
+  for (const t of frases.viu) assert.ok(!/\{/.test(t), 'pronome trocado');
 });
