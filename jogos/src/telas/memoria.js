@@ -132,7 +132,7 @@ export function figura(id) {
   const svg = (corpo) => `<svg viewBox="0 0 100 100" aria-hidden="true">${corpo}</svg>`;
   if (/^d\d+$/.test(id)) return svg(DOCES[Number(id.slice(1))]);
   if (/^p\d+$/.test(id)) return miniatura(PERSONAGENS[Number(id.slice(1))]);
-  if (/^r\d+$/.test(id)) return retrato({ ...RETRATOS[Number(id.slice(1))], sorriso: 'feliz' });
+  if (/^r\d+$/.test(id)) return retrato({ ...RETRATOS[Number(id.slice(1))], sorriso: 'feliz', vetor: true });
   return svg(BICHOS[id] ?? COISAS[id] ?? '');
 }
 const NOMES = {
