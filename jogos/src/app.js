@@ -32,6 +32,9 @@ import * as telaForca from './telas/forca.js';
 import * as telaNumeros from './telas/numeros.js';
 import { DESENHOS } from './pintar-desenhos.js';
 import { retrato } from './personagem.js';
+import { ROSTOS } from './menina-arte.js';
+// figura do jogador: emoji ou a ilustração da menina
+const figura = (a) => (a === 'menina' ? `<img class="avatar-img" src="${ROSTOS.feliz}" alt="A menina">` : a);
 
 const app = document.getElementById('app');
 const NIVEIS = [['facil', 'Fácil'], ['medio', 'Médio'], ['dificil', 'Difícil']];
@@ -248,14 +251,15 @@ function inicio() {
   document.title = 'Mesa de Jogos';
 
   const topo = el('header', 'banner');
-  const textos = el('div', '', '<p class="sobre">Você contra o robô</p><h1>Mesa de Jogos</h1>');
+  const textos = el('div', 'banner-textos', '<p class="sobre">Você contra o robô</p><h1>Mesa de Jogos</h1>');
   const eu = perfilAtual();
-  const chip = el('button', 'chip-perfil', `<span class="avatar-perfil">${eu.avatar}</span><span><small>Jogando agora</small><b></b></span><span class="troca">Trocar</span>`);
+  const chip = el('button', 'chip-perfil', `<span class="avatar-perfil">${figura(eu.avatar)}</span><span><small>Jogando agora</small><b></b></span><span class="troca">Trocar</span>`);
   chip.querySelector('b').textContent = eu.nome;
   chip.setAttribute('aria-label', `Jogador: ${eu.nome}. Trocar de jogador`);
   chip.onclick = () => { tocar('clique'); irPara('#jogadores'); };
   textos.append(chip);
-  topo.append(textos, botaoSom());
+  const menina = el('div', 'banner-menina', `<img src="${ROSTOS.alegre}" alt="">`);
+  topo.append(menina, textos, botaoSom());
   app.append(topo);
 
   app.append(el('p', 'rotulo', 'Nível do robô'), seletorNivel());
@@ -341,7 +345,7 @@ function telaJogadores({ abertura = false } = {}) {
     for (const p of listaDePerfis()) {
       const r = resumoDoPerfil(p.id);
       const b = el('button', `cartao-jogador${p.id === atual ? ' atual' : ''}`,
-        `<span class="avatar-grande">${p.avatar}</span><strong></strong><small>${r.partidas} ${r.partidas === 1 ? 'partida' : 'partidas'} · ${r.moedas.toLocaleString('pt-BR')} 🪙</small>${p.id === atual ? '<span class="selo">jogando</span>' : ''}${editando ? '<span class="lapis">✏️</span>' : ''}`);
+        `<span class="avatar-grande">${figura(p.avatar)}</span><strong></strong><small>${r.partidas} ${r.partidas === 1 ? 'partida' : 'partidas'} · ${r.moedas.toLocaleString('pt-BR')} 🪙</small>${p.id === atual ? '<span class="selo">jogando</span>' : ''}${editando ? '<span class="lapis">✏️</span>' : ''}`);
       b.querySelector('strong').textContent = p.nome;
       b.onclick = () => (editando ? formulario(p) : escolher(p.id));
       grade.append(b);
@@ -369,7 +373,7 @@ function telaJogadores({ abertura = false } = {}) {
     form.innerHTML = `
       <label class="campo"><span>Nome</span><input name="nome" maxlength="20" autocomplete="off" placeholder="Ex.: Ana"></label>
       <span class="rot-avatar">Figura</span>
-      <div class="avatares">${AVATARES.map((a) => `<button type="button" data-avatar="${a}" aria-pressed="${a === avatar}">${a}</button>`).join('')}</div>
+      <div class="avatares">${AVATARES.map((a) => `<button type="button" data-avatar="${a}" aria-pressed="${a === avatar}">${figura(a)}</button>`).join('')}</div>
       <p class="aviso-copia" role="status"></p>
       <div class="acoes-solo"><button class="botao" type="submit">${perfil ? 'Salvar' : 'Criar e jogar'}</button></div>`;
     const campo = form.querySelector('input');

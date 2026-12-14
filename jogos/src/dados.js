@@ -6,7 +6,8 @@ const CHAVE = 'mesa-de-jogos';
 const PERFIS = `${CHAVE}:perfis`;
 const LIMITE_HISTORICO = 2000;
 export const LIMITE_PERFIS = 8;
-export const AVATARES = ['👧', '👦', '👩', '👨', '🧒', '👵', '👴', '🐱', '🐶', '🦄', '🦖', '⭐'];
+// 'menina' é a ilustração da personagem (camiseta 91); os demais são emojis
+export const AVATARES = ['menina', '👧', '👦', '👩', '👨', '🧒', '👵', '👴', '🐱', '🐶', '🦄', '🦖', '⭐'];
 
 function ler(chave) {
   try { return JSON.parse(localStorage.getItem(chave)); } catch { return null; }
@@ -34,7 +35,7 @@ function lerPerfis() {
     const lista = r.lista.filter((p) => p && typeof p.id === 'string');
     if (lista.length) return { atual: lista.some((p) => p.id === r.atual) ? r.atual : lista[0].id, lista };
   }
-  return { atual: 'p1', lista: [{ id: 'p1', nome: 'Jogador 1', avatar: '🙂' }] };
+  return { atual: 'p1', lista: [{ id: 'p1', nome: 'Jogador 1', avatar: 'menina' }] };
 }
 const registro = lerPerfis();
 

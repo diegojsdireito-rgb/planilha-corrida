@@ -1119,7 +1119,7 @@ export function montar(area, ctl) {
     let corpo = '';
     if (aba === 'visual') {
       corpo = `
-        <div class="retrato">${retrato({ ...prefs.personagem, estilo: prefs.carteira.estilo })}</div>
+        <div class="retrato">${retrato({ ...prefs.personagem, estilo: prefs.carteira.estilo, vetor: true })}</div>
         <div class="escolha"><span>Pele</span>${PELES.map((cor_, k) => `<button class="amostra${prefs.personagem.pele === k ? ' sel' : ''}" data-pele="${k}" style="background:${cor_}" aria-label="Tom de pele ${k + 1}"></button>`).join('')}</div>
         <div class="escolha"><span>Roupa</span>${ROUPAS.map((cor_, k) => `<button class="amostra${prefs.personagem.roupa === k ? ' sel' : ''}" data-roupa="${k}" style="background:${cor_}" aria-label="Cor da roupa ${k + 1}"></button>`).join('')}</div>
         <small class="equipado">${loja.ESTILOS.find((e) => e.id === c.estilo)?.icone ?? ''} Estilo ${loja.ESTILOS.find((e) => e.id === c.estilo)?.nome ?? ''}: troque na Loja</small>
@@ -1135,7 +1135,7 @@ export function montar(area, ctl) {
           const tem = c.estilos.includes(it.id);
           const usando = c.estilo === it.id;
           const botao = usando ? '<span class="usando">Vestindo</span>' : tem ? `<button class="botao secundario" data-vestir="${it.id}">Vestir</button>` : `<button class="botao" data-estilo="${it.id}" ${c.moedas < it.preco ? 'disabled' : ''}>🪙 ${fmt(it.preco)}</button>`;
-          return `<div class="item-loja"><span class="retrato-mini">${retrato({ ...prefs.personagem, estilo: it.id })}</span><div><b>${it.icone} ${it.nome}</b><small>${it.texto}</small></div>${botao}</div>`;
+          return `<div class="item-loja"><span class="retrato-mini">${retrato({ ...prefs.personagem, estilo: it.id, vetor: true })}</span><div><b>${it.icone} ${it.nome}</b><small>${it.texto}</small></div>${botao}</div>`;
         }).join('')}
         <h4>Skates</h4>
         ${loja.SKATES_LOJA.map((it) => {

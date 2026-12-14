@@ -47,8 +47,8 @@ const florzinha = (x, y, cor) => `<g transform="translate(${x} ${y})">${[0, 72, 
 const passaro = (x, y, s = 1, cor = '#3a2d4f') => `<path transform="translate(${x} ${y}) scale(${s})" d="M-12 0 Q-6 -8 0 0 Q6 -8 12 0" fill="none" stroke="${cor}" stroke-width="2.6" stroke-linecap="round"/>`;
 
 function cenaParque() {
-  const p1 = embutir(retrato({ pele: 1, roupa: 0, estilo: 'moletom', sorriso: 'feliz' }), 40, 186, 120);
-  const p2 = embutir(retrato({ pele: 3, roupa: 2, estilo: 'street', sorriso: 'uau' }), 250, 196, 112);
+  const p1 = embutir(retrato({ pele: 1, roupa: 0, estilo: 'moletom', sorriso: 'feliz', vetor: true }), 40, 186, 120);
+  const p2 = embutir(retrato({ pele: 3, roupa: 2, estilo: 'street', sorriso: 'uau', vetor: true }), 250, 196, 112);
   const p3 = embutir(miniatura(PERSONAGENS.find((p) => p.id === 'maya')), 160, 214, 86);
   return `<defs><linearGradient id="ceu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#6ec6ff"/><stop offset="1" stop-color="#d9f1ff"/></linearGradient></defs>
     <rect width="400" height="400" fill="url(#ceu)"/>

@@ -1,6 +1,8 @@
 // A personagem dos jogos de ação: uma menina de uns 7 ou 8 anos, de cabelo castanho-escuro,
 // comprido e ondulado, repartido no meio, brincos de argola e moletom com estrelas.
 // Tom de pele e cor da roupa são escolhidos pela pessoa.
+import { ROSTOS } from './menina-arte.js';
+
 // O volume vem de luz e sombra: a luz vem do alto, à esquerda.
 
 export const PELES = ['#f6d3b3', '#e8b48a', '#c68a5e', '#8d5a3b'];
@@ -82,7 +84,25 @@ function chapeuDoRetrato(estilo, cor) {
 }
 
 // ---------- Retrato de frente (SVG, viewBox 0 0 100 100) ----------
-export function retrato({ pele = 1, roupa = 0, sorriso = 'feliz', estilo = 'esportiva' } = {}) {
+// Por padrão é a ilustração da menina (camiseta 91), com a expressão pedida
+// ('feliz', 'alegre', 'rindo', 'uau' ou 'brava'). Com { vetor: true } sai o desenho
+// em vetor, que muda com o tom de pele, a cor e o estilo da roupa (loja, outros personagens).
+export function retrato(opcoes = {}) {
+  if (!opcoes.vetor) return retratoIlustrado(opcoes.sorriso);
+  return retratoVetor(opcoes);
+}
+
+export function retratoIlustrado(sorriso = 'feliz') {
+  const k = ++serie;
+  const img = ROSTOS[sorriso] ?? ROSTOS.feliz;
+  return `<svg viewBox="0 0 100 100" xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" role="img" aria-label="A menina de cabelo castanho comprido e camiseta 91">
+  <defs><clipPath id="rosto-${k}"><rect x="2" y="2" width="96" height="96" rx="26"/></clipPath></defs>
+  <image href="${img}" xlink:href="${img}" x="2" y="2" width="96" height="96" preserveAspectRatio="xMidYMid slice" clip-path="url(#rosto-${k})"/>
+  <rect x="2" y="2" width="96" height="96" rx="26" fill="none" stroke="#fff" stroke-width="3"/>
+</svg>`;
+}
+
+function retratoVetor({ pele = 1, roupa = 0, sorriso = 'feliz', estilo = 'esportiva' } = {}) {
   const tom = PELES[pele] ?? PELES[1];
   const cor = ROUPAS[roupa] ?? ROUPAS[0];
   const k = ++serie;

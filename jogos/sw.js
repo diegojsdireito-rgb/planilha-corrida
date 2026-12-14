@@ -62,6 +62,7 @@ const ARQUIVOS = [
   'src/mahjong.js',
   'src/mancala.js',
   'src/memoria.js',
+  'src/menina-arte.js',
   'src/mundo3d.js',
   'src/numeros.js',
   'src/paciencia.js',
