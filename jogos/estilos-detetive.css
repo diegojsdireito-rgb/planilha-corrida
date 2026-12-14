@@ -553,3 +553,10 @@
   .dt-digitando i { opacity: .8; }
   .dt-nv-tempo { display: none; }
 }
+
+/* conversa automática: só o botão de voltar, no fim, pede um toque */
+.dt-linha-botoes[hidden] { display: none; }
+.dt-pular-conversa { justify-self: center; padding: 6px 14px; font-size: 13px; }
+.dt-sair-pronto { animation: dt-chama 1s ease-in-out 3 alternate; }
+@keyframes dt-chama { to { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .dt-sair-pronto { animation: none; } }
