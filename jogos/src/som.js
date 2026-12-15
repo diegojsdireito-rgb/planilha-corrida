@@ -240,6 +240,37 @@ const SONS = {
   vitoria: (c) => [523, 659, 784, 1046].forEach((f, k) => tom(c, f, k * 0.11, k === 3 ? 0.45 : 0.14, { tipo: 'triangle', vol: 0.2 })),
   derrota: (c) => [392, 330, 262].forEach((f, k) => tom(c, f, k * 0.16, k === 2 ? 0.5 : 0.18, { tipo: 'triangle', vol: 0.18 })),
   empate: (c) => { tom(c, 523, 0, 0.18, { tipo: 'triangle' }); tom(c, 523, 0.2, 0.3, { tipo: 'triangle' }); },
+  // ---------- Guerra dos Castelos ----------
+  // tiro de canhão: estouro grave com um "pum" que desce
+  canhao: (c) => { ruido(c, 0, 0.35, { vol: 0.55, freq: 220 }); tom(c, 140, 0, 0.4, { tipo: 'sine', vol: 0.32, ate: 45 }); ruido(c, 0, 0.08, { vol: 0.3, freq: 1600 }); rumor(c, 0.05, 0.7, { de: 900, ate: 200, vol: 0.12, subida: 0.15 }); },
+  // assobio da bola voando: fiuuu descendo
+  assobio: (c) => { curva(c, [[0, 1700], [0.5, 1500], [1.3, 900]], 0.08, { vol: 0.035 }); rumor(c, 0.05, 1.3, { de: 1800, ate: 700, vol: 0.06, subida: 0.4 }); },
+  // bola batendo no castelo e tijolos caindo
+  impacto: (c) => { ruido(c, 0, 0.3, { vol: 0.55, freq: 380 }); tom(c, 110, 0, 0.25, { tipo: 'sine', vol: 0.28, ate: 55 }); for (let k = 0; k < 4; k++) ruido(c, 0.08 + k * 0.07 + Math.random() * 0.04, 0.06, { vol: 0.25, freq: 900 + Math.random() * 900 }); },
+  baque: (c) => { ruido(c, 0, 0.22, { vol: 0.4, freq: 200 }); tom(c, 90, 0, 0.2, { tipo: 'sine', vol: 0.22, ate: 50 }); },
+  tijolos: (c) => { for (let k = 0; k < 3; k++) ruido(c, k * 0.05 + Math.random() * 0.03, 0.07, { vol: 0.22, freq: 700 + Math.random() * 1100 }); tom(c, 180 + Math.random() * 60, 0, 0.08, { tipo: 'triangle', vol: 0.06, ate: 120 }); },
+  tijolinho: (c) => ruido(c, 0, 0.05, { vol: 0.13, freq: 1200 + Math.random() * 1500 }),
+  // muita coisa caindo junto: estrondo comprido
+  desmorona: (c) => { rumor(c, 0, 1.4, { de: 160, ate: 520, vol: 0.32, subida: 0.15 }); for (let k = 0; k < 9; k++) ruido(c, 0.05 + k * 0.12 + Math.random() * 0.06, 0.08, { vol: 0.2, freq: 500 + Math.random() * 1400 }); },
+  // a coroa caindo: plim-plim descendo e um tlim no fim
+  coroa: (c) => { [1568, 1319, 1175, 988, 784].forEach((f, k) => tom(c, f, k * 0.08, 0.16, { tipo: 'triangle', vol: 0.12 })); tom(c, 2093, 0.5, 0.5, { tipo: 'sine', vol: 0.1 }); tom(c, 3136, 0.52, 0.35, { tipo: 'sine', vol: 0.04 }); },
+  // fanfarra de trompete da vitória
+  'fanfarra-castelo': (c) => {
+    [[0, 392, 0.12], [0.14, 392, 0.12], [0.28, 523, 0.18], [0.5, 659, 0.12], [0.64, 523, 0.12], [0.78, 659, 0.12], [0.92, 784, 0.55]].forEach(([t, f, d]) => {
+      tom(c, f, t, d, { tipo: 'sawtooth', vol: 0.06 }); tom(c, f * 2, t, d, { tipo: 'square', vol: 0.025 }); tom(c, f / 2, t, d, { tipo: 'triangle', vol: 0.08 });
+    });
+    ruido(c, 0.92, 0.5, { vol: 0.1, freq: 6000 });
+  },
+  // rajada de vento forte
+  ventania: (c) => { rumor(c, 0, 1.8, { de: 300, ate: 1100, vol: 0.2, subida: 0.45 }); curva(c, [[0, 400], [0.8, 700], [1.6, 380]], 0.1, { vol: 0.025 }); },
+  // bola de fogo estourando
+  fogo: (c) => { ruido(c, 0, 0.5, { vol: 0.6, freq: 300 }); rumor(c, 0, 0.9, { de: 2000, ate: 250, vol: 0.25, subida: 0.08 }); for (let k = 0; k < 6; k++) ruido(c, 0.1 + k * 0.08 + Math.random() * 0.05, 0.03, { vol: 0.2, freq: 3000 + Math.random() * 2000 }); },
+  // bomba de tinta: splash molhado e um boing
+  tinta: (c) => { ruido(c, 0, 0.25, { vol: 0.45, freq: 700 }); rumor(c, 0, 0.4, { de: 2500, ate: 300, vol: 0.2, subida: 0.1 }); curva(c, [[0, 300], [0.12, 620], [0.3, 380]], 0.12, { tipo: 'triangle', vol: 0.12 }); },
+  // a tripla se dividindo no ar
+  dividir: (c) => [880, 1175, 1568].forEach((f, k) => tom(c, f, k * 0.05, 0.1, { tipo: 'triangle', vol: 0.1 })),
+  // guardinhas assustados: ui-ui!
+  esconder: (c) => { curva(c, [[0, 900], [0.08, 1400], [0.16, 1100]], 0, { tipo: 'triangle', vol: 0.07 }); curva(c, [[0, 1000], [0.08, 1500], [0.16, 1200]], 0.2, { tipo: 'triangle', vol: 0.06 }); },
 };
 
 export function tocar(nome) {
