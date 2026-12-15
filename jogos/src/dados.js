@@ -1,6 +1,7 @@
 // Tudo fica no aparelho (localStorage): preferências, histórico e partidas em andamento,
 // separados por perfil de jogador.
 import { normalizar, mesclarCarteiras } from './loja.js';
+import { mesclarDados as mesclarCastelos } from './castelos.js';
 
 const CHAVE = 'mesa-de-jogos';
 const PERFIS = `${CHAVE}:perfis`;
@@ -116,6 +117,7 @@ function montarPrefs(dados) {
     bonusPescaria: inicial.bonusPescaria ?? null, // bônus da Pescaria (isca dourada, rede e +15 s; null = ainda não ganhou os iniciais)
     quebraTamanho: inicial.quebraTamanho ?? null, // peças do próximo quebra-cabeça
     bichinho: inicial.bichinho ?? null, // o bichinho virtual (null = ainda não adotou)
+    castelos: inicial.castelos ?? null, // Guerra dos Castelos: munições compradas, cenário e estrelas dos desafios
   };
   // Migra o placar da primeira versão, que não guardava histórico.
   if (inicial.placar && !inicial.historico) {
@@ -182,7 +184,7 @@ export function montarCopia(jogos) {
     const s = lerSalvo(id);
     if (s) salvos[id] = s;
   }
-  return { app: MARCA, versao: 1, criada: Date.now(), perfil: perfilAtual().nome, nivel: prefs.nivel, som: prefs.som, personagem: prefs.personagem, carteira: prefs.carteira, perseguidorFloresta: prefs.perseguidorFloresta, bonusDocinhos: prefs.bonusDocinhos, bonusPescaria: prefs.bonusPescaria, bichinho: prefs.bichinho, historico: prefs.historico, salvos };
+  return { app: MARCA, versao: 1, criada: Date.now(), perfil: perfilAtual().nome, nivel: prefs.nivel, som: prefs.som, personagem: prefs.personagem, carteira: prefs.carteira, perseguidorFloresta: prefs.perseguidorFloresta, bonusDocinhos: prefs.bonusDocinhos, bonusPescaria: prefs.bonusPescaria, bichinho: prefs.bichinho, castelos: prefs.castelos, historico: prefs.historico, salvos };
 }
 
 const chaveDoRegistro = (h) => `${h.j}|${h.r}|${h.t}|${h.tempo ?? ''}`;
@@ -224,6 +226,7 @@ export function restaurarCopia(texto, jogos) {
   if (copia.bichinho && !prefs.bichinho) prefs.bichinho = copia.bichinho;
   if (copia.bonusDocinhos && !prefs.bonusDocinhos) prefs.bonusDocinhos = copia.bonusDocinhos;
   if (copia.bonusPescaria && !prefs.bonusPescaria) prefs.bonusPescaria = copia.bonusPescaria;
+  if (copia.castelos) prefs.castelos = mesclarCastelos(prefs.castelos, copia.castelos);
   guardar();
   for (const [id, s] of Object.entries(r.salvos)) {
     try { localStorage.setItem(SALVO + id, JSON.stringify(s)); } catch { /* sem armazenamento */ }
