@@ -20,6 +20,14 @@
 }
 .cast-cenarios button span { font-size: 24px; }
 .cast-cenarios button[aria-pressed="true"] { border-color: var(--marca); box-shadow: 0 0 0 2px var(--marca) inset; }
+.cast-terrenos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 6px; }
+.cast-terrenos button {
+  border: 2px solid var(--borda); background: var(--cartao); border-radius: 14px; padding: 5px 4px 6px; font-size: 12px; font-weight: 700;
+  display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--texto); line-height: 1.15;
+}
+.cast-terrenos svg { width: 100%; max-width: 92px; height: auto; display: block; border-radius: 8px; }
+.cast-terrenos button[aria-pressed="true"] { border-color: var(--marca); box-shadow: 0 0 0 2px var(--marca) inset; }
+.cast-dica-terreno { color: var(--suave); font-size: 13px; margin: 0 2px 18px; min-height: 2.6em; }
 .cast-arsenal { display: grid; gap: 8px; margin-bottom: 18px; }
 .cast-item { display: flex; align-items: center; gap: 10px; background: var(--cartao); border: 1px solid var(--borda); border-radius: 14px; padding: 8px 10px; }
 .cast-item .ic { width: 40px; height: 40px; flex: none; display: grid; place-items: center; background: #e8eefc; border-radius: 12px; }
@@ -38,6 +46,9 @@
 .cast-fase b { grid-area: nome; font-size: 14px; }
 .cast-fase small { grid-area: info; color: var(--suave); font-size: 10px; letter-spacing: -1px; display: flex; align-items: center; gap: 2px; flex-wrap: wrap; }
 .cast-fase .mini-ic svg { width: 14px; height: 14px; display: block; }
+.cast-fase { position: relative; }
+.cast-fase .terreno { position: absolute; right: 8px; bottom: 8px; }
+.cast-fase .terreno svg { width: 40px; height: auto; display: block; border-radius: 5px; }
 .cast-fase .estrelas { grid-area: est; font-size: 18px; letter-spacing: 2px; color: var(--borda); }
 .cast-fase .estrelas .sim { color: #f2b100; font-style: normal; }
 .cast-fase .estrelas i { font-style: normal; }

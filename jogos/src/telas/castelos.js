@@ -8,14 +8,15 @@ export const INFO = {
   nome: 'Guerra dos Castelos',
   descricao: 'Derrube a coroa do robô a canhão',
   regras: [
-    'Cada um tem um castelo de blocos de um lado do vale, com uma coroa lá no alto. Ganha quem derrubar a coroa do outro primeiro: ela precisa cair para a metade de baixo do castelo ou sair de cima dele. Os blocos caem, rolam e se soltam de verdade.',
+    'Cada um tem um castelo de blocos de um lado do vale, com uma coroa lá no alto. Ganha quem derrubar a coroa do outro primeiro: ela precisa cair para a metade de baixo do castelo (contando do chão onde o castelo está, mesmo que seja no alto de uma montanha) ou sair de cima dele. Os blocos caem, rolam morro abaixo e se soltam de verdade.',
     'Na sua vez, encoste o dedo em qualquer lugar da tela, puxe para trás (para baixo e para a esquerda) e solte, como um estilingue: quanto mais longe você puxa, mais forte o tiro. A linha pontilhada mostra o começo do voo; no fácil ela é comprida e conta o vento, no médio é curta e no difícil é curtinha e não conta o vento. No computador, as setas também miram e a barra de espaço atira.',
     'O vento muda a cada tiro: a seta e os tracinhos lá em cima mostram para onde ele sopra e com que força. Ele empurra a bola no ar.',
     'Munições: a bola de ferro nunca acaba. A cada partida você ganha uma de cada especial: 🔥 bola de fogo (estoura e quebra os blocos de perto), ✳️ tripla (lá no alto vira três bolas), ⚫ gigante (enorme e pesada) e 🎨 bomba de tinta (pinta o castelo de todas as cores). Mais delas se compram no Arsenal com as moedas 🪙 do app.',
     'Depois de você, o robô atira. No fácil ele erra bastante, no médio acerta às vezes e no difícil é bem certeiro. O robô também tem uma especial de cada.',
     'Vencer dá moedas: 20 no fácil, 35 no médio e 50 no difícil. Os guardinhas dos castelos nunca se machucam: quando o castelo treme, eles se escondem atrás do escudo ou saem correndo.',
-    'Escolha o cenário: dia, pôr do sol, noite com neve ou sortear.',
-    'Desafios: oito fases para derrubar a coroa de um castelo com poucas bolas. Sobrar 2 ou mais bolas vale 3 estrelas, sobrar 1 vale 2 e acertar na última vale 1. Cada estrela nova dá 10 moedas.',
+    'Escolha o cenário (dia, pôr do sol ou noite com neve) e o terreno: Planície, com um rio no meio; Montanhas, com os dois castelos no alto de penhascos e o vale lá embaixo; Montanha × Vale, um lá no alto e o outro embaixo; Colinas, com um vale fundo no meio; e Desfiladeiro, com um abismo e uma ponte de cordas. Ou deixe sortear. A bola que bate no morro para ali mesmo, então mire por cima!',
+    'No Montanha × Vale, atirar de baixo para cima é mais difícil (precisa de mais força). Para ficar justo, quem fica no vale ganha +1 bola de fogo e +1 gigante na partida, seja você ou o robô.',
+    'Desafios: doze fases para derrubar a coroa de um castelo com poucas bolas. Sobrar 2 ou mais bolas vale 3 estrelas, sobrar 1 vale 2 e acertar na última vale 1. Cada estrela nova dá 10 moedas.',
   ],
 };
 
@@ -45,6 +46,23 @@ export function iconeMunicao(tipo) {
   }[tipo];
   return `<svg viewBox="0 0 24 24" aria-hidden="true">${svg}</svg>`;
 }
+
+// Miniatura de um terreno: o perfil da lógica com os dois castelinhos em cima.
+export function miniTerreno(id, alto = 'robo') {
+  const t = cs.gerarTerreno(id, { alto });
+  const W = 64; const H = 36; const xm = 22; const yBase = 15;
+  const sx = (x) => W / 2 + (x / xm) * (W / 2);
+  const sy = (y) => (y >= 0 ? 30 - y * (yBase / 9) : 30 - y * (6 / 14));
+  const pts = t.perfil.filter(([x]) => Math.abs(x) <= xm + 1).map(([x, y]) => `${sx(x).toFixed(1)},${sy(y).toFixed(1)}`);
+  const castelo = (lado, cor, teto) => {
+    const x = sx(cs.centroDe(lado)); const y = sy(t.base[lado]);
+    return `<rect x="${x - 4}" y="${y - 8}" width="8" height="8" fill="${cor}"/><rect x="${x - 6}" y="${y - 11}" width="3" height="11" fill="${cor}"/><path d="M${x - 7} ${y - 11}l2.5-4 2.5 4Z" fill="${teto}"/>`;
+  };
+  const rio = t.id === 'desfiladeiro' ? '' : `<rect x="${sx(t.rio.x - t.rio.largura / 2 - 0.3)}" y="${sy(t.rio.y) - 1.2}" width="${(t.rio.largura + 0.6) * (W / 2 / xm)}" height="2" fill="#3fb6f0"/>`;
+  const ponte = t.id === 'desfiladeiro' ? `<path d="M${sx(-cs.BORDA)} 30Q32 34 ${sx(cs.BORDA)} 30" fill="none" stroke="#a0703e" stroke-width="1.4"/>` : '';
+  return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><rect width="${W}" height="${H}" rx="5" fill="#bfe6ff"/><path d="M0 ${H}L${pts.join('L')}L${W} ${H}Z" fill="#6cc04f"/><path d="M${pts.join('L')}" fill="none" stroke="#4f9a3a" stroke-width="1"/>${rio}${ponte}${castelo('voce', '#9fb2ea', '#25b39e')}${castelo('robo', '#f1c47e', '#ec6a3c')}</svg>`;
+}
+const MINI_SORTEAR = '<svg viewBox="0 0 64 36" aria-hidden="true"><rect width="64" height="36" rx="5" fill="#e8e1ff"/><rect x="22" y="8" width="20" height="20" rx="4" fill="#fff" stroke="#8a6cff" stroke-width="1.6"/><g fill="#8a6cff"><circle cx="27" cy="13" r="1.8"/><circle cx="32" cy="18" r="1.8"/><circle cx="37" cy="23" r="1.8"/><circle cx="37" cy="13" r="1.8"/><circle cx="27" cy="23" r="1.8"/></g></svg>';
 
 const SETA_VENTO = '<svg viewBox="0 0 24 12" aria-hidden="true"><path d="M2 6h16M14 2l5 4-5 4" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -126,6 +144,7 @@ export function montar(area, ctl) {
   let ultimoLance = null;
   let jaAtirou = false;
   let cenarioAtual = 'dia';
+  let terreno = cs.PLANO;
   const esperas = [];
   const espera = (ms) => new Promise((r) => esperas.push({ ate: relogio + ms / 1000, r }));
   const esperaAte = (cond, maxMs) => new Promise((r) => esperas.push({ ate: relogio + maxMs / 1000, cond, r }));
@@ -151,6 +170,9 @@ export function montar(area, ctl) {
     inicio.querySelectorAll('[data-cenario]').forEach((b) => {
       b.onclick = () => { prefs.castelos = { ...dados(), cenario: b.dataset.cenario }; guardar(); ctl.som('clique'); telaInicial(); };
     });
+    inicio.querySelectorAll('[data-terreno]').forEach((b) => {
+      b.onclick = () => { prefs.castelos = { ...dados(), terreno: b.dataset.terreno }; guardar(); ctl.som('clique'); telaInicial(); };
+    });
     inicio.querySelectorAll('[data-comprar]').forEach((b) => {
       b.onclick = () => {
         const tipo = b.dataset.comprar;
@@ -171,6 +193,9 @@ export function montar(area, ctl) {
     return `<p class="cast-sub">Os dois castelos ficam frente a frente, cada um com uma coroa lá no alto. Derrube a do robô antes que ele derrube a sua!</p>
       <p class="rotulo">Cenário</p>
       <div class="cast-cenarios">${cen.map(([id, em, nome]) => `<button data-cenario="${id}" aria-pressed="${d.cenario === id}" class="cen-${id}"><span>${em}</span>${nome}</button>`).join('')}</div>
+      <p class="rotulo">Terreno</p>
+      <div class="cast-terrenos">${[['sortear', 'Sortear', 'Um terreno diferente a cada partida.'], ...cs.TERRENOS.map((t) => [t.id, t.nome, t.descricao])].map(([id, nome, desc]) => `<button data-terreno="${id}" aria-pressed="${d.terreno === id}" title="${desc}">${id === 'sortear' ? MINI_SORTEAR : miniTerreno(id)}<span>${nome}</span></button>`).join('')}</div>
+      <p class="cast-dica-terreno">${d.terreno === 'sortear' ? 'Um terreno diferente a cada partida.' : cs.TERRENOS.find((t) => t.id === d.terreno).descricao}</p>
       <p class="rotulo">Arsenal</p>
       <div class="cast-arsenal">${cs.ESPECIAIS.map((t) => {
         const m = cs.MUNICOES[t];
@@ -188,6 +213,7 @@ export function montar(area, ctl) {
         return `<button class="cast-fase${livre ? '' : ' trancada'}" data-fase="${f.n}" ${livre ? '' : 'disabled'} aria-label="Fase ${f.n}: ${f.nome}${livre ? `, ${e} estrelas` : ', trancada'}">
           <span class="num">${livre ? f.n : '🔒'}</span><b>${f.nome}</b>
           <small>${'⚫'.repeat(f.bolas)} ${f.vento ? `· 💨${f.vento}` : ''}${extras}</small>
+          ${f.terreno ? `<span class="terreno">${miniTerreno(f.terreno, f.alto)}</span>` : ''}
           <span class="estrelas">${[1, 2, 3].map((k) => `<i class="${k <= e ? 'sim' : ''}">★</i>`).join('')}</span></button>`;
       }).join('')}</div>`;
   }
@@ -231,11 +257,12 @@ export function montar(area, ctl) {
       cartao('<strong>Ops! Este aparelho não conseguiu abrir o 3D</strong><p>A Guerra dos Castelos precisa de gráficos 3D (WebGL). Tente atualizar o navegador ou jogar em outro aparelho.</p>', [['Voltar', () => telaInicial()]]);
       return;
     }
-    partida = cs.novaPartida({ nivel: ctl.nivel(), modo, fase, roboComeca: modo === 'robo' && ctl.roboComeca() });
+    partida = cs.novaPartida({ nivel: ctl.nivel(), modo, fase, roboComeca: modo === 'robo' && ctl.roboComeca(), terreno: dados().terreno });
+    terreno = cs.terrenoDaPartida(partida);
     cenarioAtual = cs.escolherCenario(dados().cenario);
     palco.dataset.cenario = cenarioAtual;
     medir();
-    batalha.montar({ cenario: cenarioAtual, varianteVoce: modo === 'desafio' ? 'classico' : partida.variante, varianteRobo: partida.variante });
+    batalha.montar({ cenario: cenarioAtual, varianteVoce: modo === 'desafio' ? 'classico' : partida.variante, varianteRobo: partida.variante, terreno });
     camada.hidden = true;
     escolhida = 'normal';
     jaAtirou = false;
@@ -244,7 +271,14 @@ export function montar(area, ctl) {
     const id = ++lacoId;
     requestAnimationFrame((t) => laco(t, id));
     desenharHud();
-    ctl.status(modo === 'desafio' ? `Fase ${fase}: ${cs.FASES.find((f) => f.n === fase).nome}` : 'Derrube a coroa do robô!', 'voce');
+    if (terreno.alto && modo === 'robo') {
+      cartao(`<strong>${terreno.alto === 'voce' ? 'Você está lá no alto! ⛰️' : 'Você está no vale! 🏞️'}</strong><p>${terreno.alto === 'voce' ? 'O robô está lá embaixo, no vale. Por isso ele ganhou +1 bola de fogo e +1 gigante.' : 'Atirar morro acima precisa de mais força. Por isso você ganhou +1 bola de fogo 🔥 e +1 gigante ⚫.'}</p>`, [['Vamos lá!', () => { camada.hidden = true; }]]);
+      await esperaAte(() => camada.hidden, 60000);
+      if (minha !== geracao) return;
+    }
+    const nomeTerreno = cs.TERRENOS.find((t) => t.id === terreno.id)?.nome ?? '';
+    const noVale = terreno.alto ? (terreno.alto === 'voce' ? 'Você está no alto da montanha!' : 'Você está no vale: atire com força!') : '';
+    ctl.status(modo === 'desafio' ? `Fase ${fase}: ${cs.FASES.find((f) => f.n === fase).nome}${noVale ? ` · ${noVale}` : ''}` : `${nomeTerreno}: derrube a coroa do robô!${noVale ? ` ${noVale}` : ''}${terreno.alto && modo === 'robo' ? ` Quem está no vale ganhou +1 🔥 e +1 ⚫.` : ''}`, 'voce');
     try { await ciclo(minha); } catch { /* partida trocada */ }
   }
 
@@ -268,7 +302,7 @@ export function montar(area, ctl) {
         const g = cs.gastarMunicao(partida, null, 'robo', tipo);
         if (!g.erro) partida = g.partida;
         const alvo = batalha.coroas().voce;
-        const m = cs.mirarRobo({ alvo: { x: alvo.x, y: alvo.y }, ax: partida.vento.ax, nivel: partida.nivel });
+        const m = cs.mirarRobo({ alvo: { x: alvo.x, y: alvo.y }, ax: partida.vento.ax, nivel: partida.nivel, terreno });
         batalha.mirar('robo', m.angulo, null);
         await espera(800);
         if (!viva(minha)) return;
@@ -457,7 +491,7 @@ export function montar(area, ctl) {
     if (l) {
       f.textContent = `${Math.round(l.forca * 100)}% · ${Math.round(l.angulo)}°`;
       f.style.left = `${px}px`; f.style.top = `${py + 22}px`;
-      batalha.mirar('voce', l.angulo, cs.pontosDeMira(partida.nivel, l.angulo, l.v, partida.vento.ax));
+      batalha.mirar('voce', l.angulo, cs.pontosDeMira(partida.nivel, l.angulo, l.v, partida.vento.ax, 'voce', terreno));
       miraEl.classList.toggle('forte', l.forca > 0.85);
     } else {
       f.textContent = 'Puxe mais';
@@ -513,7 +547,7 @@ export function montar(area, ctl) {
       const [k, d] = mapa[e.key];
       tecla[k] = k === 'angulo' ? Math.max(cs.ANG_MIN, Math.min(cs.ANG_MAX, tecla[k] + d)) : Math.max(0, Math.min(1, tecla[k] + d));
       const v = cs.VMIN + (cs.VMAX - cs.VMIN) * tecla.forca;
-      batalha.mirar('voce', tecla.angulo, cs.pontosDeMira(partida.nivel, tecla.angulo, v, partida.vento.ax));
+      batalha.mirar('voce', tecla.angulo, cs.pontosDeMira(partida.nivel, tecla.angulo, v, partida.vento.ax, 'voce', terreno));
       avisar(`${Math.round(tecla.forca * 100)}% · ${tecla.angulo}°`);
     } else if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
@@ -555,13 +589,13 @@ export function montar(area, ctl) {
   const demo = new URLSearchParams(location.search).has('demo') ? { quadros: [] } : null;
   if (demo) {
     window.castelosDemo = {
-      estado: () => ({ partida, info: batalha?.info(), coroas: batalha?.coroas(), minhaVez: !!pedidoTiro, pausado, cenario: cenarioAtual, moedas: prefs.carteira?.moedas, dados: dados() }),
+      estado: () => ({ partida, info: batalha?.info(), coroas: batalha?.coroas(), minhaVez: !!pedidoTiro, pausado, cenario: cenarioAtual, terreno, moedas: prefs.carteira?.moedas, dados: dados() }),
       quadros: () => demo.quadros.splice(0),
       // o puxão (em pixels) que acerta a coroa do robô com este ângulo, sem erro
       puxaoCerteiro(angulo = 55, mira = 'coroa') {
         const c = batalha.coroas().robo;
-        const alvo = mira === 'coroa' ? { x: c.x, y: c.y } : { x: cs.xDe('robo', 2.3), y: 3.2 };
-        const v = cs.velocidadePara('voce', angulo, alvo, partida.vento.ax);
+        const alvo = mira === 'coroa' ? { x: c.x, y: c.y } : mira === 'encosta' ? { x: cs.BORDA - 0.9, y: cs.alturaDoChao(terreno, cs.BORDA - 0.9) } : mira === 'frente' ? { x: cs.xDe('robo', 3.2), y: terreno.base.robo + 1.4 } : mira === 'fundo' ? { x: cs.xDe('robo', -2.4), y: terreno.base.robo + 5.4 } : { x: cs.xDe('robo', 2.3), y: terreno.base.robo + 3.2 };
+        const v = cs.velocidadePara('voce', angulo, alvo, partida.vento.ax, terreno);
         if (!v) return null;
         const len = ((v - cs.VMIN) / (cs.VMAX - cs.VMIN)) * raioPuxao();
         const a = (angulo * Math.PI) / 180;
