@@ -534,3 +534,181 @@ test('conversa: frases variadas, mas sempre iguais para a mesma partida', () => 
   assert.ok(frases.viu.size >= 4 && frases.destino.size >= 3 && frases.como.size >= 3 && frases.oi.size >= 3, JSON.stringify(Object.fromEntries(Object.entries(frases).map(([k, v]) => [k, v.size]))));
   for (const t of frases.viu) assert.ok(!/\{/.test(t), 'pronome trocado');
 });
+
+// ---------- Mais cenas da novelinha ----------
+
+// Joga certo (investigando tudo) guardando as cenas extras de cada ação, e pergunta pela decolagem
+// antes de cada viagem, como a tela faz.
+function jogarCertoComExtras(caso, est = dt.novoEstado(caso)) {
+  const n = caso.rota.length - 1;
+  const extras = []; const decolagens = []; const mandados = [];
+  const junta = (lista, onde) => { for (const e of lista ?? []) extras.push({ ...e, onde, tempo: est.tempo }); };
+  for (let i = 0; i < n; i++) {
+    for (let k = 0; k < 3; k++) {
+      const f = dt.investigar(caso, est, k);
+      junta(f.extras, est.onde);
+      if (f.tipo === 'traco') { dt.anotar(est, f.cat, f.valor); const m = dt.mandadoNovo(est); if (m) mandados.push(m); }
+    }
+    decolagens.push(dt.decolagem(caso, est));
+    assert.equal(dt.decolagem(caso, est), false, 'a mesma viagem não decola duas vezes');
+    dt.viajar(caso, est, caso.rota[i + 1]);
+    junta(est.extras, est.onde);
+  }
+  const ordem = [0, 1, 2].filter((k) => k !== caso.final.escondido).concat(caso.final.escondido);
+  for (const k of ordem) { const f = dt.investigar(caso, est, k); junta(f.extras, est.onde); }
+  return { est, extras, decolagens, mandados };
+}
+
+test('cenas extras: noite, chamadas e bilhete aparecem só na hora certa e no máximo uma vez', () => {
+  let bilhetes = 0; let noites = 0; let meios = 0; let pressas = 0; let casos = 0;
+  for (const m of MODOS) for (const nivel of NIVEIS) for (let s = 1; s <= 40; s++) {
+    const caso = dt.gerarCaso(m, nivel, dt.semente(s + 12000));
+    const { est, extras, decolagens, mandados } = jogarCertoComExtras(caso);
+    casos++;
+    assert.equal(est.fim, 'preso', 'as cenas não mudam o resultado');
+    assert.ok(est.tempo <= caso.prazo);
+    const de = (t) => extras.filter((e) => e.tipo === t);
+    assert.equal(de('errada').length, 0, 'quem joga certo nunca vê a cena da cidade errada');
+    assert.ok(de('noite').length <= 1);
+    for (const e of de('noite')) assert.ok(dt.horario(e.tempo).dia >= 1, 'a noite só vem depois da meia-noite');
+    // Toda partida que passa da meia-noite vê a noite (o caso começa às 8 h e dura mais de 16 h).
+    assert.equal(de('noite').length, dt.horario(est.tempo).dia >= 1 ? 1 : 0);
+    const chamadas = de('chamada');
+    assert.ok(chamadas.filter((e) => e.quando === 'meio').length <= 1);
+    assert.ok(chamadas.filter((e) => e.quando === 'pressa').length <= 1);
+    for (const e of chamadas) {
+      if (e.quando === 'meio') assert.ok(e.tempo * 2 >= caso.prazo && caso.prazo - e.tempo > dt.HORAS_PRESSA);
+      else assert.ok(caso.prazo - e.tempo <= dt.HORAS_PRESSA);
+      assert.equal(e.resta, caso.prazo - e.tempo);
+    }
+    // O bilhete: uma vez, na cidade sorteada (do meio da rota), e quem investiga tudo sempre acha.
+    const b = dt.planoExtra(caso).bilhete;
+    assert.ok(b.cidade >= 1 && b.cidade < caso.rota.length - 1, 'nem na cidade do roubo nem na final');
+    assert.ok([1, 2, 3].includes(b.vez));
+    const plano = dt.planoDaNovela(caso)[b.cidade];
+    if (plano?.quando === 'investigar') assert.notEqual(plano.vez, b.vez, 'não cai junto com o trapalhão correndo');
+    assert.equal(de('bilhete').length, 1);
+    assert.equal(de('bilhete')[0].onde, caso.rota[b.cidade]);
+    // Decolagem: a primeira viagem sempre; depois, só às vezes.
+    assert.equal(decolagens[0], true);
+    // Mandado: uma vez só (as características anotadas são todas do trapalhão).
+    assert.deepEqual(mandados, [caso.vilao]);
+    bilhetes += de('bilhete').length; noites += de('noite').length;
+    meios += chamadas.filter((e) => e.quando === 'meio').length; pressas += chamadas.filter((e) => e.quando === 'pressa').length;
+  }
+  assert.equal(bilhetes, casos);
+  assert.ok(noites > casos * 0.9, 'quase todo caso passa uma noite');
+  assert.ok(meios > 0, 'a chamada da metade aparece');
+  assert.ok(pressas < casos, 'quem joga certo quase nunca fica sem tempo');
+});
+
+test('cenas extras: a chamada “Corra!” vem quando faltam 12 h ou menos, uma vez só', () => {
+  const caso = dt.gerarCaso('brasil', 'medio', dt.semente(77));
+  const est = dt.novoEstado(caso);
+  est.tempo = caso.prazo - dt.HORAS_PRESSA - 1; // falta pouco mais que 12 h
+  const f = dt.investigar(caso, est, 0);
+  const tipos = (f.extras ?? []).filter((e) => e.tipo === 'chamada');
+  assert.deepEqual(tipos.map((e) => e.quando), ['pressa'], 'meio e pressa juntas: só a mais urgente');
+  assert.equal(est.cenas.meio, true);
+  const g = dt.investigar(caso, est, 1);
+  assert.equal((g.extras ?? []).filter((e) => e.tipo === 'chamada').length, 0, 'não repete');
+  // Ninguém liga quando o prazo já acabou.
+  const est2 = dt.novoEstado(caso);
+  est2.tempo = caso.prazo - 1;
+  const h = dt.investigar(caso, est2, 0);
+  assert.equal(est2.fim, 'tempo');
+  assert.equal(h.extras, undefined);
+});
+
+test('cenas extras: a noite vem uma vez, na primeira meia-noite, e não muda as horas', () => {
+  const caso = dt.gerarCaso('mundo', 'dificil', dt.semente(5));
+  const est = dt.novoEstado(caso);
+  est.tempo = 24 - dt.HORA_INICIAL - 3; // 21 h de segunda
+  assert.equal(dt.investigar(caso, est, 0).extras?.some((e) => e.tipo === 'noite') ?? false, false); // 23 h
+  assert.equal(est.tempo, 15);
+  const f = dt.investigar(caso, est, 1); // 1 h de terça
+  assert.deepEqual(f.extras?.filter((e) => e.tipo === 'noite'), [{ tipo: 'noite', dia: 'terça-feira' }]);
+  assert.equal(est.tempo, 17, 'as horas continuam as mesmas');
+  est.tempo = 24 * 2 - dt.HORA_INICIAL - 1;
+  const g = dt.investigar(caso, est, 2);
+  assert.equal((g.extras ?? []).filter((e) => e.tipo === 'noite').length, 0, 'só a primeira noite tem cena');
+});
+
+test('cenas extras: cidade errada uma vez por visita, e nunca na certa', () => {
+  for (let s = 1; s <= 40; s++) {
+    const caso = dt.gerarCaso(s % 2 ? 'brasil' : 'mundo', 'medio', dt.semente(s + 15000));
+    const est = dt.novoEstado(caso);
+    for (let k = 0; k < 3; k++) assert.ok(!(dt.investigar(caso, est, k).extras ?? []).some((e) => e.tipo === 'errada'));
+    const errada = caso.paradas[0].opcoes.find((id) => id !== caso.rota[1]);
+    for (let visita = 0; visita < 2; visita++) {
+      dt.viajar(caso, est, errada);
+      const vistas = [];
+      for (const k of [0, 1, 2, 0, 1]) vistas.push((dt.investigar(caso, est, k).extras ?? []).filter((e) => e.tipo === 'errada').length);
+      if (visita === 0) assert.deepEqual(vistas, [0, 1, 0, 0, 0], 'no segundo lugar visto, uma vez');
+      else assert.deepEqual(vistas, [1, 0, 0, 0, 0], 'na volta à mesma cidade errada, de novo uma vez');
+      dt.viajar(caso, est, caso.rota[0]);
+    }
+  }
+});
+
+test('cenas extras: decolagem sorteada pela semente, sempre igual, e mandado uma vez por suspeito', () => {
+  const caso = dt.gerarCaso('brasil', 'dificil', dt.semente(31));
+  const a = jogarCertoComExtras(caso).decolagens;
+  const b = jogarCertoComExtras(caso).decolagens;
+  assert.deepEqual(a, b, 'mesmo caso, mesmas decolagens');
+  let algumaNao = false;
+  for (let s = 1; s <= 30; s++) if (jogarCertoComExtras(dt.gerarCaso('mundo', 'dificil', dt.semente(s + 400))).decolagens.includes(false)) algumaNao = true;
+  assert.ok(algumaNao, 'nem toda viagem tem decolagem');
+  assert.equal(dt.decolagem(caso, { ...dt.novoEstado(caso), fim: 'tempo' }), false);
+  // Mandado: um suspeito, depois outro, e o limite por caso.
+  const est = dt.novoEstado(caso);
+  assert.equal(dt.mandadoNovo(est), null);
+  Object.assign(est.marcas, { cor: 'laranja', acessorio: 'oculos' });
+  assert.equal(dt.mandadoNovo(est), 'raposa');
+  assert.equal(dt.mandadoNovo(est), null, 'o mesmo mandado não repete');
+  est.marcas = { cor: 'laranja', acessorio: 'boina' };
+  assert.equal(dt.mandadoNovo(est), 'gato');
+  est.marcas = { cor: 'cinza', acessorio: 'cartola' };
+  assert.equal(dt.mandadoNovo(est), null, `no máximo ${dt.MAX_MANDADOS} por caso`);
+  assert.ok(dt.PLANTOES.includes(dt.planoExtra(caso).plantao));
+  const versoes = new Set(); for (let s = 1; s <= 30; s++) versoes.add(dt.planoExtra(dt.gerarCaso('brasil', 'facil', dt.semente(s))).plantao);
+  assert.equal(versoes.size, dt.PLANTOES.length, 'as versões do plantão variam');
+});
+
+test('postos da detetive pelos casos resolvidos, e medalhas por nível', () => {
+  const nomes = (lista) => lista.map((c) => dt.posto(c).nome);
+  assert.deepEqual(nomes([0, 2, 3, 6, 7, 14, 15, 29, 30, 99]), ['Detetive Aprendiz', 'Detetive Aprendiz', 'Detetive Júnior', 'Detetive Júnior', 'Detetive', 'Detetive', 'Super Detetive', 'Super Detetive', 'Detetive Lendária', 'Detetive Lendária']);
+  assert.equal(dt.posto().id, 'aprendiz');
+  assert.equal(dt.proximoPosto(0).casos, 3);
+  assert.equal(dt.proximoPosto(30), null);
+  const promocoes = [];
+  for (let n = 0; n < 40; n++) { const p = dt.promocao(n); if (p) promocoes.push([n + 1, p.id]); }
+  assert.deepEqual(promocoes, [[3, 'junior'], [7, 'detetive'], [15, 'super'], [30, 'lendaria']]);
+  // Pelo histórico, como a capa calcula.
+  const hist = Array.from({ length: 8 }, (_, k) => ({ j: 'detetive', r: k % 4 === 3 ? 'derrota' : 'vitoria' }));
+  assert.equal(dt.posto(dt.casosResolvidos(hist)).id, 'junior');
+  assert.deepEqual(Object.keys(dt.MEDALHAS), ['facil', 'medio', 'dificil']);
+  assert.equal(dt.medalha('dificil').id, 'ouro');
+  assert.equal(dt.medalha('outro').id, 'prata');
+});
+
+test('cenas extras: salvamento antigo (v:1, sem `cenas` nem `semente`) continua funcionando', () => {
+  const caso = dt.gerarCaso('mundo', 'medio', dt.semente(808));
+  const antigo = JSON.parse(JSON.stringify(caso));
+  delete antigo.semente;
+  const est = JSON.parse(JSON.stringify(dt.novoEstado(antigo)));
+  delete est.cenas; delete est.novela;
+  const r = jogarCertoComExtras(antigo, est);
+  assert.equal(r.est.fim, 'preso');
+  assert.ok(r.est.tempo <= antigo.prazo);
+  assert.equal(r.extras.filter((e) => e.tipo === 'bilhete').length, 1);
+  assert.deepEqual(dt.planoExtra(antigo), dt.planoExtra(JSON.parse(JSON.stringify(antigo))), 'sem semente, o plano sai da rota');
+  // Salvamento do meio do caso, com cenas já vistas guardadas, passando por JSON.
+  const meio = dt.novoEstado(caso);
+  for (let k = 0; k < 3; k++) dt.investigar(caso, meio, k);
+  meio.cenas.noite = true;
+  const volta = JSON.parse(JSON.stringify(meio));
+  volta.tempo = 24 * 3;
+  dt.viajar(caso, volta, caso.rota[1]);
+  assert.ok(!(volta.extras ?? []).some((e) => e.tipo === 'noite'), 'o que já foi visto continua guardado');
+});

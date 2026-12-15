@@ -545,10 +545,128 @@ function novela(caso, est, momento) {
   return { ...ev, cidade: est.onde };
 }
 
+// ---------- Mais cenas da novelinha ----------
+// Além do trapalhão correndo e dos capangas, outras cenas curtas: a decolagem, a cidade errada,
+// as chamadas da Dona Coruja no relógio-comunicador, a noite no hotel, o bilhete provocador e o
+// mandado de prisão. `est.cenas` guarda o que já apareceu, para não repetir:
+// { visita, decolou, errada, bilhete, noite, meio, pressa, mandados: [] }.
+// Salvamentos antigos não têm `est.cenas`: começa vazio e tudo continua funcionando.
+// As cenas não mudam as horas nem as regras: só contam o que já aconteceu.
+
+export const HORAS_PRESSA = 12; // a chamada “Corra, detetive!” vem quando faltam 12 h ou menos
+export const MAX_MANDADOS = 2; // cena do mandado: uma por suspeito, no máximo duas por caso
+export const PLANTOES = ['tv', 'camera', 'reporter'];
+
+const cenasDe = (est) => (est.cenas ??= {});
+const baseDoCaso = (caso) => caso.semente ?? hashTexto(`${caso.rota.join(',')}|${caso.vilao}`);
+// Sorteios separados dos da novelinha (o plano antigo continua igual).
+const sorteioExtra = (caso, sal) => semente((baseDoCaso(caso) ^ Math.imul(sal, 2654435761)) >>> 0);
+
+// Onde aparece o bilhete do trapalhão: uma cidade certa do meio da rota (nem a do roubo nem a
+// final), de preferência uma sem outra cena ao investigar, e em qual investigação nova (1ª a 3ª).
+export function planoExtra(caso) {
+  const r = sorteioExtra(caso, 7);
+  const plano = planoDaNovela(caso);
+  const meio = [...Array(n(caso)).keys()].slice(1);
+  const livres = meio.filter((i) => plano[i]?.quando !== 'investigar');
+  const cidade = sortear(livres.length ? livres : meio, r);
+  const ocupada = plano[cidade]?.quando === 'investigar' ? plano[cidade].vez : 0;
+  const vezes = [1, 2, 3].filter((v) => v !== ocupada);
+  return { bilhete: { cidade, vez: sortear(vezes, r) }, plantao: sortear(PLANTOES, r), chefe: Math.floor(r() * 3) };
+}
+
+// A decolagem: na primeira viagem do caso sempre; depois, mais ou menos uma viagem sim, outra não
+// (sorteado pela semente e pelo número da viagem). Chame antes de `viajar`; só aparece uma vez por viagem.
+export function decolagem(caso, est) {
+  if (est.fim) return false;
+  const c = cenasDe(est);
+  const viagem = c.visita ?? 0;
+  if (c.decolou === viagem) return false;
+  c.decolou = viagem;
+  return viagem === 0 || sorteioExtra(caso, 100 + viagem)() < 0.5;
+}
+
+// O relógio passou da meia-noite (só a primeira vez no caso), da metade do prazo ou está no fim.
+function cenasDoRelogio(caso, est, antes) {
+  if (est.fim) return [];
+  const c = cenasDe(est);
+  const r = [];
+  if (!c.noite && horario(est.tempo).dia > horario(antes).dia) {
+    c.noite = true;
+    r.push({ tipo: 'noite', dia: horario(est.tempo).nomeDia });
+  }
+  const resta = caso.prazo - est.tempo;
+  if (!c.pressa && resta <= HORAS_PRESSA) {
+    c.pressa = true; c.meio = true; // se as duas chegam juntas, só a mais urgente aparece
+    r.push({ tipo: 'chamada', quando: 'pressa', resta });
+  } else if (!c.meio && est.tempo * 2 >= caso.prazo) {
+    c.meio = true;
+    r.push({ tipo: 'chamada', quando: 'meio', resta });
+  }
+  return r;
+}
+
+// Cenas extras ao investigar: a cidade errada (uma vez por visita, quando já há dois lugares
+// vistos lá) e o bilhete provocador (uma vez por caso, na cidade e na vez sorteadas).
+function cenasAoInvestigar(caso, est, nova) {
+  if (est.fim) return [];
+  const c = cenasDe(est);
+  const i = indiceNaRota(caso, est);
+  const vistos = [0, 1, 2].filter((k) => jaViu(est, k)).length;
+  if (i < 0) {
+    const visita = c.visita ?? 0;
+    if (vistos >= 2 && c.errada !== visita) { c.errada = visita; return [{ tipo: 'errada', cidade: est.onde }]; }
+    return [];
+  }
+  const b = planoExtra(caso).bilhete;
+  if (nova && !c.bilhete && i === b.cidade && vistos === b.vez) { c.bilhete = true; return [{ tipo: 'bilhete', cidade: est.onde }]; }
+  return [];
+}
+
+// O caderno chegou a um suspeito só: a cena do mandado (uma vez por suspeito, no máximo duas
+// por caso). Devolve o suspeito do mandado novo, ou null.
+export function mandadoNovo(est) {
+  const m = mandado(est.marcas);
+  if (!m || est.fim) return null;
+  const c = cenasDe(est);
+  if (!Array.isArray(c.mandados)) c.mandados = [];
+  if (c.mandados.includes(m) || c.mandados.length >= MAX_MANDADOS) return null;
+  c.mandados.push(m);
+  return m;
+}
+
+// ---------- Postos da detetive e medalhas ----------
+// Calculados pelos casos resolvidos do histórico (sem guardar nada a mais).
+
+export const POSTOS = [
+  { id: 'aprendiz', nome: 'Detetive Aprendiz', casos: 0, icone: '🔍', estrelas: 0 },
+  { id: 'junior', nome: 'Detetive Júnior', casos: 3, icone: '🎖️', estrelas: 1 },
+  { id: 'detetive', nome: 'Detetive', casos: 7, icone: '🏅', estrelas: 2 },
+  { id: 'super', nome: 'Super Detetive', casos: 15, icone: '🌟', estrelas: 3 },
+  { id: 'lendaria', nome: 'Detetive Lendária', casos: 30, icone: '👑', estrelas: 4 },
+];
+export function posto(casos = 0) {
+  let p = POSTOS[0];
+  for (const x of POSTOS) if (casos >= x.casos) p = x;
+  return p;
+}
+export const proximoPosto = (casos = 0) => POSTOS.find((x) => x.casos > casos) ?? null;
+// O posto novo, se resolver mais um caso (com `antes` casos já resolvidos) dá promoção.
+export function promocao(antes = 0) {
+  const a = posto(antes); const d = posto(antes + 1);
+  return a.id === d.id ? null : d;
+}
+export const MEDALHAS = {
+  facil: { id: 'bronze', nome: 'medalha de bronze', cor: '#cd7f32', claro: '#f0b27a' },
+  medio: { id: 'prata', nome: 'medalha de prata', cor: '#9ea7b3', claro: '#e9eef3' },
+  dificil: { id: 'ouro', nome: 'medalha de ouro', cor: '#e0a800', claro: '#ffe680' },
+};
+export const medalha = (nivel) => MEDALHAS[nivel] ?? MEDALHAS.medio;
+
 // ---------- Andamento da investigação ----------
 
 export function novoEstado(caso) {
-  return { onde: caso.rota[0], veioDe: null, passo: 0, tempo: 0, vistos: {}, marcas: {}, novela: {}, fim: null };
+  return { onde: caso.rota[0], veioDe: null, passo: 0, tempo: 0, vistos: {}, marcas: {}, novela: {}, cenas: {}, fim: null };
 }
 
 const n = (caso) => caso.rota.length - 1;
@@ -596,6 +714,7 @@ export function investigar(caso, est, k) {
   if (est.fim) return null;
   const f = fala(caso, est, k);
   const nova = !jaViu(est, k);
+  const antes = est.tempo;
   if (nova) {
     est.vistos[chave(est, k)] = true;
     // A conversa começa do zero: as perguntas feitas aqui vão para `ouvidas`.
@@ -611,6 +730,9 @@ export function investigar(caso, est, k) {
   }
   const ev = nova ? novela(caso, est, 'investigar') : null;
   if (ev) f.evento = ev;
+  // As outras cenas (noite, chamadas da chefe, cidade errada, bilhete) vêm em `extras`, em ordem.
+  const extras = [...cenasDoRelogio(caso, est, antes), ...cenasAoInvestigar(caso, est, nova)];
+  if (extras.length) f.extras = extras;
   return f;
 }
 
@@ -626,6 +748,9 @@ export function viajar(caso, est, destino) {
   if (est.fim) return est;
   const { destinos, anterior } = opcoesDeViagem(caso, est);
   if (!destinos.includes(destino) && destino !== anterior) throw new Error('Destino fora do mapa');
+  const antes = est.tempo;
+  const c = cenasDe(est);
+  c.visita = (c.visita ?? 0) + 1;
   est.veioDe = est.onde;
   est.onde = destino;
   if (destino === caso.rota[est.passo + 1]) est.passo++;
@@ -633,6 +758,9 @@ export function viajar(caso, est, destino) {
   // A cena da chegada, se houver (só nas cidades certas).
   est.evento = novela(caso, est, 'chegar');
   if (!est.evento) delete est.evento;
+  // Noite no hotel e chamadas da chefe, se o relógio passou da hora delas.
+  const extras = cenasDoRelogio(caso, est, antes);
+  if (extras.length) est.extras = extras; else delete est.extras;
   return est;
 }
 

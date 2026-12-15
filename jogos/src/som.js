@@ -218,6 +218,22 @@ const SONS = {
   jaula: (c) => { ruido(c, 0, 0.15, { vol: 0.4, freq: 2500 }); [1180, 1770, 2360].forEach((f) => tom(c, f, 0, 0.6, { tipo: 'triangle', vol: 0.05, ate: f * 0.98 })); ruido(c, 0.02, 0.1, { vol: 0.4, freq: 200 }); },
   // jornal girando e parando na mesa
   jornal: (c) => { rumor(c, 0, 0.6, { de: 1500, ate: 5000, vol: 0.18, subida: 0.5 }); ruido(c, 0.62, 0.12, { vol: 0.35, freq: 900 }); },
+  // tique-taque de relógio (dois pares, o segundo mais grave)
+  tiquetaque: (c) => { for (let k = 0; k < 6; k++) { tom(c, k % 2 ? 1250 : 1650, k * 0.42, 0.04, { tipo: 'square', vol: 0.05 }); ruido(c, k * 0.42, 0.025, { vol: 0.25, freq: k % 2 ? 2600 : 3600 }); } },
+  // relógio-comunicador chamando: bip-bip, bip-bip
+  chamada: (c) => [0, 0.16, 0.6, 0.76].forEach((t) => { tom(c, 1480, t, 0.11, { tipo: 'square', vol: 0.045 }); tom(c, 1975, t, 0.11, { tipo: 'sine', vol: 0.06 }); }),
+  // grilos: cri-cri… cri-cri…
+  grilos: (c) => [0, 0.5, 1.1].forEach((t) => [0, 0.07, 0.14].forEach((d) => tom(c, 4200, t + d, 0.05, { tipo: 'sine', vol: 0.05, ate: 4500 }))),
+  // vento soprando folhas
+  vento: (c) => { rumor(c, 0, 1.6, { de: 500, ate: 1400, vol: 0.18, subida: 0.5 }); curva(c, [[0, 520], [0.6, 760], [1.3, 480]], 0.1, { vol: 0.03 }); },
+  // ronco de sono: rrrr… fiu
+  ronco: (c) => [0, 1.1].forEach((t) => { rumor(c, t, 0.55, { de: 180, ate: 420, vol: 0.2, subida: 0.6 }); tom(c, 95, t, 0.5, { tipo: 'sawtooth', vol: 0.05, ate: 120 }); tom(c, 900, t + 0.6, 0.3, { tipo: 'sine', vol: 0.05, ate: 1500 }); }),
+  // cocoricó do galo
+  galo: (c) => { curva(c, [[0, 700], [0.1, 900]], 0, { tipo: 'sawtooth', vol: 0.06 }); curva(c, [[0, 880], [0.12, 1050]], 0.14, { tipo: 'sawtooth', vol: 0.06 }); curva(c, [[0, 1000], [0.25, 1250], [0.55, 950]], 0.3, { tipo: 'sawtooth', vol: 0.07 }); },
+  // martelinho do juiz: toc, toc!
+  martelo: (c) => [0, 0.22].forEach((t) => { ruido(c, t, 0.06, { vol: 0.6, freq: 700 }); tom(c, 330, t, 0.1, { tipo: 'triangle', vol: 0.16, ate: 200 }); }),
+  // fanfarra de medalha
+  fanfarra: (c) => { [[0, 523], [0.14, 523], [0.28, 523], [0.42, 659], [0.7, 784], [0.86, 659], [1.0, 784, 0.6]].forEach(([t, f, d = 0.13]) => { tom(c, f, t, d, { tipo: 'sawtooth', vol: 0.05 }); tom(c, f * 2, t, d, { tipo: 'triangle', vol: 0.05 }); }); ruido(c, 1.0, 0.4, { vol: 0.1, freq: 6000 }); },
   premio: (c) => [784, 988, 1175, 1568, 1976].forEach((f, k) => tom(c, f, k * 0.07, 0.18, { tipo: 'triangle', vol: 0.14 })),
   acerto: (c) => tom(c, 1046, 0, 0.12, { tipo: 'sine', vol: 0.12 }),
   erro: (c) => tom(c, 180, 0, 0.22, { tipo: 'sawtooth', vol: 0.07, ate: 120 }),
