@@ -173,10 +173,14 @@ test('munições: comprar com as moedas do app', () => {
 });
 
 test('dados guardados: normaliza lixo e mescla com a cópia de segurança', () => {
-  const d = c.normalizarDados({ estoque: { fogo: -3, tinta: 2.7, xx: 5 }, cenario: 'marte', desafios: { 1: 3, 2: 9, abc: 1 } });
-  assert.deepEqual(d, { estoque: { fogo: 0, tripla: 0, gigante: 0, tinta: 2 }, cenario: 'sortear', desafios: { 1: 3, 2: 3 } });
-  const m = c.mesclarDados({ estoque: { fogo: 1 }, desafios: { 1: 2 }, cenario: 'noite' }, { estoque: { fogo: 3, gigante: 1 }, desafios: { 1: 1, 2: 2 } });
-  assert.deepEqual(m, { estoque: { fogo: 3, tripla: 0, gigante: 1, tinta: 0 }, cenario: 'noite', desafios: { 1: 2, 2: 2 } });
+  const d = c.normalizarDados({ estoque: { fogo: -3, tinta: 2.7, xx: 5 }, cenario: 'marte', terreno: 'lua', desafios: { 1: 3, 2: 9, abc: 1 } });
+  assert.deepEqual(d, { estoque: { fogo: 0, tripla: 0, gigante: 0, tinta: 2 }, cenario: 'sortear', terreno: 'sortear', desafios: { 1: 3, 2: 3 } });
+  const m = c.mesclarDados({ estoque: { fogo: 1 }, desafios: { 1: 2 }, cenario: 'noite', terreno: 'montanhas' }, { estoque: { fogo: 3, gigante: 1 }, desafios: { 1: 1, 2: 2 }, terreno: 'colinas' });
+  assert.deepEqual(m, { estoque: { fogo: 3, tripla: 0, gigante: 1, tinta: 0 }, cenario: 'noite', terreno: 'montanhas', desafios: { 1: 2, 2: 2 } });
+  assert.equal(c.normalizarDados({ terreno: 'montanha-vale' }).terreno, 'montanha-vale');
+  assert.equal(c.escolherTerreno('desfiladeiro'), 'desfiladeiro');
+  const sorteados = new Set(Array.from({ length: 60 }, (_, k) => c.escolherTerreno('sortear', c.semente(k + 1))));
+  assert.equal(sorteados.size, c.TERRENOS.length, 'sortear passa por todos os terrenos');
   assert.equal(c.escolherCenario('noite'), 'noite');
   assert.ok(['dia', 'tarde', 'noite'].includes(c.escolherCenario('sortear', c.semente(2))));
 });
@@ -244,15 +248,176 @@ test('dados.js: a chave nova do jogo fica guardada e vai na cópia de segurança
     get length() { return m.size; }, key: (k) => [...m.keys()][k] ?? null,
     getItem: (k) => (m.has(k) ? m.get(k) : null), setItem: (k, v) => m.set(k, String(v)), removeItem: (k) => m.delete(k),
   };
-  m.set('mesa-de-jogos', JSON.stringify({ castelos: { estoque: { fogo: 2 }, desafios: { 1: 3 } }, desconhecida: 1 }));
+  m.set('mesa-de-jogos', JSON.stringify({ castelos: { estoque: { fogo: 2 }, desafios: { 1: 3 }, terreno: 'colinas' }, desconhecida: 1 }));
   const d = await import('../jogos/src/dados.js?castelos=1');
   assert.equal(d.prefs.castelos.estoque.fogo, 2);
   assert.equal(d.prefs.desconhecida, undefined);
   const copia = d.montarCopia([]);
   assert.equal(copia.castelos.desafios[1], 3);
+  assert.equal(copia.castelos.terreno, 'colinas', 'o terreno escolhido vai na cópia');
   d.prefs.castelos = { estoque: { fogo: 0, gigante: 1 }, desafios: {} };
   d.restaurarCopia(JSON.stringify(copia), []);
   assert.equal(d.prefs.castelos.estoque.fogo, 2);
   assert.equal(d.prefs.castelos.estoque.gigante, 1);
   assert.equal(d.prefs.castelos.desafios[1], 3);
+  assert.equal(c.normalizarDados(d.prefs.castelos).terreno, 'colinas');
+});
+
+// ---------- Terrenos ----------
+const IDS = () => c.TERRENOS.map((t) => t.id);
+const terrenosTodos = () => IDS().flatMap((id) => (id === 'montanha-vale' ? ['voce', 'robo'].map((alto) => c.gerarTerreno(id, { alto })) : [c.gerarTerreno(id)]));
+
+test('terrenos: cada castelo fica num platô plano, na altura da sua base; o vale fica no meio', () => {
+  const esperado = { planicie: [0, 0], montanhas: [c.ALTURA_MONTANHA, c.ALTURA_MONTANHA], colinas: [3.4, 3.4], desfiladeiro: [0, 0] };
+  for (const t of terrenosTodos()) {
+    if (esperado[t.id]) assert.deepEqual([t.base.voce, t.base.robo], esperado[t.id], t.id);
+    // o perfil vai da esquerda para a direita
+    for (let k = 1; k < t.perfil.length; k++) assert.ok(t.perfil[k][0] >= t.perfil[k - 1][0], `${t.id}: perfil em ordem`);
+    for (const lado of ['voce', 'robo']) {
+      // do fundo do castelo até a frente do canhão o chão é plano, na base
+      for (let u = -8; u <= 7.2; u += 0.4) assert.ok(Math.abs(c.alturaDoChao(t, c.xDe(lado, u)) - t.base[lado]) < 1e-9, `${t.id}/${lado}: platô em u=${u}`);
+      const k = c.gerarCastelo(lado, 'fortaleza', t);
+      const minY = Math.min(...k.blocos.map((b) => b.y - b.h / 2));
+      assert.ok(Math.abs(minY - t.base[lado]) < 1e-9, `${t.id}/${lado}: castelo apoiado no platô`);
+      assert.equal(k.coroa.base, t.base[lado]);
+    }
+    // o meio do vale é o ponto mais baixo da faixa entre os castelos
+    const meio = c.alturaDoChao(t, 0);
+    for (let x = -c.BORDA; x <= c.BORDA; x += 0.25) assert.ok(c.alturaDoChao(t, x) >= meio - 1e-9);
+    assert.equal(t.fundo, Math.min(...t.perfil.map((q) => q[1])));
+  }
+  // montanha × vale: um lá em cima, o outro embaixo
+  const mv = c.gerarTerreno('montanha-vale', { alto: 'voce' });
+  assert.deepEqual([mv.base.voce, mv.base.robo], [c.ALTURA_ALTO, 0]);
+  assert.equal(mv.alto, 'voce');
+  assert.equal(c.gerarTerreno('xyz').id, 'planicie');
+  // as encostas são inclinadas (a bola para ali) e o desfiladeiro é bem fundo
+  assert.ok(Math.abs(c.inclinacao(c.gerarTerreno('montanhas'), -2.6)) > 1);
+  assert.ok(Math.abs(c.inclinacao(c.gerarTerreno('montanhas'), 4.4)) > 1);
+  assert.ok(Math.abs(c.inclinacao(c.gerarTerreno('colinas'), -3.2)) > 0.5);
+  assert.ok(c.alturaDoChao(c.gerarTerreno('desfiladeiro'), 0) <= -10);
+});
+
+test('coroa: a regra mede a partir da base do castelo, também no alto da montanha', () => {
+  const t = c.gerarTerreno('montanha-vale', { alto: 'robo' });
+  const alto = c.gerarCastelo('robo', 'classico', t).coroa;
+  const baixo = c.gerarCastelo('voce', 'classico', t).coroa;
+  assert.ok(alto.y > baixo.y + 7);
+  // a mesma queda relativa vale lá em cima e embaixo
+  for (const k of [alto, baixo]) {
+    const h = k.y - k.base;
+    assert.equal(c.coroaCaiu({ ...k, y: k.base + h * 0.7 }, k, k.lado), false, 'tombou um pouco: ainda não');
+    assert.equal(c.coroaCaiu({ ...k, y: k.base + h * 0.5 }, k, k.lado), true, 'caiu para a metade de baixo');
+    assert.equal(c.coroaCaiu({ ...k, y: k.base + 0.25 }, k, k.lado), true, 'no chão do platô');
+  }
+  // lá no alto, cair para "metade da altura contada do vale" ainda está em cima do castelo: não conta
+  assert.equal(c.coroaCaiu({ ...alto, y: alto.y * 0.6 }, alto, 'robo'), true);
+  assert.equal(c.coroaCaiu({ ...alto, y: alto.base + (alto.y - alto.base) * 0.6 }, alto, 'robo'), false);
+  // rolou morro abaixo: caiu
+  assert.equal(c.coroaCaiu({ ...alto, x: c.BORDA - 1, y: 2 }, alto, 'robo'), true);
+});
+
+test('tiro com desnível: sai da altura do canhão e a trajetória para no morro', () => {
+  const t = c.gerarTerreno('montanhas');
+  const o = c.origemDoTiro('voce', 45, t);
+  assert.ok(Math.abs(o.y - (c.ALTURA_MONTANHA + c.CANHAO_ALTURA + Math.sin(Math.PI / 4) * c.CANO)) < 1e-9);
+  // de cima para baixo: o mesmo tiro chega mais longe que na planície
+  const v = c.velocidadeDe('voce', 45, 12);
+  const noPlano = c.trajetoria(c.origemDoTiro('voce', 45), v, 0, { tMax: 8, chao: c.PLANO }).at(-1);
+  const deCima = c.trajetoria(o, v, 0, { tMax: 8, chao: c.gerarTerreno('montanha-vale', { alto: 'voce' }) }).at(-1);
+  assert.ok(deCima.x > noPlano.x + 3, `de cima vai mais longe (${deCima.x.toFixed(1)} > ${noPlano.x.toFixed(1)})`);
+  // tiro baixo nas colinas bate na encosta do outro morro, bem abaixo do castelo
+  const col = c.gerarTerreno('colinas');
+  const baixo = c.trajetoria(c.origemDoTiro('voce', 15, col), c.velocidadeDe('voce', 15, 9), 0, { tMax: 8, chao: col }).at(-1);
+  assert.ok(baixo.x > 0.7 && baixo.x < c.BORDA && Math.abs(baixo.y - c.alturaDoChao(col, baixo.x)) < 0.3, `parou na encosta (${baixo.x.toFixed(2)}, ${baixo.y.toFixed(2)})`);
+  assert.ok(Math.abs(c.inclinacao(col, baixo.x)) > 0.35);
+  assert.equal(c.caminhoLivre('voce', 15, 9, c.gerarCastelo('robo', 'classico', col).coroa, 0, col), false);
+  // a linha pontilhada também para no morro
+  const pts = c.pontosDeMira('facil', 15, 9, 0, 'voce', col);
+  assert.ok(pts.at(-1).y >= c.alturaDoChao(col, pts.at(-1).x) - 0.4);
+  // de baixo para cima precisa de mais força, mas dá
+  const mv = c.gerarTerreno('montanha-vale', { alto: 'robo' });
+  const alvo = c.gerarCastelo('robo', 'classico', mv).coroa;
+  const vCima = c.velocidadePara('voce', 58, alvo, 0, mv); const vPlano = c.velocidadePara('voce', 58, c.gerarCastelo('robo', 'classico').coroa, 0);
+  assert.ok(vCima > vPlano + 1.5 && vCima < c.VMAX);
+});
+
+test('terrenos: sempre existe um tiro que passa por cima dos morros e acerta a coroa, mesmo com vento forte contra', () => {
+  for (const t of terrenosTodos()) {
+    for (const lado of ['voce', 'robo']) {
+      const outro = lado === 'voce' ? 'robo' : 'voce';
+      for (const variante of ['classico', 'alto', 'fortaleza']) {
+        const alvo = c.gerarCastelo(outro, variante, t).coroa;
+        for (const ax of [-2.4, 0, 2.4]) {
+          let ok = false;
+          for (let a = 15; a <= 80 && !ok; a += 1) {
+            const v = c.velocidadePara(lado, a, alvo, ax, t);
+            ok = v !== null && c.caminhoLivre(lado, a, v, alvo, ax, t) && c.erroDoTiro(lado, a, v, alvo, ax, t) < 0.2;
+          }
+          assert.ok(ok, `${t.id}${t.alto ? `(alto ${t.alto})` : ''}: ${lado} → ${variante}, vento ${ax}`);
+        }
+      }
+    }
+  }
+});
+
+test('robô: em cada terreno a mira passa por cima do morro e a precisão segue o nível', () => {
+  for (const t of terrenosTodos()) {
+    const alvo = c.gerarCastelo('voce', 'classico', t).coroa;
+    const media = (nivel) => {
+      const rng = c.semente(42);
+      let soma = 0; let livres = 0;
+      for (let k = 0; k < 120; k++) {
+        const m = c.mirarRobo({ alvo, ax: 1.2, nivel, rng, terreno: t });
+        soma += c.erroDoTiro('robo', m.angulo, m.v, alvo, 1.2, t);
+        if (c.caminhoLivre('robo', m.exato.angulo, m.exato.v, alvo, 1.2 * c.MIRA[nivel].vento, t)) livres++;
+      }
+      assert.equal(livres, 120, `${t.id}/${nivel}: a mira sem tremer sempre passa por cima`);
+      return soma / 120;
+    };
+    const [f, m, d] = [media('facil'), media('medio'), media('dificil')];
+    const nome = `${t.id}${t.alto ? `(alto ${t.alto})` : ''}`;
+    assert.ok(f > m && m > d, `${nome}: fácil ${f.toFixed(2)} > médio ${m.toFixed(2)} > difícil ${d.toFixed(2)}`);
+    assert.ok(d < 1.2, `${nome}: difícil passa bem perto (${d.toFixed(2)})`);
+    assert.ok(f > 1.5, `${nome}: fácil erra bastante (${f.toFixed(2)})`);
+  }
+});
+
+test('partida: guarda o terreno; no Montanha × Vale quem fica embaixo ganha munição extra', () => {
+  const p = c.novaPartida({ nivel: 'medio', terreno: 'montanhas', rng: c.semente(1) });
+  assert.equal(p.terreno, 'montanhas');
+  assert.equal(p.alto, null);
+  assert.deepEqual(c.terrenoDaPartida(p).base, { voce: c.ALTURA_MONTANHA, robo: c.ALTURA_MONTANHA });
+  const vistos = new Set();
+  for (let k = 0; k < 40; k++) {
+    const q = c.novaPartida({ nivel: 'facil', terreno: 'montanha-vale', rng: c.semente(k + 3) });
+    vistos.add(q.alto);
+    const baixo = q.alto === 'voce' ? 'robo' : 'voce';
+    assert.equal(q.gratis[baixo].fogo, 2); assert.equal(q.gratis[baixo].gigante, 2);
+    assert.equal(q.gratis[q.alto].fogo, 1); assert.equal(q.gratis[q.alto].gigante, 1);
+    assert.equal(c.terrenoDaPartida(q).base[q.alto], c.ALTURA_ALTO);
+  }
+  assert.equal(vistos.size, 2, 'às vezes você fica no alto, às vezes o robô');
+  const s = c.novaPartida({ terreno: 'sortear', rng: c.semente(5) });
+  assert.ok(IDS().includes(s.terreno));
+});
+
+test('desafios: doze fases, várias com terrenos novos, e todas dá para vencer', () => {
+  assert.equal(c.FASES.length, 12);
+  c.FASES.forEach((f, k) => assert.equal(f.n, k + 1));
+  const usados = new Set(c.FASES.map((f) => f.terreno ?? 'planicie'));
+  for (const id of IDS()) assert.ok(usados.has(id), `alguma fase usa ${id}`);
+  for (const f of c.FASES) {
+    const p = c.novaPartida({ modo: 'desafio', fase: f.n, rng: c.semente(f.n) });
+    assert.equal(p.terreno, f.terreno ?? 'planicie');
+    const t = c.terrenoDaPartida(p);
+    if (f.terreno === 'montanha-vale') assert.equal(t.alto, f.alto);
+    const alvo = c.gerarCastelo('robo', f.castelo, t).coroa;
+    const ax = -(f.vento ?? 0) * c.VENTO_PASSO; // o pior vento: contra
+    let ok = false;
+    for (let a = 15; a <= 80 && !ok; a++) { const v = c.velocidadePara('voce', a, alvo, ax, t); ok = v !== null && c.caminhoLivre('voce', a, v, alvo, ax, t); }
+    assert.ok(ok, `fase ${f.n} dá para acertar`);
+  }
+  const fase10 = c.novaPartida({ modo: 'desafio', fase: 10 });
+  assert.equal(fase10.gratis.voce.fogo, 1, 'nos desafios a munição é só a da fase');
 });

@@ -117,7 +117,7 @@ function montarPrefs(dados) {
     bonusPescaria: inicial.bonusPescaria ?? null, // bônus da Pescaria (isca dourada, rede e +15 s; null = ainda não ganhou os iniciais)
     quebraTamanho: inicial.quebraTamanho ?? null, // peças do próximo quebra-cabeça
     bichinho: inicial.bichinho ?? null, // o bichinho virtual (null = ainda não adotou)
-    castelos: inicial.castelos ?? null, // Guerra dos Castelos: munições compradas, cenário e estrelas dos desafios
+    castelos: inicial.castelos ?? null, // Guerra dos Castelos: munições compradas, cenário, terreno e estrelas dos desafios
   };
   // Migra o placar da primeira versão, que não guardava histórico.
   if (inicial.placar && !inicial.historico) {

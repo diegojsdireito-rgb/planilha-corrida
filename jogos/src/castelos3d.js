@@ -12,9 +12,9 @@ const CORES = {
 const TINTAS = ['#ff4f9a', '#ffd21f', '#35d07f', '#3fa9ff', '#a66bff', '#ff8a2a', '#ff5252', '#00d2c8'];
 
 const CENAS = {
-  dia: { ceu: ['#4fb0ff', '#a9dcff', '#e9f8ff'], nevoa: '#d6eeff', chao: '#79c95a', chao2: '#68b84c', rio: '#3fb6f0', luz: 0xffffff, luzI: 2.1, hemi: [0xe2f3ff, 0x6f8a55, 1.15], sol: [-18, 30, 24], montanha: ['#86a9d6', '#a7c2e6'], arvore: ['#3f9e4a', '#56b85a'], tronco: '#8a5a34', nuvem: '#ffffff', astro: 'sol' },
-  tarde: { ceu: ['#3b3a8f', '#ff7d7d', '#ffcf8a'], nevoa: '#ffc49a', chao: '#8fbf55', chao2: '#7aa94a', rio: '#ff9e8a', luz: 0xffc18a, luzI: 2.0, hemi: [0xffd2b0, 0x6a5a6a, 1.05], sol: [26, 12, -20], montanha: ['#7a5a9a', '#a06a9a'], arvore: ['#3d8a44', '#5aa452'], tronco: '#7a4a2c', nuvem: '#ffd6e0', astro: 'sol-poente' },
-  noite: { ceu: ['#060b26', '#16245a', '#33508a'], nevoa: '#2a3f70', chao: '#eef4ff', chao2: '#dfe9fb', rio: '#9fc6ee', luz: 0xaecbff, luzI: 1.25, hemi: [0x9ab8ff, 0x34405e, 1.0], sol: [-20, 30, 22], montanha: ['#38507e', '#4a6496'], arvore: ['#2a6a50', '#3a7c5c'], tronco: '#5a3a24', nuvem: '#8fa2c8', astro: 'lua', neve: true },
+  dia: { ceu: ['#4fb0ff', '#a9dcff', '#e9f8ff'], nevoa: '#d6eeff', chao: '#79c95a', chao2: '#68b84c', rio: '#3fb6f0', luz: 0xffffff, luzI: 2.1, hemi: [0xe2f3ff, 0x6f8a55, 1.15], sol: [-18, 30, 24], montanha: ['#86a9d6', '#a7c2e6'], arvore: ['#3f9e4a', '#56b85a'], tronco: '#8a5a34', nuvem: '#ffffff', astro: 'sol', rocha: ['#8f8a86', '#a39c94'], terra: '#b98d5c', margem: '#d9c48a', cume: '#f6f8ff' },
+  tarde: { ceu: ['#3b3a8f', '#ff7d7d', '#ffcf8a'], nevoa: '#ffc49a', chao: '#8fbf55', chao2: '#7aa94a', rio: '#ff9e8a', luz: 0xffc18a, luzI: 2.0, hemi: [0xffd2b0, 0x6a5a6a, 1.05], sol: [26, 12, -20], montanha: ['#7a5a9a', '#a06a9a'], arvore: ['#3d8a44', '#5aa452'], tronco: '#7a4a2c', nuvem: '#ffd6e0', astro: 'sol-poente', rocha: ['#8a6f78', '#a08088'], terra: '#b07a5a', margem: '#e2b98e', cume: '#ffe6e0' },
+  noite: { ceu: ['#060b26', '#16245a', '#33508a'], nevoa: '#2a3f70', chao: '#eef4ff', chao2: '#dfe9fb', rio: '#9fc6ee', luz: 0xaecbff, luzI: 1.25, hemi: [0x9ab8ff, 0x34405e, 1.0], sol: [-20, 30, 22], montanha: ['#38507e', '#4a6496'], arvore: ['#2a6a50', '#3a7c5c'], tronco: '#5a3a24', nuvem: '#8fa2c8', astro: 'lua', neve: true, rocha: ['#6f7b98', '#8591ad'], terra: '#9aa6c0', margem: '#d6e3f6', cume: '#ffffff' },
 };
 
 const tmpM = new THREE.Matrix4(); const tmpQ = new THREE.Quaternion(); const tmpP = new THREE.Vector3(); const tmpS = new THREE.Vector3();
@@ -72,6 +72,39 @@ function texGrama(cor1, cor2, neve) {
   }, true);
   t.repeat.set(40, 40);
   return t;
+}
+
+// Textura neutra do chão com relevo: as cores vêm dos vértices (grama, terra, rocha, neve).
+function texRelevo(neve) {
+  const t = textura(256, 256, (ctx, w, h) => {
+    ctx.fillStyle = '#f2f2f2'; ctx.fillRect(0, 0, w, h);
+    for (let k = 0; k < 520; k++) {
+      const x = Math.random() * w; const y = Math.random() * h;
+      if (neve) { ctx.fillStyle = k % 2 ? '#ffffff' : '#e2e2e2'; ctx.beginPath(); ctx.arc(x, y, 1 + Math.random() * 2.5, 0, 7); ctx.fill(); } else { ctx.fillStyle = k % 2 ? '#d2d2d2' : '#ffffff'; ctx.fillRect(x, y, 2, 5); }
+    }
+  }, true);
+  return t;
+}
+
+const suave = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+
+// A altura do chão em qualquer ponto (x, z). Na faixa da batalha (|z| até 10) é exatamente o perfil
+// da lógica, que é o que a física usa; mais para trás o relevo sobe em montanhas e nas bordas desce
+// até o chão plano lá de longe.
+function relevo(T) {
+  const B = cs.BORDA;
+  return (x, z) => {
+    let y = cs.alturaDoChao(T, x);
+    const ax = Math.abs(x);
+    const fora = suave(B + 0.5, B + 7, ax);
+    const atras = suave(-10, -28, z);
+    const ondas = Math.sin(x * 0.23 + 1.3) * 0.5 + Math.sin(x * 0.61 + z * 0.37) * 0.3 + Math.sin(z * 0.19) * 0.2;
+    if (T.id === 'montanhas') y += suave(-27.2, -28.8, z) * 6 + atras * fora * (3 + 4.5 * ondas);
+    else if (T.id === 'montanha-vale') y += atras * fora * (3 + 2.5 * ondas) + atras * suave(B, B + 6, x * Math.sign(cs.centroDe(T.alto))) * 6;
+    else if (T.id === 'colinas') y += atras * fora * (2.2 + 2 * ondas);
+    else if (T.id === 'desfiladeiro') { if (y < 0) y *= suave(-42, -36, z) * suave(34, 28, z); y += atras * fora * (2.5 + 2.5 * ondas); }
+    return y * suave(70, 58, ax) * suave(-60, -50, z) * suave(45, 36, z);
+  };
 }
 
 function texExclamacao() {
@@ -301,7 +334,8 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
       if (l.vida <= 0) continue;
       l.vida -= dt;
       l.vy -= cs.G * dt; l.x += l.vx * dt; l.y += l.vy * dt; l.z += l.vz * dt; l.rx += dt * 8; l.ry += dt * 6;
-      if (l.y < l.tam / 2) { l.y = l.tam / 2; l.vy *= -0.3; l.vx *= 0.6; l.vz *= 0.6; }
+      const piso = chaoEm(l.x) + l.tam / 2;
+      if (l.y < piso) { l.y = piso; l.vy *= -0.3; l.vx *= 0.6; l.vz *= 0.6; }
       const s = l.vida <= 0 ? 0 : l.tam * Math.min(1, l.vida * 2);
       tmpQ.setFromEuler(new THREE.Euler(l.rx, l.ry, 0));
       lascas.setMatrixAt(k, tmpM.compose(tmpP.set(l.x, l.y, l.z), tmpQ, tmpS.set(s, s * 0.7, s)));
@@ -315,15 +349,21 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
   cena.add(pontos);
 
   let p = null; // a partida montada (corpos, malhas, cenário)
+  const chaoEm = (x) => (p ? cs.alturaDoChao(p.T, x) : 0);
   let largura = 1; let altura = 1;
   let tempo = 0;
   let tremor = 0;
   const cam = { dir: new THREE.Vector3(0, 0.25, 1).normalize(), alvo: new THREE.Vector3(0, 3, 0), dist: 40, alvoQuer: new THREE.Vector3(0, 3, 0), distQuer: 40, modo: 'geral', ate: 0, foco: null };
   const geral = { alvo: new THREE.Vector3(0, 3, 0), dist: 40, dir: new THREE.Vector3(0, 0.25, 1).normalize(), dirAlta: new THREE.Vector3(0, 0.4, 1).normalize() };
 
-  function montar({ cenario = 'dia', varianteVoce = 'classico', varianteRobo = 'classico' } = {}) {
+  function montar({ cenario = 'dia', varianteVoce = 'classico', varianteRobo = 'classico', terreno = null } = {}) {
     desmontar();
     const C = CENAS[cenario] ?? CENAS.dia;
+    const T = terreno ?? cs.PLANO;
+    const plano = T.id === 'planicie';
+    const altoMax = Math.max(T.base.voce, T.base.robo);
+    Object.assign(sol.shadow.camera, { left: -26, right: 26, top: 16 + altoMax, bottom: -6 + Math.min(0, Math.max(T.fundo, -6)) });
+    sol.shadow.camera.updateProjectionMatrix();
     const decor = new THREE.Group(); cena.add(decor);
     cena.background = texCeu(C.ceu, cenario === 'noite');
     cena.fog = new THREE.Fog(C.nevoa, 70, 190);
@@ -333,11 +373,15 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     matJanelas.emissive.set(cenario === 'noite' ? 0xffb43a : 0x000000); matJanelas.emissiveIntensity = cenario === 'noite' ? 0.95 : 0;
 
     // chão, rio e cenário de fundo
-    const chao = new THREE.Mesh(new THREE.PlaneGeometry(420, 420), toon('#ffffff', { map: texGrama(C.chao, C.chao2, C.neve) }));
-    chao.rotation.x = -Math.PI / 2; chao.receiveShadow = true; decor.add(chao);
-    const rio = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 160), toon(C.rio, C.neve ? {} : { emissive: C.rio, emissiveIntensity: 0.15 })); rio.rotation.x = -Math.PI / 2; rio.position.set(0, 0.02, -50); decor.add(rio);
-    const margem = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 160), toonFixo(C.neve ? '#d6e3f6' : '#d9c48a')); margem.rotation.x = -Math.PI / 2; margem.position.set(0, 0.012, -50); decor.add(margem);
-    decorar(decor, C, cenario);
+    const hV = plano ? () => 0 : relevo(T);
+    let agua = null;
+    if (plano) {
+      const chao = new THREE.Mesh(new THREE.PlaneGeometry(420, 420), toon('#ffffff', { map: texGrama(C.chao, C.chao2, C.neve) }));
+      chao.rotation.x = -Math.PI / 2; chao.receiveShadow = true; decor.add(chao);
+      const rio = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 160), toon(C.rio, C.neve ? {} : { emissive: C.rio, emissiveIntensity: 0.15 })); rio.rotation.x = -Math.PI / 2; rio.position.set(0, 0.02, -50); decor.add(rio);
+      const margem = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 160), toonFixo(C.margem)); margem.rotation.x = -Math.PI / 2; margem.position.set(0, 0.012, -50); decor.add(margem);
+    } else agua = criarRelevo(decor, C, T, hV);
+    decorar(decor, C, cenario, hV, T);
 
     // física
     const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -cs.G, 0), allowSleep: true });
@@ -349,11 +393,12 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     world.defaultContactMaterial.contactEquationStiffness = 5e6;
     world.defaultContactMaterial.contactEquationRelaxation = 3;
     world.quatNormalizeFast = true; world.quatNormalizeSkip = 2;
-    const solo = new CANNON.Body({ type: CANNON.Body.STATIC, shape: new CANNON.Plane() });
+    const solo = new CANNON.Body({ type: CANNON.Body.STATIC, shape: new CANNON.Plane(), position: new CANNON.Vec3(0, plano ? 0 : T.fundo, 0) });
     solo.quaternion.setFromEuler(-Math.PI / 2, 0, 0); solo.userData = { chao: true };
     world.addBody(solo);
+    if (!plano) for (const body of prismasDoTerreno(T)) world.addBody(body);
 
-    const castelos = { voce: cs.gerarCastelo('voce', varianteVoce), robo: cs.gerarCastelo('robo', varianteRobo) };
+    const castelos = { voce: cs.gerarCastelo('voce', varianteVoce, T), robo: cs.gerarCastelo('robo', varianteRobo, T) };
     const todos = [...castelos.voce.blocos, ...castelos.robo.blocos];
     const caixas = todos.filter((b) => b.forma === 'caixa' && b.tipo !== 'janela');
     const janelas = todos.filter((b) => b.tipo === 'janela');
@@ -401,6 +446,7 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     }
 
     const canhoes = { voce: criarCanhao('voce'), robo: criarCanhao('robo') };
+    for (const lado of ['voce', 'robo']) canhoes[lado].grupo.position.y = T.base[lado];
     cena.add(canhoes.voce.grupo, canhoes.robo.grupo);
 
     // guardinhas: dois em cada castelo, passeando na frente
@@ -412,8 +458,8 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
         gd.min = cs.xDe(lado, -2.6); gd.max = cs.xDe(lado, 2.4);
         if (gd.min > gd.max) [gd.min, gd.max] = [gd.max, gd.min];
         gd.x = gd.min + (gd.max - gd.min) * (k ? 0.75 : 0.25); gd.z = 1.55 + k * 0.25;
-        gd.alvoX = gd.x; gd.espera = Math.random() * 2;
-        gd.grupo.position.set(gd.x, 0, gd.z);
+        gd.alvoX = gd.x; gd.espera = Math.random() * 2; gd.base = T.base[lado];
+        gd.grupo.position.set(gd.x, gd.base, gd.z);
         cena.add(gd.grupo);
         guardas.push(gd);
       }
@@ -423,7 +469,7 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     let neve = null;
     if (C.neve) {
       const n = 600; const pos = new Float32Array(n * 3);
-      for (let k = 0; k < n; k++) { pos[k * 3] = (Math.random() - 0.5) * 80; pos[k * 3 + 1] = Math.random() * 30; pos[k * 3 + 2] = -20 + Math.random() * 40; }
+      for (let k = 0; k < n; k++) { pos[k * 3] = (Math.random() - 0.5) * 80; pos[k * 3 + 1] = Math.random() * (30 + altoMax); pos[k * 3 + 2] = -20 + Math.random() * 40; }
       const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
       const floco = textura(32, 32, (ctx) => { const g = ctx.createRadialGradient(16, 16, 0, 16, 16, 16); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.5, 'rgba(255,255,255,.8)'); g.addColorStop(1, 'rgba(255,255,255,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, 32, 32); });
       neve = new THREE.Points(geo, new THREE.PointsMaterial({ size: 0.35, map: floco, transparent: true, depthWrite: false, color: 0xffffff }));
@@ -431,7 +477,7 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
       cena.add(neve);
     }
 
-    p = { world, castelos, corpos, mBlocos, mJanelas, mCones, bandeiras, coroas, canhoes, guardas, decor, neve, bolas: [], vento: 0, acum: 0, cenario, agitado: { voce: 0, robo: 0 }, acordar: { voce: 0, robo: 0 }, ultimoSom: 0, ultimoDesmorona: 0, removidos: 0, impactos: 0 };
+    p = { world, castelos, corpos, mBlocos, mJanelas, mCones, bandeiras, coroas, canhoes, guardas, decor, neve, agua, T, hV, altoMax, ref: (T.base.voce + T.base.robo) / 2, bolas: [], vento: 0, acum: 0, cenario, agitado: { voce: 0, robo: 0 }, acordar: { voce: 0, robo: 0 }, ultimoSom: 0, ultimoDesmorona: 0, removidos: 0, impactos: 0 };
     sincronizar(true);
     enquadrar();
     cam.alvo.copy(geral.alvo); cam.dist = geral.dist; cam.alvoQuer.copy(geral.alvo); cam.distQuer = geral.dist; cam.modo = 'geral';
@@ -441,7 +487,154 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     for (const x of L) x.vida = 0;
   }
 
-  function decorar(decor, C, cenario) {
+  // O chão com relevo: um desenho só (a grade de alturas e o chão plano em volta, com buraco no meio),
+  // cores nos vértices, mais o rio, a cachoeira ou a ponte de cordas.
+  function criarRelevo(decor, C, T, hV) {
+    const R = { x0: -70, x1: 70, z0: -60, z1: 45 };
+    const xs = new Set();
+    for (let x = R.x0; x <= R.x1 + 1e-6; x += 2.5) xs.add(+x.toFixed(3));
+    for (const [x] of T.perfil) if (x > R.x0 && x < R.x1) xs.add(+x.toFixed(3));
+    for (const x of [-cs.BORDA - 0.3, cs.BORDA + 0.3]) xs.add(x);
+    const zs = new Set();
+    for (let z = R.z0; z < -30; z += 3.5) zs.add(+z.toFixed(3));
+    for (let z = -30; z < 14; z += 1.6) zs.add(+z.toFixed(3));
+    for (let z = 14; z < R.z1; z += 3.5) zs.add(+z.toFixed(3));
+    zs.add(R.z1); zs.add(-27.2); zs.add(-28.8); zs.add(-10); zs.add(10);
+    const X = [...xs].sort((a, b) => a - b); const Z = [...zs].sort((a, b) => a - b);
+    const nx = X.length; const nz = Z.length;
+    const pos = []; const uv = []; const idx = []; const idxSombra = [];
+    for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) { pos.push(X[i], hV(X[i], Z[j]), Z[j]); uv.push(X[i] / 10.5, -Z[j] / 10.5); }
+    // da frente (perto da câmera) para o fundo e da esquerda para a direita: o que está na frente é
+    // desenhado primeiro e o resto, escondido atrás, nem chega a ser pintado (menos trabalho no celular)
+    for (let j = nz - 2; j >= 0; j--) {
+      for (let i = 0; i < nx - 1; i++) {
+        const a = j * nx + i; const b = a + 1; const c = a + nx; const d = c + 1;
+        // só perto da batalha o chão recebe sombra (é onde os castelos fazem sombra); o resto sai mais barato
+        const perto = X[i] > -24 && X[i] < 26 && Z[j] > -10 && Z[j] < 5;
+        (perto ? idxSombra : idx).push(a, c, b, b, c, d);
+      }
+    }
+    // o chão plano em volta (4 retângulos), com a mesma textura
+    const L = 210;
+    for (const [x0, x1, z0, z1] of [[-L, R.x0, -L, L], [R.x1, L, -L, L], [R.x0, R.x1, -L, R.z0], [R.x0, R.x1, R.z1, L]]) {
+      const o = pos.length / 3;
+      for (const [x, z] of [[x0, z0], [x1, z0], [x0, z1], [x1, z1]]) { pos.push(x, 0, z); uv.push(x / 10.5, -z / 10.5); }
+      idx.push(o, o + 2, o + 1, o + 1, o + 2, o + 3);
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+    geo.setIndex([...idxSombra, ...idx]);
+    geo.computeVertexNormals();
+    // cores: grama no plano, terra na encosta, rocha no penhasco, areia na beira do rio, neve no alto
+    const n = geo.attributes.normal; const cores = new Float32Array(pos.length);
+    const grama = [new THREE.Color(C.chao), new THREE.Color(C.chao2)]; const rocha = C.rocha.map((c) => new THREE.Color(c));
+    const terra = new THREE.Color(C.terra); const areia = new THREE.Color(C.margem); const cume = new THREE.Color(C.cume);
+    const nivelNeve = Math.max(T.base.voce, T.base.robo) + 6;
+    const c = new THREE.Color();
+    for (let k = 0; k < pos.length / 3; k++) {
+      const x = pos[k * 3]; const y = pos[k * 3 + 1]; const z = pos[k * 3 + 2];
+      const ny = n.getY(k);
+      const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+      c.copy(grama[h < 0.5 ? 0 : 1]);
+      const ladeira = T.id === 'colinas' ? 0.5 * (1 - suave(0.45, 0.85, ny)) : 1 - suave(0.6, 0.9, ny);
+      if (ladeira > 0) { const r = rocha[h < 0.6 ? 0 : 1]; c.lerp(terra, Math.min(1, ladeira * 2) * (C.neve ? 0.3 : 0.6)).lerp(r, suave(0.35, 0.8, ladeira)); }
+      if (Math.abs(x - T.rio.x) < T.rio.largura / 2 + 0.9 && Math.abs(y - hV(T.rio.x, z)) < 0.4) c.lerp(areia, 0.85);
+      if (!C.neve && y > nivelNeve && ny > 0.55) c.lerp(cume, suave(nivelNeve, nivelNeve + 3, y) * 0.9);
+      cores[k * 3] = c.r; cores[k * 3 + 1] = c.g; cores[k * 3 + 2] = c.b;
+    }
+    geo.setAttribute('color', new THREE.BufferAttribute(cores, 3));
+    const matChao = toon('#ffffff', { map: texRelevo(C.neve), vertexColors: true });
+    const geoSombra = new THREE.BufferGeometry();
+    for (const nome of ['position', 'normal', 'uv', 'color']) geoSombra.setAttribute(nome, geo.attributes[nome]);
+    geoSombra.setIndex(idxSombra);
+    geo.setIndex(idx);
+    const chaoPerto = new THREE.Mesh(geoSombra, matChao); chaoPerto.receiveShadow = true;
+    const chao = new THREE.Mesh(geo, matChao);
+    decor.add(chaoPerto, chao);
+
+    // rio lá embaixo (nas Montanhas ele cai numa cachoeira lá atrás)
+    const matRio = toon(C.rio, C.neve ? {} : { emissive: C.rio, emissiveIntensity: 0.15 });
+    const trechos = T.id === 'montanhas' ? [[-28.4, -52, 6], [-27.6, 40, 0]] : T.id === 'desfiladeiro' ? [[-36, 28, 0]] : [[-52, 40, 0]];
+    for (const [za, zb, dy] of trechos) {
+      const rio = new THREE.Mesh(new THREE.PlaneGeometry(T.rio.largura, Math.abs(zb - za)), matRio);
+      rio.rotation.x = -Math.PI / 2; rio.position.set(T.rio.x, T.rio.y + dy + 0.04, (za + zb) / 2); decor.add(rio);
+    }
+    let cachoeira = null;
+    if (T.id === 'montanhas') {
+      const tex = textura(64, 128, (ctx, w, h) => {
+        ctx.fillStyle = C.neve ? '#cfe2f6' : '#bfe9ff'; ctx.fillRect(0, 0, w, h);
+        for (let k = 0; k < 26; k++) { ctx.fillStyle = `rgba(255,255,255,${0.4 + Math.random() * 0.5})`; ctx.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 4, 14 + Math.random() * 30); }
+      }, true);
+      tex.repeat.set(1, 2);
+      cachoeira = new THREE.Mesh(new THREE.PlaneGeometry(T.rio.largura + 0.4, 6.4), new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 0.92 }));
+      cachoeira.position.set(T.rio.x, 3.1, -27.6); cachoeira.rotation.x = -0.35; decor.add(cachoeira);
+      const espuma = new THREE.InstancedMesh(new THREE.IcosahedronGeometry(1, 0), toonFixo('#ffffff'), 6);
+      for (let k = 0; k < 6; k++) espuma.setMatrixAt(k, tmpM.compose(tmpP.set(T.rio.x - 1.2 + k * 0.48, 0.15, -26.7 + (k % 2) * 0.4), tmpQ.setFromEuler(new THREE.Euler(k, k * 2, 0)), tmpS.setScalar(0.45 + (k % 3) * 0.12)));
+      decor.add(espuma);
+    }
+    if (T.id === 'desfiladeiro') pontes(decor);
+    return { cachoeira };
+  }
+
+  // Ponte de cordas atrás da linha dos tiros, de um lado do abismo ao outro.
+  function pontes(decor) {
+    const z = -4.6; const meia = cs.BORDA + 0.2; const curva = 1.1;
+    const yDe = (x) => -0.12 - curva * (1 - (x / meia) ** 2);
+    const N = 26;
+    const tabuas = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), toon('#ffffff'), N);
+    for (let k = 0; k < N; k++) {
+      const x = -meia + ((k + 0.5) / N) * meia * 2;
+      const incl = Math.atan((2 * curva * x) / meia ** 2);
+      tabuas.setMatrixAt(k, tmpM.compose(tmpP.set(x, yDe(x), z), tmpQ.setFromEuler(new THREE.Euler(0, 0, incl)), tmpS.set(0.34, 0.07, 1.25)));
+      tabuas.setColorAt(k, tmpC.set(k % 3 ? '#a0703e' : '#8a5a30'));
+    }
+    tabuas.castShadow = true; decor.add(tabuas);
+    const cordas = [];
+    for (const dz of [-0.62, 0.62]) {
+      for (const alto of [0, 0.75]) {
+        const pts = [];
+        for (let k = 0; k <= 16; k++) { const x = -meia - 0.3 + (k / 16) * (meia + 0.3) * 2; pts.push(new THREE.Vector3(x, yDe(Math.max(-meia, Math.min(meia, x))) + alto, z + dz)); }
+        cordas.push(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 24, 0.035, 4));
+      }
+    }
+    const matCorda = toonFixo('#d9b77a');
+    for (const g of cordas) decor.add(new THREE.Mesh(g, matCorda));
+    const postes = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.1, 0.12, 1.3, 6), toonFixo('#6b4a2a'), 4);
+    let k = 0;
+    for (const x of [-meia - 0.3, meia + 0.3]) for (const dz of [-0.62, 0.62]) postes.setMatrixAt(k++, tmpM.compose(tmpP.set(x, 0.55, z + dz), tmpQ.identity(), tmpS.set(1, 1, 1)));
+    decor.add(postes);
+  }
+
+  // Corpos parados da física seguindo o perfil: um prisma (fatia funda) por trecho reto.
+  function prismasDoTerreno(T) {
+    const pts = T.perfil;
+    const trechos = [];
+    for (let k = 1; k < pts.length; k++) {
+      const [x0, y0] = pts[k - 1]; const [x1, y1] = pts[k];
+      if (x1 - x0 < 1e-6) continue;
+      const ult = trechos[trechos.length - 1];
+      const incl = (y1 - y0) / (x1 - x0);
+      if (ult && Math.abs(ult.incl - incl) < 1e-6) { ult.x1 = x1; ult.y1 = y1; } else trechos.push({ x0, y0, x1, y1, incl });
+    }
+    const Zp = 10;
+    return trechos.map(({ x0, y0, x1, y1, incl }) => {
+      const yb = Math.min(y0, y1) - 3;
+      const v = [[x0, yb, -Zp], [x1, yb, -Zp], [x1, y1, -Zp], [x0, y0, -Zp], [x0, yb, Zp], [x1, yb, Zp], [x1, y1, Zp], [x0, y0, Zp]];
+      const cx = v.reduce((t, q) => t + q[0], 0) / 8; const cy = v.reduce((t, q) => t + q[1], 0) / 8;
+      const shape = new CANNON.ConvexPolyhedron({
+        vertices: v.map(([x, y, z]) => new CANNON.Vec3(x - cx, y - cy, z)),
+        faces: [[0, 3, 2, 1], [4, 5, 6, 7], [0, 1, 5, 4], [3, 7, 6, 2], [0, 4, 7, 3], [1, 2, 6, 5]],
+      });
+      const body = new CANNON.Body({ type: CANNON.Body.STATIC, shape, position: new CANNON.Vec3(cx, cy, 0) });
+      body.userData = { chao: true, encosta: Math.abs(incl) > 0.35 };
+      return body;
+    });
+  }
+
+  function decorar(decor, C, cenario, hV = () => 0, T = cs.PLANO) {
+    const plano = T.id === 'planicie';
+    const ingreme = (x, z) => Math.abs(hV(x + 0.6, z) - hV(x - 0.6, z)) + Math.abs(hV(x, z + 0.6) - hV(x, z - 0.6)) > 0.9;
     // montanhas lá no fundo
     const montG = new THREE.ConeGeometry(1, 1, 7);
     const montanhas = [];
@@ -458,18 +651,26 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     // morros verdinhos
     const morroG = new THREE.SphereGeometry(1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2);
     const morros = [[-48, -48, 22, 7], [-14, -58, 26, 9], [26, -52, 24, 8], [60, -46, 22, 7], [-80, -40, 20, 6], [90, -44, 24, 7]];
-    const mMorro = new THREE.InstancedMesh(morroG, toonFixo(C.chao2), morros.length);
-    morros.forEach(([x, z, r, h], i) => mMorro.setMatrixAt(i, tmpM.compose(tmpP.set(x, 0, z), tmpQ.identity(), tmpS.set(r, h, r * 0.6))));
-    decor.add(mMorro);
+    if (plano) {
+      const mMorro = new THREE.InstancedMesh(morroG, toonFixo(C.chao2), morros.length);
+      morros.forEach(([x, z, r, h], i) => mMorro.setMatrixAt(i, tmpM.compose(tmpP.set(x, 0, z), tmpQ.identity(), tmpS.set(r, h, r * 0.6))));
+      decor.add(mMorro);
+    }
     // árvores (pinheiros e redondas), atrás dos castelos e dos lados
     const arvores = [];
     for (let k = 0; k < 46; k++) {
       const x = -60 + ((k * 53.7) % 120);
       const z = -7 - ((k * 17.3) % 26);
-      if (Math.abs(x) < 3.5) continue;
+      if (Math.abs(x) < (plano ? 3.5 : cs.BORDA + 1.2)) continue;
       arvores.push({ x, z, s: 0.8 + ((k * 7) % 5) * 0.15, pinheiro: k % 3 !== 0 });
     }
     for (let k = 0; k < 10; k++) { const x = (k % 2 ? 1 : -1) * (21 + k * 2.3); arvores.push({ x, z: -1 - (k % 4) * 2.5, s: 0.9 + (k % 3) * 0.15, pinheiro: k % 2 === 0 }); }
+    if (!plano) {
+      for (let k = arvores.length - 1; k >= 0; k--) {
+        const a = arvores[k];
+        if (ingreme(a.x, a.z)) arvores.splice(k, 1); else a.y = hV(a.x, a.z) - 0.1;
+      }
+    }
     const troncoG = new THREE.CylinderGeometry(0.18, 0.26, 1.2, 6);
     const pinhoG = new THREE.ConeGeometry(1, 1.6, 7);
     const copaG = new THREE.IcosahedronGeometry(1, 1);
@@ -477,16 +678,16 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     const mTronco = new THREE.InstancedMesh(troncoG, toonFixo(C.tronco), arvores.length);
     const mPinho = new THREE.InstancedMesh(pinhoG, toon('#ffffff'), pinheiros.length * 2);
     const mCopa = new THREE.InstancedMesh(copaG, toon('#ffffff'), redondas.length);
-    arvores.forEach((a, i) => mTronco.setMatrixAt(i, tmpM.compose(tmpP.set(a.x, 0.6 * a.s, a.z), tmpQ.identity(), tmpS.set(a.s, a.s, a.s))));
+    arvores.forEach((a, i) => mTronco.setMatrixAt(i, tmpM.compose(tmpP.set(a.x, (a.y ?? 0) + 0.6 * a.s, a.z), tmpQ.identity(), tmpS.set(a.s, a.s, a.s))));
     pinheiros.forEach((a, i) => {
       for (let j = 0; j < 2; j++) {
         const s = a.s * (1.2 - j * 0.35);
-        mPinho.setMatrixAt(i * 2 + j, tmpM.compose(tmpP.set(a.x, a.s * (1.6 + j * 1.0), a.z), tmpQ.identity(), tmpS.set(s, s * 1.1, s)));
+        mPinho.setMatrixAt(i * 2 + j, tmpM.compose(tmpP.set(a.x, (a.y ?? 0) + a.s * (1.6 + j * 1.0), a.z), tmpQ.identity(), tmpS.set(s, s * 1.1, s)));
         mPinho.setColorAt(i * 2 + j, tmpC.set(C.neve && j === 1 ? '#f4f8ff' : C.arvore[(i + j) % 2]));
       }
     });
     redondas.forEach((a, i) => {
-      mCopa.setMatrixAt(i, tmpM.compose(tmpP.set(a.x, a.s * 2.0, a.z), tmpQ.identity(), tmpS.set(a.s * 1.1, a.s * 1.15, a.s * 1.1)));
+      mCopa.setMatrixAt(i, tmpM.compose(tmpP.set(a.x, (a.y ?? 0) + a.s * 2.0, a.z), tmpQ.identity(), tmpS.set(a.s * 1.1, a.s * 1.15, a.s * 1.1)));
       mCopa.setColorAt(i, tmpC.set(C.neve ? '#e8f0fc' : C.arvore[i % 2]));
     });
     decor.add(mTronco, mPinho, mCopa);
@@ -495,7 +696,8 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     const mPedra = new THREE.InstancedMesh(pedraG, toonFixo(C.neve ? '#b9c6dc' : '#a4a9b4'), 16);
     for (let k = 0; k < 16; k++) {
       const s = 0.25 + (k % 4) * 0.12;
-      mPedra.setMatrixAt(k, tmpM.compose(tmpP.set((k % 2 ? 1 : -1) * (2.4 + (k % 3) * 0.3), s * 0.3, 6 - k * 3.2), tmpQ.setFromEuler(new THREE.Euler(k, k * 2, 0)), tmpS.set(s, s * 0.7, s)));
+      const px = T.rio.x + (k % 2 ? 1 : -1) * (T.rio.largura / 2 + 0.3 + (k % 3) * 0.3); const pz = 6 - k * 3.2;
+      mPedra.setMatrixAt(k, tmpM.compose(tmpP.set(px, hV(px, pz) + s * 0.3, pz), tmpQ.setFromEuler(new THREE.Euler(k, k * 2, 0)), tmpS.set(s, s * 0.7, s)));
     }
     decor.add(mPedra);
     // nuvens
@@ -549,52 +751,91 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
   }
 
   // ---------- Câmera ----------
-  // Enquadra os dois castelos. No celular em pé a câmera fica atrás do seu castelo, olhando em diagonal.
-  function direcaoDaCamera(maisAlto = 0) {
-    const aspecto = largura / altura;
-    const yaw = aspecto < 0.8 ? 54 : aspecto < 1.3 ? 34 : 14;
-    const pitch = aspecto < 0.8 ? 30 : aspecto < 1.3 ? 18 : 11;
-    const a = (yaw * Math.PI) / 180; const b = ((pitch + maisAlto) * Math.PI) / 180;
+  // Enquadra os dois castelos (e o vale entre eles). No celular em pé a câmera fica atrás do seu castelo,
+  // olhando em diagonal; ela testa alguns giros e fica com o que mostra a cena maior.
+  function direcaoDaCamera(yaw, pitch) {
+    const a = (yaw * Math.PI) / 180; const b = (pitch * Math.PI) / 180;
     return new THREE.Vector3(-Math.sin(a) * Math.cos(b), Math.sin(b), Math.cos(a) * Math.cos(b));
   }
-  function enquadrar() {
-    const dir = direcaoDaCamera();
-    geral.dir.copy(dir);
-    geral.dirAlta = direcaoDaCamera(14);
-    if (!cam.dir) cam.dir = dir.clone();
+  function pontosDaCena() {
+    const T = p?.T ?? cs.PLANO;
     const pts = [];
     for (const lado of ['voce', 'robo']) {
-      const c = cs.centroDe(lado);
-      for (const u of [-3.4, 3.4]) for (const y of [0, 7.6]) for (const z of [-0.8, 1.8]) pts.push(new THREE.Vector3(c + u, y, z));
-      pts.push(new THREE.Vector3(cs.xDe(lado, cs.CANHAO_U + 0.9), 0, 0));
+      const c = cs.centroDe(lado); const y0 = T.base[lado];
+      for (const u of [-3.4, 3.4]) for (const y of [0, 7.6]) for (const z of [-0.8, 1.8]) pts.push(new THREE.Vector3(c + u, y0 + y, z));
+      pts.push(new THREE.Vector3(cs.xDe(lado, cs.CANHAO_U + 0.9), y0, 0));
     }
+    // um pedaço do vale, para ver o rio lá embaixo (no abismo, só a beirada)
+    const fundoVisto = Math.max(T.rio.y, Math.min(T.base.voce, T.base.robo) - 5);
+    pts.push(new THREE.Vector3(T.rio.x, fundoVisto, 1.5), new THREE.Vector3(T.rio.x, fundoVisto, -1));
+    return pts;
+  }
+  // Para uma direção: o ponto olhado e a distância em que tudo cabe entre as faixas da tela
+  // (em cima fica o placar; embaixo, as munições).
+  function enquadrarNaDirecao(dir, pts) {
     const vfov = (camera.fov * Math.PI) / 180;
-    const tanV = Math.tan(vfov / 2) * 0.78; // sobra espaço para o placar em cima e as munições embaixo
-    const tanH = Math.tan(vfov / 2) * (largura / altura) * 0.9;
+    const tv = Math.tan(vfov / 2);
+    const cima = tv * 0.8; const baixo = -tv * (largura / altura < 0.8 ? 0.68 : 0.74);
+    // se sobrar altura, a cena desce até aqui (o céu fica com a sobra, não a grama da frente),
+    // deixando embaixo do canhão espaço para puxar o estilingue
+    const baixoPreferido = -tv * (largura / altura < 0.8 ? 0.6 : 0.62);
+    const tanH = tv * (largura / altura) * 0.92;
     const fwd = dir.clone().negate();
     const right = new THREE.Vector3().crossVectors(fwd, UP).normalize();
     const up = new THREE.Vector3().crossVectors(right, fwd).normalize();
-    const alvo = new THREE.Vector3(0, 3, 0);
-    let dist = 40;
-    for (let it = 0; it < 6; it++) {
-      // centraliza: média dos extremos no espaço da câmera
+    const alvo = new THREE.Vector3();
+    for (const q of pts) alvo.add(q);
+    alvo.multiplyScalar(1 / pts.length);
+    const d = new THREE.Vector3();
+    const medir = (dist) => {
       let minX = Infinity; let maxX = -Infinity; let minY = Infinity; let maxY = -Infinity;
-      dist = 0;
       for (const q of pts) {
-        const d = q.clone().sub(alvo);
-        const lx = d.dot(right); const ly = d.dot(up); const lz = d.dot(fwd);
-        dist = Math.max(dist, Math.abs(lx) / tanH - lz, Math.abs(ly) / tanV - lz);
-      }
-      for (const q of pts) {
-        const d = q.clone().sub(alvo);
+        d.copy(q).sub(alvo);
         const prof = dist + d.dot(fwd);
+        if (prof < 1) return null;
         const sx = d.dot(right) / prof; const sy = d.dot(up) / prof;
         minX = Math.min(minX, sx); maxX = Math.max(maxX, sx); minY = Math.min(minY, sy); maxY = Math.max(maxY, sy);
       }
-      const cx = (minX + maxX) / 2; const cy = (minY + maxY) / 2;
-      alvo.addScaledVector(right, cx * dist).addScaledVector(up, cy * dist);
+      return { minX, maxX, minY, maxY };
+    };
+    const cabe = (dist) => {
+      // centraliza na horizontal e encaixa na faixa vertical, depois confere
+      for (let it = 0; it < 4; it++) {
+        const m = medir(dist); if (!m) return false;
+        const alto = m.maxY - m.minY;
+        const minQuer = alto <= cima - baixoPreferido ? baixoPreferido : Math.max(baixo, cima - alto);
+        alvo.addScaledVector(right, ((m.minX + m.maxX) / 2) * dist).addScaledVector(up, (m.minY - minQuer) * dist);
+      }
+      const m = medir(dist);
+      return !!m && m.maxX - m.minX <= tanH * 2 && m.maxY - m.minY <= cima - baixo;
+    };
+    let lo = 8; let hi = 160;
+    for (let k = 0; k < 22; k++) { const mid = (lo + hi) / 2; if (cabe(mid)) hi = mid; else lo = mid; }
+    cabe(hi);
+    return { alvo: alvo.clone(), dist: hi };
+  }
+  function enquadrar() {
+    const aspecto = largura / altura;
+    // com vale fundo, a câmera fica um pouco mais alta para ver o rio lá embaixo
+    const id = p?.T.id ?? 'planicie';
+    const extra = { planicie: 0, colinas: 4, montanhas: 12, 'montanha-vale': 8, desfiladeiro: 6 }[id] ?? 0;
+    const pitches = (aspecto < 0.8 ? [30] : aspecto < 1.3 ? [19] : [12]).map((x) => x + extra * (aspecto < 0.8 ? 1 : 0.6));
+    const giros = aspecto < 0.8 ? [48, 52, 56, 60] : aspecto < 1.3 ? [26, 32, 38] : [10, 14, 18];
+    const pts = pontosDaCena();
+    let melhor = null;
+    for (const pitch of pitches) {
+      for (const yaw of giros) {
+        const dir = direcaoDaCamera(yaw, pitch);
+        const r = enquadrarNaDirecao(dir, pts);
+        // prefere a cena maior; em empate, o ângulo mais baixo (vê mais o céu e as montanhas)
+        if (!melhor || r.dist < melhor.dist * 0.97) melhor = { ...r, yaw, pitch, dir };
+      }
     }
-    geral.alvo.copy(alvo); geral.dist = dist * 1.02;
+    geral.dir.copy(melhor.dir);
+    geral.dirAlta = direcaoDaCamera(melhor.yaw, Math.max(melhor.pitch + 4, Math.min(melhor.pitch + 14, 44)));
+    if (!cam.dir) cam.dir = melhor.dir.clone();
+    geral.alvo.copy(melhor.alvo); geral.dist = melhor.dist * 1.02;
+    geral.yaw = melhor.yaw; geral.pitch = melhor.pitch;
   }
 
   function posicionarCamera(dt) {
@@ -621,7 +862,8 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     }
     if (bola) {
       cam.modo = 'seguir';
-      cam.alvoQuer.set(bola.body.position.x * 0.85, Math.max(2.5, bola.body.position.y * 0.8), 0);
+      const bx = bola.body.position.x * 0.85;
+      cam.alvoQuer.set(bx, Math.max(Math.max(chaoEm(bx), p.ref - 3) + 2.5, p.ref + (bola.body.position.y - p.ref) * 0.8), 0);
       cam.distQuer = geral.dist * 0.62;
       return;
     }
@@ -640,7 +882,7 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     if (v < 2.6) return;
     const x = body.position.x; const y = body.position.y; const z = body.position.z;
     if (body.userData.bloco && Math.random() < 0.5) {
-      puff(x, Math.max(0.2, y - 0.2), z + 0.4, poeiraCor(), { tam: 0.35 + Math.min(0.5, v / 20), vel: 1, sobe: 0.6 });
+      puff(x, Math.max(chaoEm(x) + 0.2, y - 0.2), z + 0.4, poeiraCor(), { tam: 0.35 + Math.min(0.5, v / 20), vel: 1, sobe: 0.6 });
       if (v > 5) for (let k = 0; k < 2; k++) lasca(x, y, z + 0.3, corDoBloco(body), 3);
     }
     if (tempo - p.ultimoSom > 0.13) { p.ultimoSom = tempo; som(v > 7 ? 'tijolos' : 'tijolinho'); }
@@ -676,7 +918,7 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
   function tiro(lado, tipo, angulo, v) {
     if (!p) return;
     const m = cs.MUNICOES[tipo] ?? cs.MUNICOES.normal;
-    const o = cs.origemDoTiro(lado, angulo);
+    const o = cs.origemDoTiro(lado, angulo, p.T);
     const vel = cs.velocidadeDe(lado, angulo, v);
     criarBola(lado, tipo, o.x, o.y, 0, vel.vx, vel.vy, 0, m);
     const can = p.canhoes[lado];
@@ -714,14 +956,28 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     acordarCastelo(ladoAlvo, 1.8);
     p.alvoDoTiro = ladoAlvo;
     p.impactos++;
-    cam.modo = 'impacto'; cam.foco = new THREE.Vector3(pos.x * 0.7 + cs.centroDe(ladoAlvo) * 0.3, Math.max(2.6, pos.y * 0.6 + 1.4), 0); cam.ate = tempo + 2.2;
+    p.ultimo = { x: +pos.x.toFixed(2), y: +pos.y.toFixed(2), z: +pos.z.toFixed(2), em: outro.userData?.bloco ? outro.userData.bloco.tipo : outro.userData?.coroa ? 'coroa' : outro.userData?.encosta ? 'encosta' : outro.userData?.chao ? 'chão' : 'outro', lado: bola.lado };
+    const fx = pos.x * 0.7 + cs.centroDe(ladoAlvo) * 0.3;
+    cam.modo = 'impacto'; cam.foco = new THREE.Vector3(fx, Math.max(Math.max(chaoEm(fx), p.T.base[ladoAlvo] - 4) + 2.6, p.T.base[ladoAlvo] + (pos.y - p.T.base[ladoAlvo]) * 0.6 + 1.4), 0); cam.ate = tempo + 2.2;
     guardasSeAssustam(ladoAlvo, pos.x);
     const forte = Math.min(1, v / 18) * (bola.tipo === 'gigante' ? 1.6 : 1);
     tremor = Math.max(tremor, 0.25 + forte * 0.45);
     const corOutro = outro.userData?.bloco ? corDoBloco(outro) : poeiraCor();
     if (bola.tipo === 'fogo') return explodir(bola);
     if (bola.tipo === 'tinta') return pintar(bola);
-    for (let k = 0; k < 6 + forte * 8; k++) puff(pos.x, Math.max(0.2, pos.y), pos.z + 0.3, k % 3 ? poeiraCor() : corOutro, { tam: 0.5 + forte * 0.5, vel: 2 + forte * 2 });
+    if (outro.userData?.encosta) {
+      // bateu no morro: levanta terra, solta umas pedrinhas e a bola fica ali
+      const C = CENAS[p.cenario] ?? CENAS.dia;
+      for (let k = 0; k < 10 + forte * 8; k++) puff(pos.x, pos.y, pos.z + 0.3, k % 3 ? poeiraCor() : C.terra, { tam: 0.55 + forte * 0.5, vel: 1.6 + forte * 2, sobe: 1.1 });
+      for (let k = 0; k < 6; k++) lasca(pos.x, pos.y + 0.2, pos.z, C.rocha[k % 2], 3.5);
+      bola.body.velocity.scale(0.06, bola.body.velocity);
+      bola.body.angularVelocity.scale(0.1, bola.body.angularVelocity);
+      bola.body.linearDamping = 0.95; bola.body.angularDamping = 0.95;
+      bola.encosta = true;
+      som('baque');
+      return;
+    }
+    for (let k = 0; k < 6 + forte * 8; k++) puff(pos.x, Math.max(chaoEm(pos.x) + 0.2, pos.y), pos.z + 0.3, k % 3 ? poeiraCor() : corOutro, { tam: 0.5 + forte * 0.5, vel: 2 + forte * 2 });
     if (outro.userData?.bloco) for (let k = 0; k < 5 + forte * 6; k++) lasca(pos.x, pos.y, pos.z, corOutro, 4 + forte * 3);
     som(outro.userData?.chao ? 'baque' : 'impacto');
   }
@@ -729,7 +985,7 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
   function explodir(bola) {
     const c = bola.body.position.clone();
     som('fogo');
-    for (let k = 0; k < 18; k++) puff(c.x, Math.max(0.3, c.y), c.z + 0.2, ['#ffd23f', '#ff8a2a', '#ff4f2a', '#5a4a4a'][k % 4], { tam: 0.7, vel: 4, sobe: 2, vida: 1.0 });
+    for (let k = 0; k < 18; k++) puff(c.x, Math.max(chaoEm(c.x) + 0.3, c.y), c.z + 0.2, ['#ffd23f', '#ff8a2a', '#ff4f2a', '#5a4a4a'][k % 4], { tam: 0.7, vel: 4, sobe: 2, vida: 1.0 });
     // quebra até 4 blocos bem perto
     const perto = p.corpos.filter((b) => b.world && b.position.distanceTo(c) < 1.5).sort((a, b) => a.position.distanceTo(c) - b.position.distanceTo(c)).slice(0, 4);
     for (const b of perto) quebrar(b);
@@ -768,7 +1024,7 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
       mudadas.add(b.userData.malha);
     }
     for (const m of mudadas) m.instanceColor.needsUpdate = true;
-    for (let k = 0; k < 22; k++) puff(c.x, Math.max(0.3, c.y), c.z + 0.3, TINTAS[k % TINTAS.length], { tam: 0.45, vel: 4, sobe: 1.5, vida: 1.2 });
+    for (let k = 0; k < 22; k++) puff(c.x, Math.max(chaoEm(c.x) + 0.3, c.y), c.z + 0.3, TINTAS[k % TINTAS.length], { tam: 0.45, vel: 4, sobe: 1.5, vida: 1.2 });
     for (let k = 0; k < 10; k++) lasca(c.x, c.y, c.z, TINTAS[k % TINTAS.length], 5);
     removerBola(bola);
   }
@@ -800,10 +1056,10 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
       if (!bola.viva) continue;
       const b = bola.body;
       if (!bola.dividida && b.velocity.y < 0) dividir(bola);
-      if (Math.abs(b.position.x) > 60 || b.position.y < -5) { removerBola(bola); continue; }
+      if (Math.abs(b.position.x) > 60 || b.position.y < p.T.fundo - 5) { removerBola(bola); continue; }
       if (bola.bateu) {
         if (b.velocity.lengthSquared() < 0.3) bola.parada += cs.DT; else bola.parada = 0;
-        if (bola.parada > 0.4 || tempo - bola.batida > 3.2) removerBola(bola);
+        if (bola.parada > 0.4 || tempo - bola.batida > (bola.encosta ? 1.2 : 3.2)) removerBola(bola);
       } else if (tempo - bola.desde > 12) removerBola(bola);
     }
     // enquanto o castelo treme, ninguém dorme no ar
@@ -879,7 +1135,7 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
         } else g.grupo.rotation.y += (0 - g.grupo.rotation.y) * Math.min(1, dt * 5);
       }
       const passo = andando ? Math.sin(g.fase * (vel > 1 ? 18 : 9)) : 0;
-      g.grupo.position.set(g.x, Math.abs(passo) * 0.06, g.z);
+      g.grupo.position.set(g.x, g.base + Math.abs(passo) * 0.06, g.z);
       g.pes[0].position.z = 0.04 + passo * 0.08; g.pes[1].position.z = 0.04 - passo * 0.08;
       g.aviso.position.y = 1.5 + Math.sin(g.fase * 8) * 0.05;
     }
@@ -927,12 +1183,13 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
       animarCanhoes(dt);
       for (const bd of p.bandeiras) bd.pano.rotation.y = (bd.b.lado === 'robo' ? Math.PI : 0) + Math.sin(tempo * 3 + bd.fase) * 0.25;
       if (p.decor.userData.nuvem) posicionarNuvens(p.decor.userData.nuvem, tempo);
+      if (p.agua?.cachoeira && !reduzirMovimento) p.agua.cachoeira.material.map.offset.y = (tempo * 1.4) % 1;
       if (p.neve) {
         const a = p.neve.geometry.attributes.position; const arr = a.array;
         for (let k = 0; k < arr.length; k += 3) {
           arr[k + 1] -= dt * (1.2 + (k % 7) * 0.12);
           arr[k] += dt * (p.vento * 0.6 + Math.sin(tempo + k) * 0.3);
-          if (arr[k + 1] < 0) { arr[k + 1] = 28; arr[k] = (Math.random() - 0.5) * 80; }
+          if (arr[k + 1] < -1) { arr[k + 1] = 28 + p.altoMax; arr[k] = (Math.random() - 0.5) * 80; }
           if (arr[k] > 40) arr[k] -= 80; else if (arr[k] < -40) arr[k] += 80;
         }
         a.needsUpdate = true;
@@ -1006,9 +1263,10 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     coroas: () => (p ? { voce: p.coroas.voce.body.position.clone(), robo: p.coroas.robo.body.position.clone() } : null),
     coroaInicial: (lado) => p?.coroas[lado].inicial,
     caiu: (lado) => !!p?.coroas[lado].caiu,
-    canhao: (lado) => naTela(cs.xDe(lado, cs.CANHAO_U), cs.CANHAO_ALTURA),
+    canhao: (lado) => naTela(cs.xDe(lado, cs.CANHAO_U), (p?.T.base[lado] ?? 0) + cs.CANHAO_ALTURA),
     voltarCamera() { if (p) { cam.modo = 'geral'; cam.ate = 0; } },
-    focoEm(lado, segundos = 1.2) { if (p) { cam.modo = 'impacto'; cam.foco = new THREE.Vector3(cs.centroDe(lado) * 0.92, 3.4, 0); cam.ate = tempo + segundos; } },
-    info: () => (p ? { corpos: p.world.bodies.length, acordados: p.corpos.filter((b) => b.world && b.sleepState !== CANNON.Body.SLEEPING).length, removidos: p.removidos, impactos: p.impactos, pixel: renderer.getPixelRatio(), desenhos: renderer.info.render.calls, triangulos: renderer.info.render.triangles } : null),
+    focoEm(lado, segundos = 1.2) { if (p) { cam.modo = 'impacto'; cam.foco = new THREE.Vector3(cs.centroDe(lado) * 0.92, p.T.base[lado] + 3.4, 0); cam.ate = tempo + segundos; } },
+    terreno: () => p?.T ?? null,
+    info: () => (p ? { corpos: p.world.bodies.length, acordados: p.corpos.filter((b) => b.world && b.sleepState !== CANNON.Body.SLEEPING).length, removidos: p.removidos, impactos: p.impactos, ultimo: p.ultimo, pixel: renderer.getPixelRatio(), desenhos: renderer.info.render.calls, triangulos: renderer.info.render.triangles, camera: { yaw: geral.yaw, pitch: geral.pitch, dist: +geral.dist.toFixed(1) } } : null),
   };
 }

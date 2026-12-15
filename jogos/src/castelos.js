@@ -40,6 +40,96 @@ export function escolherCenario(pref, rng = Math.random) {
   return CENARIOS[Math.floor(rng() * CENARIOS.length) % CENARIOS.length].id;
 }
 
+// ---------- Terrenos ----------
+// O chão é um perfil (x → altura) igual em toda a faixa onde a batalha acontece (o eixo z).
+// O vale fica sempre no meio (x = 0); cada castelo fica num platô, na altura "base" do seu lado.
+export const TERRENOS = [
+  { id: 'planicie', nome: 'Planície', descricao: 'Os dois castelos no chão, com um rio no meio.' },
+  { id: 'montanhas', nome: 'Montanhas', descricao: 'Os dois no alto de penhascos, com o vale, o rio e a cachoeira lá embaixo.' },
+  { id: 'montanha-vale', nome: 'Montanha × Vale', descricao: 'Um castelo lá no alto e o outro no vale. Quem fica embaixo ganha +1 bola de fogo e +1 gigante.' },
+  { id: 'colinas', nome: 'Colinas', descricao: 'Castelos em colinas com um vale fundo no meio: tiro baixo bate no morro.' },
+  { id: 'desfiladeiro', nome: 'Desfiladeiro', descricao: 'Um abismo bem fundo entre os castelos, com uma ponte de cordas.' },
+];
+export const BORDA = CENTRO - 7.2; // onde acaba o platô da frente de cada castelo (o canhão cabe antes disso)
+export const FIM_TERRENO = 40; // até onde o perfil vai para cada lado
+export const ALTURA_MONTANHA = 7; // platô dos castelos nas Montanhas
+export const ALTURA_ALTO = 8; // o castelo de cima no Montanha × Vale
+export const FUNDO_ABISMO = -14; // o fundo do Desfiladeiro
+export const BONUS_VALE = { fogo: 1, gigante: 1 }; // quem fica embaixo no Montanha × Vale
+
+// Atrás do platô a montanha desce um pouco (os blocos que caem para trás rolam morro abaixo).
+const ATRAS = (B) => [[21.8, B], [24.5, B - 1.6], [28, B - 2.8], [FIM_TERRENO, B - 3.2]];
+// Perfil de um lado, do meio do vale (s = 0) para fora: pares [s, y].
+function perfilDoLado(forma, B) {
+  switch (forma) {
+    case 'penhasco': // rochedo com degraus, do rio até o platô
+      return [[0, 0], [1.4, 0], [1.9, B * 0.16], [2.4, B * 0.24], [2.9, B * 0.47], [3.5, B * 0.55], [4.1, B * 0.76], [4.8, B * 0.86], [5.3, B * 0.97], [BORDA, B], ...ATRAS(B)];
+    case 'paredao': // do lado de lá do rio nas Montanhas: o vale chega mais perto e a parede é quase reta
+      return [[0, 0], [3.4, 0], [3.75, B * 0.3], [4.15, B * 0.42], [4.55, B * 0.7], [4.95, B * 0.8], [5.4, B * 0.96], [BORDA, B], ...ATRAS(B)];
+    case 'colina': { // morro arredondado, com um vale fundo no meio e a encosta de trás mais suave
+      const F = -1.6; const pts = [[0, F], [0.7, F]];
+      for (let k = 1; k <= 6; k++) { const f = k / 6; pts.push([0.7 + (BORDA - 0.7) * f, F + (B - F) * (1 - Math.cos(Math.PI * f)) / 2]); }
+      pts.push([21.6, B], [24, B - 0.4], [27, B - 1.6], [30, B - 2.8], [33, 0], [FIM_TERRENO, 0]);
+      return pts;
+    }
+    case 'abismo': // paredes quase retas até lá embaixo
+      return [[0, FUNDO_ABISMO], [4.5, FUNDO_ABISMO], [4.75, -10.5], [4.95, -9.6], [5.15, -6], [5.4, -5.2], [5.55, -2], [5.7, -0.9], [BORDA, 0], [FIM_TERRENO, 0]];
+    default:
+      return [[0, 0], [FIM_TERRENO, 0]];
+  }
+}
+
+const FORMAS = {
+  planicie: { voce: ['plano', 0], robo: ['plano', 0], rio: 4.2 },
+  montanhas: { voce: ['penhasco', ALTURA_MONTANHA], robo: ['paredao', ALTURA_MONTANHA], rio: 2.2, rioX: 1.2 },
+  colinas: { voce: ['colina', 3.4], robo: ['colina', 3.4], rio: 1.3 },
+  desfiladeiro: { voce: ['abismo', 0], robo: ['abismo', 0], rio: 3.6 },
+};
+
+// Monta o terreno de uma partida. No Montanha × Vale, "alto" diz qual lado fica lá em cima.
+export function gerarTerreno(id = 'planicie', { alto = 'robo' } = {}) {
+  let f = FORMAS[id];
+  if (id === 'montanha-vale') {
+    const baixo = alto === 'voce' ? 'robo' : 'voce';
+    f = { [alto]: ['penhasco', ALTURA_ALTO], [baixo]: ['plano', 0], rio: 2.2 };
+  }
+  if (!f) { id = 'planicie'; f = FORMAS.planicie; }
+  const ladoV = perfilDoLado(...f.voce); const ladoR = perfilDoLado(...f.robo);
+  const perfil = [...ladoV.slice().reverse().map(([s, y]) => [-s, y]), ...ladoR.slice(1).map(([s, y]) => [s, y])];
+  const base = { voce: f.voce[1], robo: f.robo[1] };
+  const fundo = Math.min(...perfil.map((q) => q[1]));
+  const rioX = f.rioX ?? 0;
+  return { id, base, perfil, fundo, alto: id === 'montanha-vale' ? alto : null, rio: { x: rioX, y: alturaNoPerfil(perfil, rioX), largura: f.rio } };
+}
+export const PLANO = gerarTerreno('planicie');
+
+function alturaNoPerfil(perfil, x) {
+  if (x <= perfil[0][0]) return perfil[0][1];
+  for (let k = 1; k < perfil.length; k++) {
+    const [x1, y1] = perfil[k];
+    if (x <= x1) {
+      const [x0, y0] = perfil[k - 1];
+      return x1 === x0 ? y1 : y0 + ((y1 - y0) * (x - x0)) / (x1 - x0);
+    }
+  }
+  return perfil[perfil.length - 1][1];
+}
+// Altura do chão neste x (na faixa da batalha).
+export const alturaDoChao = (t, x) => alturaNoPerfil((t ?? PLANO).perfil, x);
+// Inclinação do chão (para saber se a bola bateu numa encosta).
+export function inclinacao(t, x) {
+  const e = 0.05;
+  return (alturaDoChao(t, x + e) - alturaDoChao(t, x - e)) / (2 * e);
+}
+export const baseDe = (t, lado) => (t ?? PLANO).base[lado] ?? 0;
+
+export function escolherTerreno(pref, rng = Math.random) {
+  if (TERRENOS.some((x) => x.id === pref)) return pref;
+  return TERRENOS[Math.floor(rng() * TERRENOS.length) % TERRENOS.length].id;
+}
+// O terreno de uma partida já começada.
+export const terrenoDaPartida = (p) => gerarTerreno(p?.terreno ?? 'planicie', { alto: p?.alto ?? 'robo' });
+
 // ---------- Munições ----------
 export const MUNICOES = {
   normal: { id: 'normal', nome: 'Bola de ferro', curto: 'Ferro', raio: 0.32, massa: 4, descricao: 'Sem fim. Empurra os blocos.' },
@@ -52,7 +142,7 @@ export const ESPECIAIS = ['fogo', 'tripla', 'gigante', 'tinta'];
 
 const inteiro = (n) => (Number.isFinite(n) && n > 0 ? Math.floor(n) : 0);
 
-// O que fica guardado em prefs.castelos: estoque comprado, cenário preferido e estrelas dos desafios.
+// O que fica guardado em prefs.castelos: estoque comprado, cenário e terreno preferidos e estrelas dos desafios.
 export function normalizarDados(d) {
   const x = d && typeof d === 'object' ? d : {};
   const estoque = {};
@@ -63,7 +153,8 @@ export function normalizarDados(d) {
     if (Number.isInteger(n) && n >= 1 && n <= 99) desafios[n] = Math.max(0, Math.min(3, inteiro(v)));
   }
   const cenario = ['sortear', ...CENARIOS.map((c) => c.id)].includes(x.cenario) ? x.cenario : 'sortear';
-  return { estoque, cenario, desafios };
+  const terreno = ['sortear', ...TERRENOS.map((c) => c.id)].includes(x.terreno) ? x.terreno : 'sortear';
+  return { estoque, cenario, terreno, desafios };
 }
 
 // Junta os dados de uma cópia de segurança com os do aparelho, sem perder nada.
@@ -73,7 +164,7 @@ export function mesclarDados(a, b) {
   for (const t of ESPECIAIS) estoque[t] = Math.max(x.estoque[t], y.estoque[t]);
   const desafios = { ...y.desafios };
   for (const [k, v] of Object.entries(x.desafios)) desafios[k] = Math.max(v, desafios[k] ?? 0);
-  return { estoque, cenario: x.cenario, desafios };
+  return { estoque, cenario: x.cenario, terreno: x.terreno !== 'sortear' ? x.terreno : y.terreno, desafios };
 }
 
 export function comprarMunicao(carteira, dados, tipo, qtd = 1) {
@@ -100,8 +191,10 @@ const FOLGA = 0.006; // um fio de espaço entre blocos vizinhos, para a física 
 
 // Gera o castelo de um lado como uma lista de blocos (centro x,y,z e medidas w,h,d).
 // forma 'caixa' ou 'cone' (telhado); tipo diz a cor e o enfeite.
-export function gerarCastelo(lado, variante = 'classico') {
+// Com um terreno, o castelo fica em cima do platô do seu lado (tudo sobe "base").
+export function gerarCastelo(lado, variante = 'classico', terreno = null) {
   const v = VARIANTES[variante] ?? VARIANTES.classico;
+  const base = baseDe(terreno, lado);
   const blocos = [];
   const add = (tipo, u, y, w, h, extra = {}) => {
     blocos.push({ id: blocos.length, lado, tipo, forma: 'caixa', x: xDe(lado, u), y, z: 0, w: Math.max(0.05, w - FOLGA), h, d: extra.d ?? FUNDO, ...extra });
@@ -145,9 +238,9 @@ export function gerarCastelo(lado, variante = 'classico') {
     for (let f = 0; f < v.muralha; f++) add(f % 2 ? 'tijolo' : 'pedra', 3.8, f * TIJOLO + TIJOLO / 2, 0.8, TIJOLO);
     add('ameia', 3.8, v.muralha * TIJOLO + 0.25, 0.5, 0.5, { d: 0.9 });
   }
-  for (const b of blocos) b.massa = massaDe(b);
-  const coroa = { lado, x: xDe(lado, 0), y: alturaSalao + 0.6 + 0.25, z: 0, w: 0.7, h: 0.5, d: 0.7 };
-  return { lado, variante, blocos, coroa };
+  for (const b of blocos) { b.massa = massaDe(b); b.y += base; }
+  const coroa = { lado, x: xDe(lado, 0), y: base + alturaSalao + 0.6 + 0.25, z: 0, w: 0.7, h: 0.5, d: 0.7, base };
+  return { lado, variante, blocos, coroa, base };
 }
 
 export function massaDe(b) {
@@ -157,9 +250,11 @@ export function massaDe(b) {
 
 // ---------- A coroa ----------
 // Caiu quando desceu para baixo de PARTE_DA_ALTURA da altura em que estava, ou saiu de cima do castelo.
+// A altura conta a partir da base do castelo (o platô), não do chão do vale.
 export function coroaCaiu(pos, inicial, lado) {
   if (!pos) return false;
-  if (pos.y < inicial.y * PARTE_DA_ALTURA) return true;
+  const base = inicial.base ?? 0;
+  if (pos.y - base < (inicial.y - base) * PARTE_DA_ALTURA) return true;
   if (Math.abs(pos.x - centroDe(lado)) > SAIDA_LATERAL) return true;
   return Math.abs(pos.z) > SAIDA_LATERAL;
 }
@@ -183,9 +278,9 @@ export function sortearVento(nivel, rng = Math.random, max = VENTO_MAX[nivel] ??
 }
 
 // ---------- Tiro ----------
-export function origemDoTiro(lado, anguloGraus) {
+export function origemDoTiro(lado, anguloGraus, terreno = null) {
   const a = (anguloGraus * Math.PI) / 180;
-  return { x: xDe(lado, CANHAO_U) + direcaoDe(lado) * Math.cos(a) * CANO, y: CANHAO_ALTURA + Math.sin(a) * CANO };
+  return { x: xDe(lado, CANHAO_U) + direcaoDe(lado) * Math.cos(a) * CANO, y: baseDe(terreno, lado) + CANHAO_ALTURA + Math.sin(a) * CANO };
 }
 export function velocidadeDe(lado, anguloGraus, v) {
   const a = (anguloGraus * Math.PI) / 180;
@@ -205,15 +300,17 @@ export function lancamentoDoPuxao(dx, dy, raio = 160) {
 }
 
 // Pontos do voo (mesma conta da física: velocidade antes da posição, passo fixo).
+// "chao" é uma altura fixa ou um terreno (aí o voo para onde bate no morro).
 export function trajetoria(origem, vel, ax = 0, { tMax = 6, chao = 0, cada = 1 } = {}) {
   let { x, y } = origem; let { vx, vy } = vel;
   const pts = [{ x, y, t: 0 }];
   const n = Math.round(tMax / DT);
+  const piso = typeof chao === 'number' ? () => chao : (xx) => alturaDoChao(chao, xx);
   for (let k = 1; k <= n; k++) {
     vx += ax * DT; vy -= G * DT;
     x += vx * DT; y += vy * DT;
     if (k % cada === 0) pts.push({ x, y, t: k * DT });
-    if (y < chao) { if (k % cada) pts.push({ x, y, t: k * DT }); break; }
+    if (y < piso(x)) { if (k % cada) pts.push({ x, y, t: k * DT }); break; }
   }
   return pts;
 }
@@ -230,14 +327,14 @@ export function alturaEm(origem, vel, ax, xAlvo) {
       const f = (xAlvo - px) / ((x - px) || 1e-9);
       return py + (y - py) * f;
     }
-    if (y < -2) return null;
+    if (y < -40) return null;
   }
   return null;
 }
 
 // Qual velocidade, com este ângulo, faz a bola passar pelo alvo (busca binária).
-export function velocidadePara(lado, angulo, alvo, ax) {
-  const origem = origemDoTiro(lado, angulo);
+export function velocidadePara(lado, angulo, alvo, ax, terreno = null) {
+  const origem = origemDoTiro(lado, angulo, terreno);
   const erro = (v) => {
     const h = alturaEm(origem, velocidadeDe(lado, angulo, v), ax, alvo.x);
     return h === null ? -Infinity : h - alvo.y;
@@ -264,25 +361,49 @@ export const MIRA = {
   dificil: { angulo: [52, 66], ruidoAng: 1.3, ruidoV: 0.022, vento: 1 },
 };
 
-// O robô calcula o tiro que acerta o alvo e depois "treme a mão" conforme o nível.
-export function mirarRobo({ alvo, ax = 0, nivel = 'medio', rng = Math.random, lado = 'robo' }) {
+// O voo passa por cima dos morros até chegar perto do castelo do alvo? (bater no castelo vale)
+export function caminhoLivre(lado, angulo, v, alvo, ax, terreno = null) {
+  if (!terreno) return true;
+  const o = origemDoTiro(lado, angulo, terreno); const vel = velocidadeDe(lado, angulo, v);
+  let { x, y } = o; let { vx, vy } = vel;
+  const sentido = Math.sign(alvo.x - x) || 1;
+  for (let k = 0; k < 900; k++) {
+    vx += ax * DT; vy -= G * DT;
+    x += vx * DT; y += vy * DT;
+    if ((alvo.x - x) * sentido < 3.2) return true;
+    if (y < alturaDoChao(terreno, x) + 0.3) return false;
+  }
+  return false;
+}
+
+// O robô calcula o tiro que acerta o alvo (por cima dos morros) e depois "treme a mão" conforme o nível.
+export function mirarRobo({ alvo, ax = 0, nivel = 'medio', rng = Math.random, lado = 'robo', terreno = null }) {
   const cfg = MIRA[nivel] ?? MIRA.medio;
   const axVisto = ax * cfg.vento;
+  const tentar = (ang) => {
+    const vv = velocidadePara(lado, ang, alvo, axVisto, terreno);
+    return vv !== null && caminhoLivre(lado, ang, vv, alvo, axVisto, terreno) ? vv : null;
+  };
   let angulo; let v = null;
   for (let tent = 0; tent < 12 && v === null; tent++) {
     angulo = cfg.angulo[0] + rng() * (cfg.angulo[1] - cfg.angulo[0]);
-    v = velocidadePara(lado, angulo, alvo, axVisto);
+    v = tentar(angulo);
   }
-  if (v === null) { angulo = 45; v = velocidadePara(lado, 45, alvo, axVisto) ?? VMAX * 0.8; }
+  if (v === null) {
+    // nenhum ângulo do jeito dele serve (morro alto, vento contra): procura o tiro mais fraco que passa
+    let melhor = null;
+    for (let a = 15; a <= 80; a += 2.5) { const vv = tentar(a); if (vv !== null && (!melhor || vv < melhor.v)) melhor = { a, v: vv }; }
+    if (melhor) { angulo = melhor.a; v = melhor.v; } else { angulo = 45; v = velocidadePara(lado, 45, alvo, axVisto, terreno) ?? VMAX * 0.8; }
+  }
   const exato = { angulo, v };
   angulo = Math.max(ANG_MIN, Math.min(ANG_MAX, angulo + gauss(rng) * cfg.ruidoAng));
   v = Math.max(VMIN, Math.min(VMAX, v * (1 + gauss(rng) * cfg.ruidoV)));
   return { angulo, v, forca: (v - VMIN) / (VMAX - VMIN), exato };
 }
 
-// Menor distância entre o voo e um ponto (para os testes e para avaliar a mira).
-export function erroDoTiro(lado, angulo, v, alvo, ax) {
-  const pts = trajetoria(origemDoTiro(lado, angulo), velocidadeDe(lado, angulo, v), ax, { tMax: 8, chao: -1 });
+// Menor distância entre o voo e um ponto (para os testes e para avaliar a mira). Com terreno, o voo para no morro.
+export function erroDoTiro(lado, angulo, v, alvo, ax, terreno = null) {
+  const pts = trajetoria(origemDoTiro(lado, angulo, terreno), velocidadeDe(lado, angulo, v), ax, { tMax: 8, chao: terreno ?? -1 });
   let m = Infinity;
   for (const p of pts) m = Math.min(m, Math.hypot(p.x - alvo.x, p.y - alvo.y));
   return m;
@@ -290,26 +411,35 @@ export function erroDoTiro(lado, angulo, v, alvo, ax) {
 
 // Ajuda da linha pontilhada: quantos segundos de voo aparecem e se o vento entra na conta.
 export const AJUDA = { facil: { tempo: 1.3, vento: true }, medio: { tempo: 0.65, vento: true }, dificil: { tempo: 0.32, vento: false } };
-export function pontosDeMira(nivel, angulo, v, ax, lado = 'voce') {
+export function pontosDeMira(nivel, angulo, v, ax, lado = 'voce', terreno = null) {
   const aj = AJUDA[nivel] ?? AJUDA.medio;
-  const pts = trajetoria(origemDoTiro(lado, angulo), velocidadeDe(lado, angulo, v), aj.vento ? ax : 0, { tMax: aj.tempo, chao: 0, cada: 4 });
+  const pts = trajetoria(origemDoTiro(lado, angulo, terreno), velocidadeDe(lado, angulo, v), aj.vento ? ax : 0, { tMax: aj.tempo, chao: terreno ?? 0, cada: 4 });
   return pts.slice(1);
 }
 
 // ---------- Partida ----------
-export function novaPartida({ nivel = 'medio', modo = 'robo', fase = null, roboComeca = false, rng = Math.random } = {}) {
+// terreno: o id escolhido (ou 'sortear'). No Montanha × Vale, sorteia quem fica no alto;
+// quem fica embaixo ganha BONUS_VALE nas munições grátis.
+export function novaPartida({ nivel = 'medio', modo = 'robo', fase = null, roboComeca = false, terreno = 'planicie', rng = Math.random } = {}) {
   const gratis = () => Object.fromEntries(ESPECIAIS.map((t) => [t, MUNICOES[t].gratis ?? 0]));
   const f = modo === 'desafio' ? FASES.find((x) => x.n === fase) ?? FASES[0] : null;
+  const ter = f ? f.terreno ?? 'planicie' : escolherTerreno(terreno, rng);
+  const alto = ter === 'montanha-vale' ? f?.alto ?? (rng() < 0.5 ? 'voce' : 'robo') : null;
   const p = {
     modo, nivel, fase: f?.n ?? null,
     vez: modo === 'robo' && roboComeca ? 'robo' : 'voce',
     turno: 1,
+    terreno: ter, alto,
     variante: f ? f.castelo : sortearVariante(rng),
     gratis: modo === 'desafio' ? { voce: { ...Object.fromEntries(ESPECIAIS.map((t) => [t, 0])), ...(f.extras ?? {}) }, robo: {} } : { voce: gratis(), robo: gratis() },
     bolas: f ? f.bolas : null,
     tiros: { voce: 0, robo: 0 },
     fim: null,
   };
+  if (alto && modo === 'robo') {
+    const baixo = alto === 'voce' ? 'robo' : 'voce';
+    for (const [t, n] of Object.entries(BONUS_VALE)) p.gratis[baixo][t] = (p.gratis[baixo][t] ?? 0) + n;
+  }
   p.vento = ventoDoTurno(p, rng);
   return p;
 }
@@ -379,10 +509,14 @@ export const FASES = [
   { n: 2, nome: 'Torre de vigia', castelo: 'classico', bolas: 5, vento: 0 },
   { n: 3, nome: 'Brisa', castelo: 'classico', bolas: 5, vento: 1 },
   { n: 4, nome: 'A muralha', castelo: 'muralha', bolas: 5, vento: 1 },
-  { n: 5, nome: 'Torre alta', castelo: 'alto', bolas: 5, vento: 2, extras: { fogo: 1 } },
+  { n: 5, nome: 'Nas colinas', castelo: 'alto', bolas: 5, vento: 2, terreno: 'colinas', extras: { fogo: 1 } },
   { n: 6, nome: 'Vento forte', castelo: 'classico', bolas: 4, vento: 3 },
   { n: 7, nome: 'Fortaleza', castelo: 'fortaleza', bolas: 5, vento: 2, extras: { gigante: 1 } },
-  { n: 8, nome: 'Grande final', castelo: 'fortaleza', bolas: 4, vento: 3, extras: { tripla: 1, fogo: 1 } },
+  { n: 8, nome: 'Ventania', castelo: 'fortaleza', bolas: 4, vento: 3, extras: { tripla: 1, fogo: 1 } },
+  { n: 9, nome: 'No alto da montanha', castelo: 'classico', bolas: 5, vento: 1, terreno: 'montanhas' },
+  { n: 10, nome: 'Lá de baixo', castelo: 'classico', bolas: 5, vento: 1, terreno: 'montanha-vale', alto: 'robo', extras: { fogo: 1 } },
+  { n: 11, nome: 'Lá de cima', castelo: 'muralha', bolas: 4, vento: 2, terreno: 'montanha-vale', alto: 'voce' },
+  { n: 12, nome: 'Ponte de cordas', castelo: 'fortaleza', bolas: 4, vento: 3, terreno: 'desfiladeiro', extras: { tripla: 1, gigante: 1 } },
 ];
 export const estrelasDesafio = (restantes) => (restantes >= 2 ? 3 : restantes === 1 ? 2 : 1);
 export function faseLiberada(dados, n) {
