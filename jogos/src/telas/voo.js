@@ -1,11 +1,14 @@
-// Tela do Céu Aberto: o voo livre com o Sabiá na Ilha Azul. A física fica em voo.js, o 3D em voo3d.js,
-// o painel em voo-painel.js e os sons em voo-som.js; aqui ficam a escolha do voo, os controles na tela
-// (manche, potência, flaps, freio, leme, câmera), o teclado, a inclinação do celular e o laço do jogo.
+// Tela do Céu Aberto: o voo livre com o Sabiá no Arquipélago Azul. A física fica em voo.js, o mundo em
+// voo-mundo.js, o 3D em voo3d.js, o painel em voo-painel.js, o mapa em voo-mapa.js e os sons em
+// voo-som.js; aqui ficam a escolha do voo, os controles na tela (manche, potência, flaps, freio, leme,
+// câmeras), a bússola, o minimapa e o mapa, o teclado, a inclinação do celular e o laço do jogo.
 import { el } from '../comum.js';
 import { prefs, guardar } from '../dados.js';
 import * as V from '../voo.js';
+import * as mundo from '../voo-mundo.js';
 import { layoutPainel, desenharPainel } from '../voo-painel.js';
 import { criarSomDoVoo } from '../voo-som.js';
+import { prepararFundo, desenharMapa, desenharMinimapa, desenharFita, desenharRosa } from '../voo-mapa.js';
 
 export const INFO = {
   id: 'voo',
@@ -13,16 +16,19 @@ export const INFO = {
   descricao: 'Simulador de voo: decole, voe e pouse o Sabiá',
   solo: true,
   semNivel: true,
-  rotuloNovo: 'Opções do voo',
+  rotuloNovo: '🎲 Voo surpresa',
   regras: [
-    'Você pilota o Sabiá, um monomotor de treinamento, na Ilha Azul. Ele voa de verdade: precisa de velocidade para sustentar, perde velocidade quando sobe e estola se o nariz ficar alto demais e devagar.',
-    'Comece na cabeceira da pista 09 (motor ligado, pronto para decolar) ou no ar, a 1.500 pés, alinhado para pousar. Escolha também a hora do dia (manhã, tarde ou pôr do sol) e o vento (calmo, fraco ou forte).',
+    'Você pilota o Sabiá, um monomotor de treinamento, no Arquipélago Azul: a Ilha Azul (com o Pico do Condor nevado, a Vila do Porto, o rio, a lagoa e o farol), a Ilha da Serra e a Ilha da Baía. Ele voa de verdade: precisa de velocidade para sustentar, perde velocidade quando sobe e estola se o nariz ficar alto demais e devagar.',
+    'Há quatro aeroportos, e pousar em qualquer um vale: Ilha Azul (pista grande 09/27, com torre e PAPI), Aeroporto da Serra (pista curta 11/29 num platô entre montanhas, com vento de montanha), Fazenda (pista de terra 08/26, que freia mais; cuidado com as vacas) e Base de Hidroavião (numa baía calma com boias e píer; o Sabiá usa a pista de terra 06/24 ao lado).',
+    'Escolha o aeroporto de partida, se começa na cabeceira (pronto para decolar) ou no ar (a uns 3 km e 1.000 pés, alinhado para pousar), a hora (manhã dourada, meio-dia ou pôr do sol), o tempo (sol, nuvens, chuva ou neblina) e o vento (calmo, fraco ou forte, com rajadas). Perto das montanhas o ar balança um pouco. O botão “Voo surpresa” sorteia tudo.',
     'Para decolar: potência toda para cima, deixe correr até uns 55 nós e puxe o manche de leve. Suba a uns 65 a 75 nós. Para curvar, incline o manche para o lado; para nivelar, solte.',
     'Para pousar: alinhe com a pista, reduza a potência, baixe os flaps e desça a uns 60 a 65 nós. As quatro luzes do PAPI, do lado esquerdo da pista, mostram a rampa: duas brancas e duas vermelhas é o certo; tudo branco é alto demais; tudo vermelho, baixo demais. Pouco antes de encostar, puxe de leve para tocar suave, e use o freio no chão.',
     'No celular, deitado: o manche fica à esquerda (arraste a bolinha; puxar para baixo levanta o nariz) ou, se você escolher, é só inclinar o celular. A potência fica à direita, com os botões de flaps (0°, 10°, 20° e 30°), freio (segure), leme e câmera.',
-    'No computador: setas ou W A S D no manche (seta para baixo ou S puxa o nariz para cima), Q e E no leme, Shift ou + para mais potência, Ctrl ou − para menos, F baixa os flaps e V recolhe, B segura o freio, C troca a câmera e P ou Esc pausa.',
+    'Câmeras: cabine, perseguição, perseguição longe, lateral, de frente, na cauda, torre (do aeroporto mais perto, com zoom), de cima e livre (arraste a tela para girar em volta do avião, dois dedos dão zoom, toque duplo volta). O botão CÂMERA passa por elas; segure o botão para escolher direto.',
+    'Para se orientar: nas vistas de fora, a fita no alto mostra a proa e os pontos cardeais (N, L, S, O) e o ✈ amarelo marca o aeroporto mais perto, com a distância; a rosa dos ventos mostra onde fica o norte. O minimapa no canto mostra as ilhas em volta (toque para girar com a proa ou deixar o norte para cima; segure para abrir o mapa). O botão 🗺️ abre o mapa grande, com a distância e o rumo de cada aeroporto: toque num deles para traçar a rota.',
+    'No computador: setas ou W A S D no manche (seta para baixo ou S puxa o nariz para cima), Q e E no leme, Shift ou + para mais potência, Ctrl ou − para menos, F baixa os flaps e V recolhe, B segura o freio, C troca a câmera, M abre o mapa e P ou Esc pausa.',
     'Ajuda ao piloto: no Fácil o avião não deixa estolar nem inclinar demais, nivela as asas quando você solta o manche, mexe o leme sozinho e mostra a trajetória prevista; no Médio só o leme é automático e há o aviso de estol na tela; no Realista é tudo com você.',
-    'A torre fala com você por mensagens no alto da tela. Cada pouso ganha uma nota (suave, firme ou duro, e se foi no centro da pista) e, se for na pista, de 5 a 15 moedas 🪙, até 45 por dia. Se o avião encostar no chão ou na água fora da hora, é só tentar de novo.',
+    'A torre (ou o rádio) de cada aeroporto fala com você por mensagens no alto da tela. Cada pouso ganha uma nota (suave, firme ou duro, e se foi no centro da pista) e, se for na pista, de 5 a 15 moedas 🪙, até 45 por dia. Se o avião encostar no chão, na água, num prédio ou numa árvore fora da hora, é só tentar de novo.',
   ],
 };
 
@@ -74,8 +80,16 @@ const TEXTO_PANE = {
   agua: 'O Sabiá encostou na água. Avião de rodas não pousa no mar!',
   terreno: 'O Sabiá encostou no chão (ou num morro) fora da hora. Perto das montanhas, voe mais alto; perto do chão, asas niveladas.',
   'pouso-duro': 'O pouso foi forte demais para o trem de pouso. Na próxima, desça mais devagar e puxe de leve pouco antes de encostar.',
-  predio: 'O Sabiá chegou perto demais de um prédio do aeroporto.',
+  predio: 'O Sabiá chegou perto demais de um prédio.',
+  arvore: 'O Sabiá raspou nas árvores. Perto da pista, fique na rampa (o PAPI ajuda) e suba logo depois de decolar.',
 };
+const CAMERAS = [
+  ['cabine', 'Cabine', '🧑‍✈️'], ['fora', 'Perseguição', '🎥'], ['longe', 'Perseguição longe', '🔭'], ['lateral', 'Lateral', '↔️'],
+  ['frente', 'De frente', '👀'], ['cauda', 'Na cauda', '🛩️'], ['torre', 'Torre', '🗼'], ['cima', 'De cima', '⬇️'], ['livre', 'Livre (arraste)', '🔄'],
+];
+const nomeCamera = (id) => CAMERAS.find((c) => c[0] === id) ?? CAMERAS[1];
+const ORBITA = { az: 0.6, el: 0.22, dist: 20 };
+const SORTEIO = { aeroporto: V.OPCOES.aeroporto, inicio: ['pista', 'ar', 'ar'], hora: V.OPCOES.hora, tempo: ['sol', 'sol', 'nuvens', 'chuva', 'neblina'], vento: ['calmo', 'fraco', 'fraco', 'forte'] };
 
 export function montar(area, ctl) {
   const raiz = el('div', 'voo');
@@ -92,11 +106,26 @@ export function montar(area, ctl) {
   sairEl.setAttribute('aria-label', 'Sair do voo');
   const hudEl = el('div', 'voo-pilula voo-hud');
   hudEl.setAttribute('aria-live', 'off');
-  const camEl = el('button', 'voo-pilula voo-cam-topo', '🎥 Fora');
-  camEl.setAttribute('aria-label', 'Trocar a câmera');
+  const camEl = el('button', 'voo-pilula voo-cam-topo', '🎥 Cabine');
+  camEl.setAttribute('aria-label', 'Trocar a câmera (segure para escolher)');
+  const mapaBtn = el('button', 'botao-icone voo-mapa-btn', '🗺️');
+  mapaBtn.setAttribute('aria-label', 'Abrir o mapa');
   const pausaEl = el('button', 'botao-icone voo-pausa', 'Ⅱ');
   pausaEl.setAttribute('aria-label', 'Pausar');
-  topo.append(sairEl, hudEl, camEl, pausaEl);
+  topo.append(sairEl, hudEl, camEl, mapaBtn, pausaEl);
+  // bússola em fita (vistas de fora), rosa dos ventos e minimapa
+  const fitaEl = el('canvas', 'voo-fita'); fitaEl.setAttribute('aria-hidden', 'true');
+  const rosaEl = el('canvas', 'voo-rosa'); rosaEl.setAttribute('aria-hidden', 'true');
+  const miniEl = el('canvas', 'voo-mini');
+  miniEl.setAttribute('role', 'button');
+  miniEl.setAttribute('aria-label', 'Minimapa: toque para girar com a proa ou deixar o norte para cima; segure para abrir o mapa');
+  const avisoCam = el('div', 'voo-aviso-cam'); avisoCam.setAttribute('aria-live', 'polite');
+  const menuCam = el('div', 'voo-menu-cam'); menuCam.hidden = true;
+  menuCam.setAttribute('role', 'menu');
+  // chuva no vidro (cabine) e o branco de dentro da nuvem
+  const gotasEl = el('canvas', 'voo-gotas'); gotasEl.setAttribute('aria-hidden', 'true'); gotasEl.hidden = true;
+  const nuvemEl = el('div', 'voo-nuvem'); nuvemEl.setAttribute('aria-hidden', 'true');
+  const mapaEl = el('div', 'voo-mapa'); mapaEl.hidden = true;
   const torreEl = el('div', 'voo-torre');
   torreEl.setAttribute('role', 'status');
   torreEl.setAttribute('aria-live', 'polite');
@@ -118,20 +147,23 @@ export function montar(area, ctl) {
   camada.hidden = true;
   const girar = el('div', 'voo-girar', '<div class="voo-girar-cartao"><div class="voo-celular" aria-hidden="true">📱</div><strong>Vire o celular</strong><p>O Céu Aberto fica melhor com o celular deitado: o manche fica de um lado e a potência do outro.</p><button class="botao secundario">Jogar em pé mesmo</button></div>');
   girar.hidden = true;
-  palco.append(tela3d, telaPainel, topo, torreEl, alertaEl, papiEl, manche, lemes, potencia, botoes, camada, girar);
+  palco.append(tela3d, gotasEl, nuvemEl, telaPainel, topo, fitaEl, rosaEl, miniEl, avisoCam, torreEl, alertaEl, papiEl, manche, lemes, potencia, botoes, menuCam, mapaEl, camada, girar);
   raiz.append(inicio, palco);
   area.append(raiz);
 
   const reduzir = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const som = criarSomDoVoo();
   let cena = null;
-  let av = null; let voo = null; let vento = null; let ajuda = 'facil';
-  let camera = 'cabine';
+  let av = null; let voo = null; let vento = null; let ajuda = 'facil'; let amb = null;
+  let camera = opcoes().camera; let orbita = { ...ORBITA }; let destino = null;
+  let tempoId = 'sol'; let partida = 'ilha-azul';
+  let saidaCena = { nuvem: 0, chovendo: false, proaCamera: 0 };
   let pausado = false; let rodando = false; let geracao = 0; let lacoId = 0;
   let acumulador = 0; let anterior = 0; let tempoTorre = 0; let tempoHud = 0; let tempoTraj = 0; let tempoPainel = 0;
   let trajetoria = null;
   let W = 1; let H = 1; let dpr = 1;
   let comecouEm = 'pista';
+  let tempoMini = 1; let tempoFita = 0;
   let girarDispensado = false;
   let ultimoAlerta = false;
   const demo = new URLSearchParams(location.search).has('demo') ? { quadros: [] } : null;
@@ -153,9 +185,11 @@ export function montar(area, ctl) {
       <div class="voo-heroi">${HEROI}</div>
       <div class="voo-carteira"><span>🛬 <b>${p.length}</b> ${p.length === 1 ? 'pouso' : 'pousos'}</span><span>🪙 <b>${fmt(prefs.carteira?.moedas ?? 0)}</b> moedas</span><span>hoje: <b>${hoje}</b> de ${V.LIMITE_MOEDAS_DIA}</span></div>
       ${msg ? `<p class="voo-msg" role="status">${msg}</p>` : ''}
-      <h3 class="voo-titulo">✈️ Voo livre · Ilha Azul</h3>
-      ${grupo('inicio', 'Onde começar', [['pista', '🛫', 'Na cabeceira', 'pista 09, pronto para decolar'], ['ar', '🛬', 'No ar', '1.500 pés, na aproximação']])}
-      ${grupo('hora', 'Hora do dia', [['manha', '🌅', 'Manhã'], ['tarde', '☀️', 'Tarde'], ['por', '🌇', 'Pôr do sol']])}
+      <h3 class="voo-titulo">✈️ Voo livre · Arquipélago Azul</h3>
+      ${grupo('aeroporto', 'Aeroporto de partida', [['ilha-azul', '🏝️', 'Ilha Azul', 'pista 09/27, grande'], ['serra', '⛰️', 'Serra', 'pista curta 11/29'], ['fazenda', '🌾', 'Fazenda', 'terra 08/26'], ['hidro', '🌊', 'Hidroavião', 'baía e terra 06/24']])}
+      ${grupo('inicio', 'Onde começar', [['pista', '🛫', 'Na cabeceira', 'pronto para decolar'], ['ar', '🛬', 'No ar', '3 km, 1.000 pés, para pousar']])}
+      ${grupo('hora', 'Hora do dia', [['manha', '🌅', 'Manhã', 'sol baixo, dourado'], ['tarde', '☀️', 'Meio-dia', 'sol alto, céu azul'], ['por', '🌇', 'Pôr do sol']])}
+      ${grupo('tempo', 'Tempo', [['sol', '☀️', 'Sol'], ['nuvens', '☁️', 'Nuvens', 'teto baixo'], ['chuva', '🌧️', 'Chuva'], ['neblina', '🌫️', 'Neblina']])}
       ${grupo('vento', 'Vento', [['calmo', '🍃', 'Calmo'], ['fraco', '💨', 'Fraco', '8 nós'], ['forte', '🌬️', 'Forte', '18 nós, com rajadas']])}
       ${grupo('ajuda', 'Ajuda ao piloto', [['facil', '🐣', 'Fácil', 'não deixa estolar'], ['medio', '🧭', 'Médio', 'leme automático'], ['realista', '🎓', 'Realista', 'tudo manual']])}
       ${temInclinar ? grupo('manche', 'Manche', [['tela', '🕹️', 'Na tela'], ['inclinar', '📱', 'Inclinar o celular']]) : ''}
@@ -175,7 +209,8 @@ export function montar(area, ctl) {
     comecouEm = onde ?? o.inicio;
     ajuda = o.ajuda;
     mostrarPalco();
-    cartao('<strong>Preparando o Sabiá…</strong><p class="voo-carregando">✈️ ☁️ 🏝️</p>', []);
+    cartao('<strong>Preparando o Sabiá…</strong><p class="voo-carregando">✈️ ☁️ 🏝️</p><p class="voo-pequeno">Montando as ilhas e o mapa</p>', []);
+    const fundoMapa = prepararFundo();
     if (o.manche === 'inclinar' && !entrada.inclinar) await ligarInclinacao();
     if (minha !== geracao) return;
     if (!cena) {
@@ -190,7 +225,8 @@ export function montar(area, ctl) {
       cartao('<strong>Ops! Este aparelho não conseguiu abrir o 3D</strong><p>O Céu Aberto precisa de gráficos 3D (WebGL). Tente atualizar o navegador ou jogar em outro aparelho.</p>', [['Voltar', () => telaInicial()]]);
       return;
     }
-    cena.montar({ hora: o.hora });
+    await fundoMapa;
+    if (minha !== geracao) return;
     medir();
     som.ligar();
     reiniciarVoo();
@@ -202,18 +238,24 @@ export function montar(area, ctl) {
 
   function reiniciarVoo() {
     const o = opcoes();
+    partida = o.aeroporto; tempoId = o.tempo;
     vento = V.sortearVento(o.vento);
-    const r = V.comecarVoo(comecouEm);
+    amb = V.ambienteDoVoo(vento);
+    cena.montar({ hora: o.hora, tempo: o.tempo, semente: vento.semente % 1000 });
+    const r = V.comecarVoo(comecouEm, partida, amb);
     av = r.av;
+    cena.preparar(av.p.x, av.p.y, av.p.z);
     Object.assign(bruto, r.cmd, { manche: { x: 0, y: 0 }, leme: 0, freio: 0 });
-    voo = V.novoVoo({ inicio: comecouEm, vento });
+    voo = V.novoVoo({ inicio: comecouEm, vento, ap: partida });
+    destino = null; tempoMini = 1;
     acumulador = 0; tempoTorre = 0; trajetoria = null;
     entrada.kx = 0; entrada.ky = 0;
     if (entrada.inclinar) entrada.inclinar.zero = null; // recalibra
     palco.dataset.ajuda = ajuda;
     desenharBotoes();
     torreEl.classList.remove('mostra');
-    ctl.status(comecouEm === 'pista' ? 'Na cabeceira da pista 09: potência toda e boa decolagem!' : 'No ar, a 1.500 pés: alinhe com a pista 09 e pouse!', 'voce');
+    const ap = mundo.aeroporto(partida); const pista = mundo.cabeceiras(ap)[0].nome;
+    ctl.status(comecouEm === 'pista' ? `${ap.nome}, cabeceira ${pista}: potência toda e boa decolagem!` : `No ar, a 1.000 pés: pouse na pista ${pista} (${ap.nome})!`, 'voce');
   }
 
   function mostrarPalco() {
@@ -236,13 +278,13 @@ export function montar(area, ctl) {
   }
 
   // ---------- Laço ----------
-  const cmdAmb = () => ({ vento: vento?.nos ? { direcao: vento.direcao, velocidade: vento.velocidade, rajadas: vento.rajadas } : null });
+  const cmdAmb = () => amb;
   function laco(agora, id) {
     if (id !== lacoId) return;
     if (!rodando || !raiz.isConnected || palco.hidden) { rodando = false; return; }
     const dt = anterior ? Math.min(0.25, (agora - anterior) / 1000) : 0;
     anterior = agora;
-    const parado = pausado || !camada.hidden || !girar.hidden || av.pane;
+    const parado = pausado || !camada.hidden || !girar.hidden || !mapaEl.hidden || av.pane;
     lerControles(dt);
     let cmd = V.aplicarAjuda(av, bruto, ajuda);
     if (!parado) {
@@ -264,7 +306,7 @@ export function montar(area, ctl) {
       if (tempoTorre >= 0.1) {
         const saida = V.acompanharVoo(voo, av, info, pendentes.splice(0), tempoTorre);
         tempoTorre = 0;
-        for (const s of saida) { if (s.torre) falarTorre(s.torre); if (s.pousou) pousou(s.pousou); }
+        for (const s of saida) { if (s.torre) falarTorre(s.torre, s.quem); if (s.pousou) pousou(s.pousou); }
       }
     }
     // trajetória prevista no fácil
@@ -272,8 +314,16 @@ export function montar(area, ctl) {
     if (ajuda === 'facil' && !av.noChao && !parado && tempoTraj > 0.35) { tempoTraj = 0; trajetoria = V.preverTrajetoria(av, cmd, cmdAmb(), 9, 0.45); }
     if (ajuda !== 'facil' || av.noChao) trajetoria = null;
     const vw = V.ventoEm(cmdAmb(), av.t);
-    cena.quadro(dt, { av, camera, painel: camera === 'cabine' ? painelFrac : 0, trajetoria, controles: cmd, vento: vw });
-    som.atualizar({ rpm: av.rpm, velocidade: av.ias, estol: av.estol && !parado, motorLigado: av.combustivel > 0 });
+    saidaCena = cena.quadro(dt, { av, camera, orbita, painel: camera === 'cabine' ? painelFrac : 0, trajetoria, controles: cmd, vento: vw });
+    som.atualizar({ rpm: av.rpm, velocidade: av.ias, estol: av.estol && !parado, motorLigado: av.combustivel > 0, chuva: saidaCena.chovendo ? 1 : 0 });
+    // dentro da nuvem, tudo branco; chuva no vidro da cabine
+    nuvemEl.style.opacity = (saidaCena.nuvem * 0.85).toFixed(3);
+    const gotas = saidaCena.chovendo && camera === 'cabine';
+    if (gotasEl.hidden === gotas) { gotasEl.hidden = !gotas; }
+    if (gotas) desenharGotas(dt, info);
+    tempoFita += dt; tempoMini += dt;
+    if (tempoFita > 1 / 20) { tempoFita = 0; desenharBussolas(info); }
+    if (tempoMini > 0.25) { tempoMini = 0; desenharMini(info); }
     // estol na tela (fácil e médio), luzes e painel
     const alerta = av.estol && ajuda !== 'realista' && !parado;
     if (alerta !== ultimoAlerta) { alertaEl.hidden = !alerta; ultimoAlerta = alerta; }
@@ -296,8 +346,8 @@ export function montar(area, ctl) {
 
   // ---------- Torre ----------
   let torreRelogio = null;
-  function falarTorre(texto) {
-    torreEl.innerHTML = `<span class="ic">🗼</span><span><b>Torre Ilha Azul:</b> “${texto}”</span>`;
+  function falarTorre(texto, quem = 'Torre Ilha Azul') {
+    torreEl.innerHTML = `<span class="ic">${/Rádio/.test(quem) ? '📻' : '🗼'}</span><span><b>${quem}:</b> “${texto}”</span>`;
     torreEl.classList.remove('mostra'); void torreEl.offsetWidth; torreEl.classList.add('mostra');
     som.radio();
     clearTimeout(torreRelogio);
@@ -311,13 +361,13 @@ export function montar(area, ctl) {
     if (moedas) { prefs.carteira = { ...prefs.carteira, moedas: (prefs.carteira?.moedas ?? 0) + moedas }; guardar(); }
     const como = { suave: 'suave', firme: 'firme', duro: 'duro' }[nota.toque];
     const onde = !nota.naPista ? 'fora da pista' : nota.centralizado ? 'bem no centro da pista' : `${Math.abs(nota.desvio).toFixed(0)} m fora do centro`;
-    if (nota.naPista) ctl.fim('vitoria', `Pouso ${como}, ${onde}${moedas ? ` · +${moedas} moedas` : ''}`, null, { moedas, estrelas: nota.estrelas, toque: nota.toque, fpm: nota.fpm });
+    if (nota.naPista) ctl.fim('vitoria', `Pouso ${como} em ${nota.aeroporto}, ${onde}${moedas ? ` · +${moedas} moedas` : ''}`, null, { moedas, estrelas: nota.estrelas, toque: nota.toque, fpm: nota.fpm, ap: nota.ap });
     else ctl.status(`Pouso ${como} ${onde}`, 'voce');
     setTimeout(() => {
       if (!rodando || av.pane) return;
       const est = `<p class="voo-estrelas" aria-label="${nota.estrelas} de 3 estrelas">${[1, 2, 3].map((k) => `<i class="${k <= nota.estrelas ? 'sim' : ''}">★</i>`).join('')}</p>`;
       const ganho = moedas ? `<p class="voo-ganho">+${moedas} 🪙</p>` : nota.naPista && jaHoje >= V.LIMITE_MOEDAS_DIA ? '<p class="voo-pequeno">Você já ganhou as moedas de hoje. Amanhã tem mais!</p>' : '';
-      cartao(`<strong>${nota.naPista ? 'Pouso feito! 🎉' : 'Pousou na grama!'}</strong>${est}<p>Toque ${como} (${fmt(nota.fpm)} pés/min), ${onde}.</p>${ganho}`,
+      cartao(`<strong>${nota.naPista ? 'Pouso feito! 🎉' : 'Pousou fora da pista!'}</strong>${est}<p>${nota.aeroporto}: toque ${como} (${fmt(nota.fpm)} pés/min), ${onde}.</p>${ganho}`,
         [['Continuar voando', () => { camada.hidden = true; anterior = 0; }], ['Voltar ao começo', () => { reiniciarVoo(); camada.hidden = true; anterior = 0; }], ['Voo livre', () => telaInicial()]]);
     }, 1400);
   }
@@ -346,17 +396,71 @@ export function montar(area, ctl) {
   }
 
   // ---------- HUD e painel ----------
+  // O aeroporto que a fita e o HUD mostram: o escolhido no mapa ou o mais perto.
+  function alvoAtual() {
+    const ap = destino ? mundo.aeroporto(destino) : mundo.aeroportoMaisPerto(av.p.x, av.p.z).ap;
+    return { ap, ...V.rumoEDistancia(av, ap) };
+  }
   function desenharHud(info) {
-    if (camera === 'cabine') hudEl.innerHTML = '<span>✈️</span>Sabiá · Treinador';
-    else hudEl.innerHTML = `<span>⚡</span>${fmt(info.velocidade)} nós · <span>⬆</span>${fmt(Math.max(0, info.altitude))} pés · <span>🧭</span>${String(Math.round(info.rumo) % 360).padStart(3, '0')}°${Math.abs(info.vs) > 150 ? `<b class="voo-hud-vs"> · ${info.vs > 0 ? '↗' : '↘'} ${fmt(Math.round(Math.abs(info.vs) / 10) * 10)}</b>` : ''}`;
+    const alvo = alvoAtual();
+    const ondeAp = `<span>📍</span>${alvo.ap.curto} ${V.textoDistancia(alvo.d)}`;
+    if (camera === 'cabine') hudEl.innerHTML = ondeAp;
+    else hudEl.innerHTML = `<span>⚡</span>${fmt(info.velocidade)} nós · <span>⬆</span>${fmt(Math.max(0, info.altitude))} pés · <span>🧭</span>${String(Math.round(info.rumo) % 360).padStart(3, '0')}°<span class="voo-hud-ap"> · ${ondeAp}</span>${Math.abs(info.vs) > 150 ? `<b class="voo-hud-vs"> · ${info.vs > 0 ? '↗' : '↘'} ${fmt(Math.round(Math.abs(info.vs) / 10) * 10)}</b>` : ''}`;
     potencia.querySelector('.voo-pot-valor').textContent = `${Math.round(bruto.potencia * 100)}%`;
     const pct = `${bruto.potencia * 100}%`;
     potencia.style.setProperty('--pot', pct);
-    // PAPI na vista de fora, quando perto da pista (na cabine dá para ver as luzes de verdade)
-    const luzes = !av.noChao && info.alturaSolo < 1500 ? V.papiParaAviao(av) : null;
-    const perto = luzes && Math.hypot(av.p.x, av.p.z) < 6000;
+    // PAPI na vista de fora, quando perto de uma pista com PAPI (na cabine dá para ver as luzes de verdade)
+    const pp = !av.noChao && info.alturaSolo < 1500 ? V.papiMaisPerto(av) : null;
+    const perto = pp && pp.d < 6000;
     papiEl.hidden = !perto || camera === 'cabine';
-    if (perto) papiEl.innerHTML = `<span>PAPI</span>${luzes.map((b) => `<i class="${b ? 'branca' : 'vermelha'}"></i>`).join('')}`;
+    if (perto) papiEl.innerHTML = `<span>PAPI ${pp.papi.pista}</span>${V.papiParaAviao(av).map((b) => `<i class="${b ? 'branca' : 'vermelha'}"></i>`).join('')}`;
+  }
+
+  // ---------- Bússola, rosa dos ventos e minimapa ----------
+  const de = (c) => c.getContext('2d');
+  function ajustarCanvas(c) {
+    const w = c.clientWidth; const h = c.clientHeight;
+    if (!w || !h) return false;
+    const W2 = Math.round(w * dpr); const H2 = Math.round(h * dpr);
+    if (c.width !== W2 || c.height !== H2) { c.width = W2; c.height = H2; }
+    de(c).setTransform(dpr, 0, 0, dpr, 0, 0);
+    return true;
+  }
+  function desenharBussolas(info) {
+    const fora = camera !== 'cabine';
+    if (fitaEl.hidden === fora) fitaEl.hidden = !fora;
+    if (rosaEl.hidden === fora) rosaEl.hidden = !fora;
+    if (!fora) return;
+    const alvo = alvoAtual();
+    if (ajustarCanvas(fitaEl)) desenharFita(de(fitaEl), fitaEl.clientWidth, fitaEl.clientHeight, { proa: info.rumo, alvo: { rumo: alvo.rumo, texto: `${alvo.ap.curto} ${V.textoDistancia(alvo.d)}` } });
+    if (ajustarCanvas(rosaEl)) desenharRosa(de(rosaEl), rosaEl.clientWidth, saidaCena.proaCamera ?? info.rumo);
+  }
+  function desenharMini(info) {
+    const modo = opcoes().minimapa;
+    miniEl.hidden = modo === 'oculto';
+    if (miniEl.hidden || !ajustarCanvas(miniEl)) return;
+    desenharMinimapa(de(miniEl), miniEl.clientWidth, { x: av.p.x, z: av.p.z, proa: info.rumo, girar: modo === 'proa', mpp: V.escalaMinimapa(info.alturaSolo, info.velocidade), destino });
+  }
+  // gotas de chuva no para-brisa: escorrem e, com velocidade, vão para os lados
+  const gotas = [];
+  function desenharGotas(dt, info) {
+    if (!ajustarCanvas(gotasEl)) return;
+    const ctx = de(gotasEl); const w = gotasEl.clientWidth; const h = gotasEl.clientHeight * (1 - painelFrac);
+    ctx.clearRect(0, 0, gotasEl.clientWidth, gotasEl.clientHeight);
+    const vel = Math.min(1, info.velocidade / 90);
+    while (gotas.length < 70) gotas.push({ x: Math.random() * w, y: Math.random() * h, r: 1.5 + Math.random() * 3.5, v: 0, vida: 0 });
+    for (const g of gotas) {
+      g.vida += dt;
+      // pingos novos aparecem; os grandes escorrem (no voo, o vento empurra para cima e para fora)
+      g.v = g.r > 3.2 || vel > 0.3 ? 40 + g.r * 12 : 0;
+      const ang = Math.atan2(g.x - w / 2, h * 0.6) * vel;
+      g.x += Math.sin(ang) * g.v * dt * (0.5 + vel);
+      g.y += (vel > 0.3 ? -0.6 : 1) * g.v * dt * Math.cos(ang);
+      if (g.y > h || g.y < 0 || g.x < 0 || g.x > w || g.vida > 6) { g.x = Math.random() * w; g.y = Math.random() * h; g.vida = 0; g.r = 1.5 + Math.random() * 3.5; }
+      ctx.fillStyle = 'rgba(220,235,255,.35)'; ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.ellipse(g.x, g.y, g.r, g.r * 1.2, 0, 0, 7); ctx.fill(); ctx.stroke();
+      if (g.v) { ctx.strokeStyle = 'rgba(220,235,255,.18)'; ctx.lineWidth = g.r; ctx.beginPath(); ctx.moveTo(g.x, g.y); ctx.lineTo(g.x - Math.sin(ang) * 20, g.y - (vel > 0.3 ? -14 : 14)); ctx.stroke(); }
+    }
   }
 
   let painelFrac = 0;
@@ -424,7 +528,8 @@ export function montar(area, ctl) {
   }
   function desenharBotoes() {
     botoes.querySelector('[data-acao="flaps"] b').textContent = `${V.FLAPS[bruto.flaps]}°`;
-    camEl.textContent = camera === 'cabine' ? '🎥 Cabine' : '🎥 Fora';
+    const [, nomeCam, icCam] = nomeCamera(camera);
+    camEl.textContent = `${icCam} ${nomeCam}`;
     palco.dataset.camera = camera;
     telaPainel.hidden = camera !== 'cabine';
     desenharPotencia();
@@ -482,19 +587,107 @@ export function montar(area, ctl) {
   freioBtn.addEventListener('pointerup', () => { entrada.freioBotao = false; });
   freioBtn.addEventListener('pointercancel', () => { entrada.freioBotao = false; });
   botoes.querySelector('[data-acao="flaps"]').onclick = () => mudarFlaps(bruto.flaps >= 3 ? -3 : 1);
-  botoes.querySelector('[data-acao="camera"]').onclick = () => trocarCamera();
-  camEl.onclick = () => trocarCamera();
+  segurar(botoes.querySelector('[data-acao="camera"]'), () => trocarCamera(), abrirMenuCam);
+  segurar(camEl, () => trocarCamera(), abrirMenuCam);
+  palco.addEventListener('pointerdown', (e) => { if (!menuCam.hidden && !e.target.closest('.voo-menu-cam, [data-acao="camera"], .voo-cam-topo')) menuCam.hidden = true; });
+  // minimapa: toque alterna proa/norte; segurar abre o mapa grande
+  segurar(miniEl, () => {
+    const o = opcoes(); prefs.voo = { ...o, minimapa: o.minimapa === 'proa' ? 'norte' : 'proa' }; guardar(); ctl.som('clique'); tempoMini = 1;
+  }, () => abrirMapa());
+  mapaBtn.onclick = () => { ctl.som('clique'); abrirMapa(); };
+
+  // ---------- Câmera livre: arrastar gira, dois dedos (ou a rodinha) dão zoom, toque duplo volta ----------
+  const dedos = new Map(); let pinca = null; let ultimoToque = 0;
+  tela3d.addEventListener('pointerdown', (e) => {
+    if (camera !== 'livre') return;
+    dedos.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    try { tela3d.setPointerCapture(e.pointerId); } catch { /* nada */ }
+    if (dedos.size === 2) { const [a, b] = [...dedos.values()]; pinca = { d: Math.hypot(a.x - b.x, a.y - b.y), dist: orbita.dist }; }
+    const agora = performance.now();
+    if (dedos.size === 1 && agora - ultimoToque < 320) orbita = { ...ORBITA };
+    ultimoToque = agora;
+  });
+  tela3d.addEventListener('pointermove', (e) => {
+    const d = dedos.get(e.pointerId);
+    if (!d || camera !== 'livre') return;
+    const dx = e.clientX - d.x; const dy = e.clientY - d.y;
+    d.x = e.clientX; d.y = e.clientY;
+    if (dedos.size >= 2 && pinca) {
+      const [a, b] = [...dedos.values()];
+      orbita.dist = Math.max(8, Math.min(120, pinca.dist * pinca.d / Math.max(20, Math.hypot(a.x - b.x, a.y - b.y))));
+    } else {
+      orbita.az -= dx * 0.008;
+      orbita.el = Math.max(-0.15, Math.min(1.45, orbita.el + dy * 0.006));
+    }
+  });
+  const soltaDedo = (e) => { dedos.delete(e.pointerId); if (dedos.size < 2) pinca = null; };
+  tela3d.addEventListener('pointerup', soltaDedo);
+  tela3d.addEventListener('pointercancel', soltaDedo);
+  tela3d.addEventListener('wheel', (e) => { if (camera !== 'livre') return; e.preventDefault(); orbita.dist = Math.max(8, Math.min(120, orbita.dist * (1 + Math.sign(e.deltaY) * 0.1))); }, { passive: false });
+
+  // ---------- Mapa grande ----------
+  function abrirMapa() {
+    if (!rodando || !av || av.pane) return;
+    menuCam.hidden = true;
+    som.pausar(true);
+    mapaEl.hidden = false;
+    soltarTudo();
+    desenharMapaGrande();
+  }
+  function fecharMapa() { mapaEl.hidden = true; anterior = 0; if (!pausado) som.pausar(false); }
+  function desenharMapaGrande() {
+    const info = V.leitura(av);
+    const lista = mundo.AEROPORTOS.map((ap) => {
+      const r = V.rumoEDistancia(av, ap);
+      return `<button class="voo-mapa-ap${destino === ap.id ? ' escolhido' : ''}" data-ap="${ap.id}" aria-pressed="${destino === ap.id}"><b>${ap.nome}</b><small>pista ${mundo.nomePista(ap)} · ${V.textoDistancia(r.d)} · rumo ${String(Math.round(r.rumo) % 360).padStart(3, '0')}°</small></button>`;
+    }).join('');
+    mapaEl.innerHTML = `<div class="voo-mapa-caixa"><canvas class="voo-mapa-tela" role="img" aria-label="Mapa do Arquipélago Azul com o avião e os quatro aeroportos"></canvas>
+      <div class="voo-mapa-lado"><strong>🗺️ Arquipélago Azul</strong><p class="voo-pequeno">Você: ${fmt(Math.max(0, info.altitude))} pés, proa ${String(Math.round(info.rumo) % 360).padStart(3, '0')}°. Toque num aeroporto para traçar a rota.</p>${lista}<button class="botao" data-fechar>Voltar a voar</button></div></div>`;
+    const tela = mapaEl.querySelector('canvas');
+    requestAnimationFrame(() => {
+      if (!ajustarCanvas(tela)) return;
+      desenharMapa(de(tela), tela.clientWidth, tela.clientHeight, { av: { x: av.p.x, z: av.p.z, proa: info.rumo }, destino });
+    });
+    mapaEl.querySelectorAll('[data-ap]').forEach((b) => { b.onclick = () => { destino = destino === b.dataset.ap ? null : b.dataset.ap; ctl.som('clique'); tempoMini = 1; desenharMapaGrande(); }; });
+    mapaEl.querySelector('[data-fechar]').onclick = () => { ctl.som('clique'); fecharMapa(); };
+    mapaEl.querySelector('[data-fechar]').focus({ preventScroll: true });
+  }
 
   function mudarFlaps(d) {
     bruto.flaps = Math.max(0, Math.min(3, bruto.flaps + d));
     ctl.som('clique');
     desenharBotoes();
   }
-  function trocarCamera() {
-    camera = camera === 'cabine' ? 'fora' : 'cabine';
+  function trocarCamera(para = null) {
+    const ids = CAMERAS.map((c) => c[0]);
+    camera = para ?? ids[(ids.indexOf(camera) + 1) % ids.length];
+    if (camera === 'livre') orbita = { ...ORBITA };
+    prefs.voo = { ...opcoes(), camera }; guardar();
     ctl.som('clique');
     desenharBotoes();
     medir();
+    // o nome da câmera aparece por um segundo
+    const [, nome, ic] = nomeCamera(camera);
+    avisoCam.textContent = `${ic} ${nome}`;
+    avisoCam.classList.remove('mostra'); void avisoCam.offsetWidth; avisoCam.classList.add('mostra');
+    clearTimeout(avisoCam.relogio);
+    avisoCam.relogio = setTimeout(() => avisoCam.classList.remove('mostra'), 1000);
+  }
+  // segurar o botão da câmera abre o menu para escolher direto
+  function abrirMenuCam() {
+    menuCam.innerHTML = CAMERAS.map(([id, nome, ic]) => `<button role="menuitemradio" aria-checked="${id === camera}" data-cam="${id}"><span>${ic}</span>${nome}</button>`).join('');
+    menuCam.hidden = false;
+    menuCam.querySelectorAll('[data-cam]').forEach((b) => { b.onclick = (e) => { e.stopPropagation(); menuCam.hidden = true; trocarCamera(b.dataset.cam); }; });
+  }
+  function segurar(botao, curto, longo) {
+    let relogio = null; let longoFeito = false;
+    botao.addEventListener('pointerdown', (e) => { e.preventDefault(); longoFeito = false; relogio = setTimeout(() => { longoFeito = true; longo(); }, 480); });
+    const solta = () => { clearTimeout(relogio); };
+    botao.addEventListener('pointerup', () => { solta(); if (!longoFeito) curto(); });
+    botao.addEventListener('pointercancel', solta);
+    botao.addEventListener('pointerleave', solta);
+    botao.addEventListener('contextmenu', (e) => e.preventDefault());
+    botao.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); curto(); } });
   }
   function soltarTudo() {
     entrada.joy = null; entrada.teclas.clear(); entrada.lemeBotao = 0; entrada.freioBotao = false; arrastoPot = null;
@@ -509,6 +702,7 @@ export function montar(area, ctl) {
     if (!raiz.isConnected) { limparOuvintes(); return; }
     if (palco.hidden) return;
     const k = normal(e);
+    if (!mapaEl.hidden) { if (k === 'Escape' || k === 'm') { e.preventDefault(); fecharMapa(); } return; }
     if (k === 'Escape' || k === 'p') { e.preventDefault(); pausar(!pausado); return; }
     if (!camada.hidden) return;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'PageUp', 'PageDown'].includes(k)) e.preventDefault();
@@ -516,6 +710,7 @@ export function montar(area, ctl) {
     if (k === 'f') { mudarFlaps(e.shiftKey ? -1 : 1); return; }
     if (k === 'v') { mudarFlaps(-1); return; }
     if (k === 'c') { trocarCamera(); return; }
+    if (k === 'm') { abrirMapa(); return; }
     entrada.teclas.add(k);
   };
   const teclaSobe = (e) => { entrada.teclas.delete(normal(e)); if (e.key === 'Shift') entrada.teclas.delete('Shift'); };
@@ -552,16 +747,21 @@ export function montar(area, ctl) {
   // ---------- Pausa e saída ----------
   function pausar(sim) {
     if (!rodando || palco.hidden || (av?.pane && sim)) return;
+    if (sim && !mapaEl.hidden) fecharMapa();
     pausado = sim;
     pausaEl.textContent = sim ? '▶' : 'Ⅱ';
     pausaEl.setAttribute('aria-label', sim ? 'Continuar' : 'Pausar');
     som.pausar(sim);
     if (sim) {
       const o = opcoes();
-      const opcoesCartao = [['Continuar', () => pausar(false)], [`Câmera: ${camera === 'cabine' ? 'cabine' : 'de fora'}`, () => { trocarCamera(); pausar(true); }]];
+      const mini = { proa: 'girando com a proa', norte: 'norte para cima', oculto: 'escondido' }[o.minimapa];
+      const opcoesCartao = [['Continuar', () => pausar(false)], [`Câmera: ${nomeCamera(camera)[1]}`, () => { trocarCamera(); pausar(true); }], [`Minimapa: ${mini}`, () => {
+        const ord = ['proa', 'norte', 'oculto'];
+        prefs.voo = { ...opcoes(), minimapa: ord[(ord.indexOf(opcoes().minimapa) + 1) % 3] }; guardar(); tempoMini = 1; pausar(true);
+      }], ['🗺️ Mapa', () => { pausar(false); abrirMapa(); }]];
       if (entrada.inclinar) opcoesCartao.push(['Recentralizar a inclinação', () => { entrada.inclinar.zero = null; pausar(false); }]);
       opcoesCartao.push(['Recomeçar', () => { reiniciarVoo(); pausar(false); }], ['Sair do voo', () => telaInicial()]);
-      cartao(`<strong>Pausado</strong><p>Ajuda: ${{ facil: 'Fácil', medio: 'Médio', realista: 'Realista' }[o.ajuda]} · ${V.textoVento(vento)}</p>`, opcoesCartao);
+      cartao(`<strong>Pausado</strong><p>${mundo.aeroporto(partida).nome} · ${mundo.tempoDe(tempoId).nome} · ${V.textoVento(vento)} · ajuda ${{ facil: 'Fácil', medio: 'Médio', realista: 'Realista' }[o.ajuda]}</p>`, opcoesCartao);
     } else { camada.hidden = true; anterior = 0; }
   }
   pausaEl.onclick = () => { ctl.som('clique'); pausar(!pausado); };
@@ -596,9 +796,15 @@ export function montar(area, ctl) {
   // Só para capturas e testes (?demo no endereço): ver o estado do voo.
   if (demo) {
     window.vooDemo = {
-      estado: () => (av ? { info: V.leitura(av), p: { ...av.p }, pane: av.pane, voo: { fase: voo.fase, pousos: voo.pousos, autorizado: voo.autorizado }, camera, pausado, cartao: !camada.hidden, potencia: bruto.potencia, flaps: bruto.flaps, manche: { ...bruto.manche }, ajuda, cena: cena?.info(), torre: torreEl.textContent, papi: V.papiParaAviao(av), moedas: prefs.carteira?.moedas } : null),
+      estado: () => (av ? { info: V.leitura(av), p: { ...av.p }, pane: av.pane, voo: { fase: voo.fase, pousos: voo.pousos, autorizado: voo.autorizado, ap: voo.ap }, camera, pausado, cartao: !camada.hidden, mapa: !mapaEl.hidden, potencia: bruto.potencia, flaps: bruto.flaps, manche: { ...bruto.manche }, ajuda, cena: cena?.info(), torre: torreEl.textContent, papi: V.papiParaAviao(av), moedas: prefs.carteira?.moedas, nuvem: saidaCena.nuvem, chovendo: saidaCena.chovendo, minimapa: opcoes().minimapa, destino } : null),
       quadros: () => demo.quadros.splice(0),
       voar,
+      camera: (c) => trocarCamera(c),
+      orbita: (o) => { Object.assign(orbita, o); },
+      abrirMapa,
+      fecharMapa,
+      destino: (d) => { destino = d; },
+      teletransportar: (x, y, z, rumo, nos) => { const r = V.aviaoEmVoo({ x, z, altitude: y, rumo, velocidade: nos / V.KT }); av = r.av; bruto.potencia = r.potencia; voo.fase = 'voando'; cena.preparar(x, y, z); },
       pausar,
       reiniciar: reiniciarVoo,
       combustivel: (c) => { av.combustivel = c; },
@@ -606,5 +812,13 @@ export function montar(area, ctl) {
   }
 
   telaInicial();
-  return { reiniciar: () => telaInicial() };
+  // O botão do app embaixo da tela: sorteia um voo (aeroporto, começo, hora, tempo e vento) e decola.
+  function vooSurpresa() {
+    const r = (l) => l[Math.floor(Math.random() * l.length)];
+    prefs.voo = { ...opcoes(), aeroporto: r(SORTEIO.aeroporto), inicio: r(SORTEIO.inicio), hora: r(SORTEIO.hora), tempo: r(SORTEIO.tempo), vento: r(SORTEIO.vento) };
+    guardar();
+    telaInicial();
+    voar();
+  }
+  return { reiniciar: () => vooSurpresa() };
 }

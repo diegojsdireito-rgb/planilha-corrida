@@ -5,7 +5,7 @@
 // Unidades internas no SI (metros, segundos, newtons, radianos); a tela mostra nós, pés e graus.
 // Eixos do mundo: x leste, y para cima, z sul. Eixos do avião: x asa direita, y para cima, z para trás
 // (o nariz aponta para -z), como um objeto do three.js.
-import { altura as alturaMundo, superficie as superficieMundo, ILHA_AZUL, cabeceiras, inicioDoVoo, papis, luzesPapi } from './voo-mundo.js';
+import { altura as alturaMundo, superficie as superficieMundo, nivelAgua as nivelMundo, ILHA_AZUL, AEROPORTOS, MAPA, aeroporto, aeroportoMaisPerto, cabeceiras, inicioDoVoo, papis, luzesPapi, naPista, bateu, turbulenciaEm, paraLocal } from './voo-mundo.js';
 
 export const KT = 1.943844; // m/s → nós
 export const PES = 3.28084; // m → pés
@@ -30,7 +30,7 @@ export const SABIA = {
   // hélice: tração diminui com a velocidade
   tracao0: 2000, vHelice: 120,
   // arfagem
-  cm0: 0.04, cmAlfa: -1.2, cmProfundor: 0.337, cmQ: -12, cmFlaps: -0.012, cmEstol: -0.15,
+  cm0: 0.04, cmAlfa: -1.2, cmProfundor: 0.337, cmQ: -12, cmFlaps: -0.012, cmEstol: -0.15, cmGama: 0.06,
   // rolagem
   clAileron: 0.05, clP: -0.47, clBeta: -0.08, nivelamento: 0.012,
   // guinada
@@ -96,7 +96,7 @@ export function orientacao(rumo, arfagem = 0, inclinacao = 0) {
 
 // ---------- Estado ----------
 export function novoAviao({ x = 0, z = 0, altitude = null, rumo = 90, velocidade = 0, noChao = false, potencia = 0, flaps = 0, arfagem = null, trim = 0, combustivel = 1, altura = alturaMundo } = {}) {
-  const chao = Math.max(0, altura(x, z));
+  const chao = Math.max(altura === alturaMundo ? nivelMundo(x, z) : 0, altura(x, z));
   // no chão: as rodas encostando, já com as molas um pouco apertadas
   const y = noChao ? chao + 1.25 - 0.045 : Math.max(altitude ?? chao + 300, chao + 20);
   const q = orientacao(rumo, arfagem ?? (noChao ? 0.6 : 2), 0);
@@ -152,16 +152,20 @@ function indiceFlaps(graus) {
   return { cl: SABIA.flapsCl[i] + (SABIA.flapsCl[i + 1] - SABIA.flapsCl[i]) * t, cd: SABIA.flapsCd[i] + (SABIA.flapsCd[i + 1] - SABIA.flapsCd[i]) * t, frac: graus / 30 };
 }
 
-const ATRITO = { pista: 0.02, asfalto: 0.022, grama: 0.06, areia: 0.16, agua: 0.5 };
+// a pista de terra freia mais que o asfalto (e a grama, mais ainda): a corrida fica mais lenta
+const ATRITO = { pista: 0.02, asfalto: 0.022, terra: 0.05, grama: 0.06, areia: 0.16, agua: 0.5 };
 
-// Vento: constante, com rajadas leves (somas de senos, iguais toda vez).
+// Vento: constante, com rajadas (somas de senos com a fase da semente: iguais toda vez). No vento
+// forte aparecem de vez em quando rajadas bem mais fortes, de poucos segundos.
 export function ventoEm(amb, t) {
   if (!amb?.vento?.velocidade) return v3();
-  const { direcao, velocidade, rajadas = 0.25 } = amb.vento;
+  const { direcao, velocidade, rajadas = 0.25, semente = 0 } = amb.vento;
+  const f = (semente % 89) * 0.917;
   // o vento vem DA direção: de 090 sopra para o oeste
-  const r = 1 + rajadas * (0.6 * Math.sin(t * 0.7) * Math.sin(t * 0.23 + 1) + 0.4 * Math.sin(t * 1.9 + 2));
-  const ang = (direcao + 8 * Math.sin(t * 0.11)) * RAD;
-  return v3(-Math.sin(ang) * velocidade * r, 0.4 * rajadas * Math.sin(t * 1.3) * Math.sin(t * 0.5), Math.cos(ang) * velocidade * r);
+  let r = 1 + rajadas * (0.6 * Math.sin(t * 0.7 + f) * Math.sin(t * 0.23 + 1 + f) + 0.4 * Math.sin(t * 1.9 + 2 + f));
+  if (rajadas > 0.4) r += rajadas * 1.1 * Math.max(0, Math.sin(t * 0.29 + f * 1.3)) ** 10 * (0.7 + 0.3 * Math.sin(t * 2.3));
+  const ang = (direcao + 8 * Math.sin(t * 0.11 + f)) * RAD;
+  return v3(-Math.sin(ang) * velocidade * r, 0.4 * rajadas * Math.sin(t * 1.3 + f) * Math.sin(t * 0.5), Math.cos(ang) * velocidade * r);
 }
 
 // ---------- Comandos e ajudas ----------
@@ -221,6 +225,7 @@ export function passo(av, cmd, amb = {}, dt = DT) {
   const S = SABIA;
   const altura = amb.altura ?? alturaMundo;
   const superficie = amb.superficie ?? superficieMundo;
+  const agua = amb.agua ?? (amb.altura ? () => 0 : nivelMundo);
   av.t += dt;
 
   // flaps andam 5° por segundo; o trim elétrico acompanha o manche devagarinho
@@ -232,6 +237,9 @@ export function passo(av, cmd, amb = {}, dt = DT) {
   const temCombustivel = av.combustivel > 0;
   const thr = temCombustivel ? cmd.potencia : 0;
   const vento = ventoEm(amb, av.t);
+  // turbulência: perto das montanhas e no vento forte (amb.turbulencia = { semente, forca })
+  const tb = amb.turbulencia ? turbulenciaEm(av.p.x, av.p.y, av.p.z, av.t, amb.turbulencia) : null;
+  if (tb) { vento.x += tb.x; vento.y += tb.y; vento.z += tb.z; }
   const va = v3(av.v.x - vento.x, av.v.y - vento.y, av.v.z - vento.z);
   const vb = desgirar(av.q, va);
   const V = Math.hypot(vb.x, vb.y, vb.z);
@@ -269,12 +277,15 @@ export function passo(av, cmd, amb = {}, dt = DT) {
     const as = alfaDeEstol();
     const estolFrac = limitar((alfa - as) / 0.06, 0, 1);
     // arfagem
-    const cm = S.cm0 + S.cmAlfa * alfa + S.cmProfundor * limitar(cmd.profundor + av.trim, -1.2, 1.2) + S.cmFlaps * fl.frac + S.cmEstol * estolFrac;
+    // o último termo amortece a fugoide (o sobe e desce de velocidade): subindo, o nariz tende a baixar
+    const gama = limitar(av.v.y / Math.max(V, 1), -0.5, 0.5);
+    const cm = S.cm0 + S.cmAlfa * alfa + S.cmProfundor * limitar(cmd.profundor + av.trim, -1.2, 1.2) + S.cmFlaps * fl.frac + S.cmEstol * estolFrac - S.cmGama * gama * (1 - estolFrac);
     const arfagem = qd * S.area * c * cm + amortece * c * c * S.cmQ * q;
     // rolagem (com diedro e uma leve tendência de voltar ao nível; no estol, uma asa cai)
     const fi = inclinacaoDe(av.q);
     const queda = 0.018 * estolFrac * limitar(r * 4 - 0.3, -1, 1);
-    const clr = S.clAileron * cmd.aileron + S.clBeta * beta - S.nivelamento * Math.sin(fi) * (1 - estolFrac) + queda;
+    const sacode = tb ? 0.0035 * Math.sin(av.t * 3.1 + tb.y) * Math.min(2, Math.hypot(tb.x, tb.y, tb.z)) : 0; // a turbulência balança as asas
+    const clr = S.clAileron * cmd.aileron + S.clBeta * beta - S.nivelamento * Math.sin(fi) * (1 - estolFrac) + queda + sacode;
     const rolagem = qd * S.area * b * clr + amortece * b * b * S.clP * p;
     // guinada (estabilidade de cata-vento, leme e guinada adversa)
     const cn = S.cnBeta * beta + S.cnLeme * cmd.leme + S.cnAileron * cmd.aileron;
@@ -296,7 +307,7 @@ export function passo(av, cmd, amb = {}, dt = DT) {
   const pesoNasRodas = [];
   for (let k = 0; k < S.rodas.length; k++) {
     const roda = S.rodas[k];
-    const r = contato(av, roda.p, altura, superficie);
+    const r = contato(av, roda.p, altura, superficie, agua);
     if (!r) { av.rodas[k] = false; continue; }
     if (r.agua) { av.pane = { motivo: 'agua' }; eventos.push({ tipo: 'pane', motivo: 'agua' }); return eventos; }
     av.rodas[k] = true;
@@ -322,7 +333,7 @@ export function passo(av, cmd, amb = {}, dt = DT) {
     pesoNasRodas.push(N);
   }
   for (const ponto of S.pontos) {
-    const r = contato(av, ponto.p, altura, superficie);
+    const r = contato(av, ponto.p, altura, superficie, agua);
     if (!r) continue;
     const forte = r.vw.y < -3;
     if (r.agua || !ponto.raspa || forte) {
@@ -336,11 +347,10 @@ export function passo(av, cmd, amb = {}, dt = DT) {
     const h = Math.hypot(r.vw.x, r.vw.z) || 1;
     contatos.push({ p: ponto.p, F: v3((-r.vw.x / h) * N * 0.5 * limitar(h / 0.3, 0, 1), N, (-r.vw.z / h) * N * 0.5 * limitar(h / 0.3, 0, 1)) });
   }
-  // obstáculos do aeroporto (torre e hangar)
-  for (const ob of obstaculos()) {
-    if (av.p.y < ob.topo && Math.abs(av.p.x - ob.x) < ob.mx + 3 && Math.abs(av.p.z - ob.z) < ob.mz + 3) {
-      av.pane = { motivo: 'predio' }; eventos.push({ tipo: 'pane', motivo: 'predio' }); return eventos;
-    }
+  // obstáculos: prédios, casas e as árvores perto das pistas (só quando está baixinho)
+  if (!amb.semObstaculos && av.p.y - Math.max(0, altura(av.p.x, av.p.z)) < 45) {
+    const b = bateu(av.p.x, av.p.y - 0.6, av.p.z);
+    if (b) { av.pane = { motivo: b }; eventos.push({ tipo: 'pane', motivo: b }); return eventos; }
   }
 
   // soma tudo no mundo
@@ -369,7 +379,7 @@ export function passo(av, cmd, amb = {}, dt = DT) {
   } else {
     av.tempoNoAr += dt;
     if (av.tempoNoAr > 0.6) {
-      if (av.noChao && av.p.y - Math.max(0, altura(av.p.x, av.p.z)) > 4) { av.noChao = false; av.tempoNoChao = 0; eventos.push({ tipo: 'decolou', velocidade: av.ias, x: av.p.x }); }
+      if (av.noChao && av.p.y - Math.max(agua(av.p.x, av.p.z), altura(av.p.x, av.p.z)) > 4) { av.noChao = false; av.tempoNoChao = 0; eventos.push({ tipo: 'decolou', velocidade: av.ias, x: av.p.x }); }
     }
   }
 
@@ -399,25 +409,16 @@ export function passo(av, cmd, amb = {}, dt = DT) {
 
 const horizontal = (v) => { const h = Math.hypot(v.x, v.z) || 1; return v3(v.x / h, 0, v.z / h); };
 
-function contato(av, pb, altura, superficie) {
+function contato(av, pb, altura, superficie, agua) {
   const pw = girar(av.q, pb);
   const x = av.p.x + pw.x; const y = av.p.y + pw.y; const z = av.p.z + pw.z;
   const h = altura(x, z);
-  const chao = Math.max(0, h);
+  if (y >= h + 8 && y >= 0) return null; // bem acima do chão e do mar: nem precisa olhar rio e lagoa (rasos)
+  const nv = agua(x, z);
+  const chao = Math.max(nv, h);
   if (y >= chao) return null;
   const wr = girar(av.q, cruz(av.w, pb));
-  return { pen: chao - y, agua: h < 0, vw: v3(av.v.x + wr.x, av.v.y + wr.y, av.v.z + wr.z), sup: superficie(x, z, h) };
-}
-
-let OBST = null;
-function obstaculos() {
-  if (OBST) return OBST;
-  const ap = ILHA_AZUL;
-  OBST = [
-    { x: ap.torre.x, z: ap.torre.z, mx: 4, mz: 4, topo: ap.elevacao + 24 },
-    { x: ap.hangar.x, z: ap.hangar.z, mx: 22, mz: 15, topo: ap.elevacao + 12 },
-  ];
-  return OBST;
+  return { pen: chao - y, agua: h < nv, vw: v3(av.v.x + wr.x, av.v.y + wr.y, av.v.z + wr.z), sup: superficie(x, z, h) };
 }
 
 // ---------- Leituras para os instrumentos ----------
@@ -502,28 +503,43 @@ export function aviaoEmVoo({ x = 0, z = 0, altitude = 600, rumo = 90, velocidade
   return { av, potencia: e.potencia };
 }
 
-// Começo do voo livre: na cabeceira (motor ligado, pronto para decolar) ou no ar, na aproximação.
-export function comecarVoo(onde = 'pista') {
-  const i = inicioDoVoo(onde);
+// Começo do voo livre: na cabeceira de um aeroporto (motor ligado, pronto para decolar) ou no ar,
+// na aproximação dele.
+export function comecarVoo(onde = 'pista', apId = 'ilha-azul', amb = null) {
+  const i = inicioDoVoo(onde, apId);
   if (i.noChao) {
     const av = novoAviao({ ...i });
     return { av, cmd: { ...comandoNeutro(), potencia: 0, flaps: i.flaps, freio: 0 } };
   }
   const { av, potencia } = aviaoEmVoo({ x: i.x, z: i.z, altitude: i.altitude, rumo: i.rumo, velocidade: i.velocidade, flaps: i.flaps });
-  return { av, cmd: { ...comandoNeutro(), potencia: Math.round(potencia * 100) / 100, flaps: i.flaps } };
+  // já voando dentro do vento: a velocidade em relação ao ar é a de equilíbrio (senão o vento de frente o faz subir)
+  const w = ventoEm(amb, 0);
+  av.v.x += w.x; av.v.z += w.z;
+  // um pouco menos de potência que a do voo nivelado: o Sabiá já começa descendo devagar para a pista
+  return { av, cmd: { ...comandoNeutro(), potencia: Math.max(0, Math.round((potencia - 0.12) * 100) / 100), flaps: i.flaps } };
 }
 
 // ---------- Vento do voo livre ----------
+// turbulencia: quanto o vento sacode o avião (m/s), além da turbulência das montanhas
 export const VENTOS = {
-  calmo: { nome: 'Calmo', nos: 0, rajadas: 0 },
-  fraco: { nome: 'Fraco', nos: 8, rajadas: 0.2 },
-  forte: { nome: 'Forte', nos: 18, rajadas: 0.35 },
+  calmo: { nome: 'Calmo', nos: 0, rajadas: 0, turbulencia: 0 },
+  fraco: { nome: 'Fraco', nos: 8, rajadas: 0.2, turbulencia: 0.15 },
+  forte: { nome: 'Forte', nos: 18, rajadas: 0.5, turbulencia: 0.55 },
 };
-// A direção sai de uma semente: sempre do leste, entre 060 e 120 (de frente para quem usa a 09).
+// A direção sai de uma semente: sempre do leste, entre 060 e 120 (de frente para quem decola para o
+// leste). A semente também decide as rajadas e a turbulência.
 export function sortearVento(tipo = 'fraco', rnd = Math.random) {
   const v = VENTOS[tipo] ?? VENTOS.fraco;
   const direcao = v.nos ? Math.round((60 + rnd() * 60) / 10) * 10 : 0;
-  return { tipo, direcao, nos: v.nos, velocidade: v.nos / KT, rajadas: v.rajadas };
+  const semente = Math.floor(rnd() * 1e6);
+  return { tipo, direcao, nos: v.nos, velocidade: v.nos / KT, rajadas: v.rajadas, turbulencia: v.turbulencia, semente };
+}
+// O ambiente que a física recebe a cada passo, a partir do vento sorteado.
+export function ambienteDoVoo(vento) {
+  return {
+    vento: vento?.nos ? { direcao: vento.direcao, velocidade: vento.velocidade, rajadas: vento.rajadas, semente: vento.semente ?? 0 } : null,
+    turbulencia: { semente: vento?.semente ?? 1, forca: vento?.turbulencia ?? 0 },
+  };
 }
 
 // ---------- Nota do pouso ----------
@@ -557,89 +573,114 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const fmtRumo = (g) => String(Math.round(((g % 360) + 360) % 360)).padStart(3, '0');
 export const textoVento = (v) => (v?.nos ? `vento ${fmtRumo(v.direcao)}° ${v.nos} nós` : 'vento calmo');
 
-// Onde o avião está em relação à pista: distância da linha central, quanto falta e se está dentro.
-export function posicaoNaPista(p, ap = ILHA_AZUL) {
-  const ps = ap.pista;
-  const lx = p.x - ps.x; const lz = p.z - ps.z;
-  return { desvio: lz, ao: lx, naPista: Math.abs(lx) <= ps.comprimento / 2 && Math.abs(lz) <= ps.largura / 2 + 1 };
+// Onde o avião está em relação à pista: distância da linha central, posição ao longo dela e se está dentro.
+export function posicaoNaPista(p, ap = ILHA_AZUL) { return naPista(ap, p.x, p.z); }
+
+export function novoVoo({ inicio = 'pista', vento = null, ap = 'ilha-azul' } = {}) {
+  return { inicio, vento, ap, fase: inicio === 'pista' ? 'solo' : 'voando', toque: null, avisos: {}, autorizado: inicio === 'ar' ? ap : null, tempo: 0, pousos: 0 };
 }
 
-export function novoVoo({ inicio = 'pista', vento = null } = {}) {
-  return { inicio, vento, fase: inicio === 'pista' ? 'solo' : 'voando', toque: null, avisos: {}, autorizado: inicio === 'ar', tempo: 0, pousos: 0 };
-}
+const dicaDoPouso = (ap) => (ap.papi ? ' Siga as luzes do PAPI!' : ap.pista.piso === 'terra' ? ' Pista de terra: toque devagar!' : '');
 
-// Olha o avião a cada pedaço de tempo e devolve as mensagens da torre e os acontecimentos do voo:
-// { torre: texto } e { pousou: nota } (quando para na pista depois de pousar).
+// Olha o avião a cada pedaço de tempo e devolve as mensagens da torre (quem fala é a torre ou o
+// rádio do aeroporto mais perto) e os acontecimentos do voo:
+// { torre: texto, quem: 'Torre da Serra' } e { pousou: nota } (quando para na pista depois de pousar).
 export function acompanharVoo(voo, av, info, eventos = [], dt = 0.1) {
   const saida = [];
-  const ap = ILHA_AZUL;
-  const torre = (texto, chave = null) => {
+  const perto = aeroportoMaisPerto(av.p.x, av.p.z);
+  const torre = (texto, chave = null, ap = perto.ap) => {
     if (chave) { if (voo.avisos[chave]) return; voo.avisos[chave] = true; }
-    saida.push({ torre: texto });
+    saida.push({ torre: texto, quem: ap.radio, ap: ap.id });
   };
   voo.tempo += dt;
   if (!voo.avisos.inicio) {
     voo.avisos.inicio = true;
-    if (voo.inicio === 'pista') torre(`Sabiá, ${textoVento(voo.vento)}, livre decolagem pista 09.`);
-    else torre(`Sabiá, Torre Ilha Azul: livre pouso pista 09, ${textoVento(voo.vento)}. Siga as luzes do PAPI!`);
+    const ap = aeroporto(voo.ap);
+    const c = cabeceiras(ap)[0];
+    if (voo.inicio === 'pista') torre(`Sabiá, ${textoVento(voo.vento)}, livre decolagem pista ${c.nome}.${ap.montanha ? ' Na subida, cuidado com as montanhas!' : ''}`, null, ap);
+    else torre(`Sabiá, ${ap.radio}: livre pouso pista ${c.nome}, ${textoVento(voo.vento)}.${dicaDoPouso(ap)}`, null, ap);
   }
   for (const ev of eventos) {
     if (ev.tipo === 'decolou') {
-      if (voo.fase === 'pousando') { torre('Sabiá, toque e arremetida. Bom voo!'); voo.toque = null; } else if (!voo.avisos.decolou) torre('Sabiá, bom voo! Suba e aproveite a vista. Chame quando quiser voltar.', 'decolou');
-      voo.fase = 'voando'; voo.autorizado = false; voo.avisos.aprox = false;
+      if (voo.fase === 'pousando') { torre('Sabiá, toque e arremetida. Bom voo!'); voo.toque = null; } else if (!voo.avisos.decolou) torre('Sabiá, bom voo! Suba e aproveite a vista. Abra o mapa 🗺️ para escolher onde pousar.', 'decolou');
+      voo.fase = 'voando'; voo.autorizado = null; voo.avisos.aprox = false;
     } else if (ev.tipo === 'toque' && voo.fase === 'voando') {
+      const ap = aeroportoMaisPerto(ev.x, ev.z).ap;
       const pos = posicaoNaPista(ev, ap);
       const nota = notaDoPouso({ vs: ev.vs, desvio: pos.desvio, naPista: pos.naPista, inclinacao: ev.inclinacao });
+      nota.ap = ap.id; nota.aeroporto = ap.nome;
       voo.toque = nota;
       voo.fase = 'pousando';
     }
   }
   if (voo.fase === 'voando' && !av.noChao) {
-    // chamando para pousar: perto, baixo e alinhado com uma das cabeceiras
-    for (const c of cabeceiras(ap)) {
-      const d = dist(av.p, c);
-      const antes = (c.x - av.p.x) * c.sentido; // metros antes da cabeceira
-      const alinhado = Math.abs(((info.rumo - c.rumo + 540) % 360) - 180) < 40 && Math.abs(av.p.z - c.z) < 900;
-      if (!voo.autorizado && d < 6000 && antes > 300 && info.alturaSolo < 1800 && alinhado) {
-        voo.autorizado = true;
-        torre(`Sabiá, livre pouso pista ${c.nome}, ${textoVento(voo.vento)}.`);
+    // chamando para pousar: perto, baixo e alinhado com uma das cabeceiras de algum aeroporto
+    for (const ap of AEROPORTOS) {
+      if (dist(av.p, ap.pista) > 7000) continue;
+      for (const c of cabeceiras(ap)) {
+        const d = dist(av.p, c);
+        const loc = paraLocal(ap, av.p.x, av.p.z);
+        const antes = -loc.ao * c.sentido - ap.pista.comprimento / 2; // metros antes da cabeceira
+        const alinhado = Math.abs(((info.rumo - c.rumo + 540) % 360) - 180) < 40 && Math.abs(loc.lado) < 900;
+        const alto = (av.p.y - ap.elevacao) * PES;
+        if (voo.autorizado !== `${ap.id}-${c.nome}` && d < 6000 && antes > 300 && alto < 1800 && alinhado) {
+          voo.autorizado = `${ap.id}-${c.nome}`;
+          torre(`Sabiá, livre pouso pista ${c.nome}, ${textoVento(voo.vento)}.${ap.montanha ? ' Vento de montanha: segure firme!' : dicaDoPouso(ap)}`, null, ap);
+        }
       }
     }
-    const longe = dist(av.p, ap.pista);
-    if (longe > 10000) torre('Sabiá, você está se afastando da ilha. Volte para a Ilha Azul!', 'longe');
-    if (longe < 7000) voo.avisos.longe = false;
+    const fora = av.p.x < MAPA.x0 + 1500 || av.p.x > MAPA.x1 - 1500 || av.p.z < MAPA.z0 + 1500 || av.p.z > MAPA.z1 - 1500;
+    if (fora) torre('Sabiá, você está saindo do Arquipélago Azul. Dê meia-volta!', 'longe');
+    else if (av.p.x > MAPA.x0 + 3500 && av.p.x < MAPA.x1 - 3500 && av.p.z > MAPA.z0 + 3500 && av.p.z < MAPA.z1 - 3500) voo.avisos.longe = false;
   }
-  if (av.combustivel < 0.15) torre('Sabiá, combustível baixo! Volte para pousar.', 'combustivel');
+  if (av.combustivel < 0.15) torre('Sabiá, combustível baixo! Pouse no aeroporto mais perto.', 'combustivel');
   if (voo.fase === 'pousando' && av.noChao && info.velocidadeSolo < 3 && voo.toque) {
     const nota = voo.toque;
+    const ap = aeroporto(nota.ap);
     voo.toque = null; voo.fase = 'solo'; voo.pousos++;
     const como = { suave: 'Pouso suave', firme: 'Pouso firme', duro: 'Pouso duro' }[nota.toque];
     const onde = !nota.naPista ? ' fora da pista' : nota.centralizado ? ' e bem no centro da pista' : ', um pouco fora do centro';
-    torre(nota.naPista ? `Sabiá, bem-vindo à Ilha Azul! ${como}${onde}. Parabéns!` : `Sabiá, ${como.toLowerCase()}${onde}! Da próxima vez, mire na pista.`);
+    torre(nota.naPista ? `Sabiá, bem-vindo ${ap.chegada}! ${como}${onde}. Parabéns!` : `Sabiá, ${como.toLowerCase()}${onde}! Da próxima vez, mire na pista.`, null, ap);
     saida.push({ pousou: nota });
   }
   return saida;
 }
 
-// Estado das luzes do PAPI da cabeceira mais perto, visto da cabine.
-export function papiParaAviao(av, ap = ILHA_AZUL) {
-  const lista = papis(ap);
+// A cabeceira com PAPI mais perto que está à frente do avião (ele vindo na direção dela, mais ou menos
+// alinhado) e a distância até ela. Sem nenhuma assim, null.
+export function papiMaisPerto(av) {
+  const proa = Math.atan2(av.v.x, -av.v.z) / RAD;
   let melhor = null; let dmin = Infinity;
-  for (const p of lista) { const d = dist(av.p, p); if (d < dmin) { dmin = d; melhor = p; } }
-  return melhor ? luzesPapi(melhor, { x: av.p.x, y: av.p.y + 0.5, z: av.p.z }) : null;
+  for (const ap of AEROPORTOS) for (const p of papis(ap)) {
+    const d = dist(av.p, p);
+    const dl = { x: Math.sin(p.rumo * RAD), z: -Math.cos(p.rumo * RAD) };
+    const antes = (p.x - av.p.x) * dl.x + (p.z - av.p.z) * dl.z; // metros antes das luzes, na direção do pouso
+    const alinhado = Math.abs(((proa - p.rumo + 540) % 360) - 180) < 60;
+    if (antes > 0 && alinhado && d < dmin) { dmin = d; melhor = p; }
+  }
+  return melhor ? { papi: melhor, d: dmin } : null;
+}
+// Estado das luzes desse PAPI, visto da cabine (null sem nenhum à frente).
+export function papiParaAviao(av) {
+  const pp = papiMaisPerto(av);
+  return pp ? luzesPapi(pp.papi, { x: av.p.x, y: av.p.y + 0.5, z: av.p.z }) : null;
 }
 
 // ---------- Opções do voo livre (guardadas em prefs.voo) ----------
 export const OPCOES = {
+  aeroporto: ['ilha-azul', 'serra', 'fazenda', 'hidro'],
   inicio: ['pista', 'ar'],
   hora: ['manha', 'tarde', 'por'],
+  tempo: ['sol', 'nuvens', 'chuva', 'neblina'],
   vento: ['calmo', 'fraco', 'forte'],
   ajuda: ['facil', 'medio', 'realista'],
   manche: ['tela', 'inclinar'],
+  camera: ['cabine', 'fora', 'longe', 'lateral', 'frente', 'cauda', 'torre', 'cima', 'livre'],
+  minimapa: ['proa', 'norte', 'oculto'],
 };
+export const OPCOES_PADRAO = { aeroporto: 'ilha-azul', inicio: 'pista', hora: 'manha', tempo: 'sol', vento: 'fraco', ajuda: 'facil', manche: 'tela', camera: 'cabine', minimapa: 'proa' };
 export function normalizarOpcoes(o) {
-  const padrao = { inicio: 'pista', hora: 'manha', vento: 'fraco', ajuda: 'facil', manche: 'tela' };
-  const r = { ...padrao };
+  const r = { ...OPCOES_PADRAO };
   if (o && typeof o === 'object') for (const k of Object.keys(OPCOES)) if (OPCOES[k].includes(o[k])) r[k] = o[k];
   return r;
 }
@@ -655,3 +696,17 @@ export function inclinacaoDaTela(beta, gamma, anguloTela = 0) {
   const sx = Math.cos(a) * ux - Math.sin(a) * uy;
   return { rolagem: Math.asin(limitar(-sx, -1, 1)) / RAD, arfagem: Math.asin(limitar(uz, -1, 1)) / RAD };
 }
+
+// ---------- Navegação ----------
+// Distância (m) e rumo (graus) do avião até um aeroporto.
+export function rumoEDistancia(av, ap) {
+  const dx = ap.pista.x - av.p.x; const dz = ap.pista.z - av.p.z;
+  return { d: Math.hypot(dx, dz), rumo: ((Math.atan2(dx, -dz) / RAD) + 360) % 360 };
+}
+// Escala do minimapa (metros por pixel): mais perto no chão e devagar, mais longe alto e rápido.
+export function escalaMinimapa(alturaSoloPes, nos) {
+  const alto = Math.max(0, alturaSoloPes) / PES;
+  return limitar(14 + alto * 0.035 + Math.max(0, nos - 40) * 0.25, 14, 80);
+}
+// "4,2 km" ou "800 m".
+export const textoDistancia = (m) => (m >= 1000 ? `${(m / 1000).toLocaleString('pt-BR', { maximumFractionDigits: m >= 10000 ? 0 : 1 })} km` : `${Math.round(m / 50) * 50} m`);
