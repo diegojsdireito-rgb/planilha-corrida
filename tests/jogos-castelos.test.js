@@ -325,9 +325,11 @@ test('terrenos: cada castelo fica num platô plano, na altura da sua base; o val
       assert.ok(Math.abs(minY - t.base[lado]) < 1e-9, `${t.id}/${lado}: castelo apoiado no platô`);
       assert.equal(k.coroa.base, t.base[lado]);
     }
-    // o meio do vale é o ponto mais baixo da faixa entre os castelos
+    // o meio do vale é o ponto mais baixo da faixa entre os castelos (na Montanha no Meio, o mais alto)
     const meio = c.alturaDoChao(t, 0);
-    for (let x = -c.BORDA; x <= c.BORDA; x += 0.25) assert.ok(c.alturaDoChao(t, x) >= meio - 1e-9);
+    const pico = t.id === 'pico';
+    for (let x = -c.BORDA; x <= c.BORDA; x += 0.25) assert.ok(pico ? c.alturaDoChao(t, x) <= meio + 1e-9 : c.alturaDoChao(t, x) >= meio - 1e-9);
+    if (pico) assert.ok(meio >= 9, 'a montanha do meio é alta');
     assert.equal(t.fundo, Math.min(...t.perfil.map((q) => q[1])));
   }
   // montanha × vale: um lá em cima, o outro embaixo
@@ -446,8 +448,8 @@ test('partida: guarda o terreno; no Montanha × Vale quem fica embaixo ganha mun
   assert.ok(IDS().includes(s.terreno));
 });
 
-test('desafios: doze fases, várias com terrenos novos, e todas dá para vencer', () => {
-  assert.equal(c.FASES.length, 12);
+test('desafios: treze fases, várias com terrenos novos, e todas dá para vencer', () => {
+  assert.equal(c.FASES.length, 13);
   c.FASES.forEach((f, k) => assert.equal(f.n, k + 1));
   const usados = new Set(c.FASES.map((f) => f.terreno ?? 'planicie'));
   for (const id of IDS()) assert.ok(usados.has(id), `alguma fase usa ${id}`);

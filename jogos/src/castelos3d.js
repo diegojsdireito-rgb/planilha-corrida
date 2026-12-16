@@ -295,7 +295,11 @@ function relevo(T) {
     if (T.id === 'montanhas') y += suave(-27.2, -28.8, z) * 6 + atras * fora * (3 + 4.5 * ondas);
     else if (T.id === 'montanha-vale') y += atras * fora * (3 + 2.5 * ondas) + atras * suave(B, B + 6, x * Math.sign(cs.centroDe(T.alto))) * 6;
     else if (T.id === 'colinas') y += atras * fora * (2.2 + 2 * ondas);
-    else if (T.id === 'desfiladeiro') { if (y < 0) y *= suave(-42, -36, z) * suave(34, 28, z); y += atras * fora * (2.5 + 2.5 * ondas); }
+    else if (T.id === 'pico') {
+      // a montanha é um pico só: na faixa da batalha é o perfil; para a frente e para trás ela desce aos poucos
+      const isolado = z > 0 ? suave(11, 4.5, z) : suave(-13, -5.5, z);
+      y = y * isolado + atras * fora * (2.5 + 2.5 * ondas);
+    } else if (T.id === 'desfiladeiro') { if (y < 0) y *= suave(-42, -36, z) * suave(34, 28, z); y += atras * fora * (2.5 + 2.5 * ondas); }
     return y * suave(70, 58, ax) * suave(-60, -50, z) * suave(45, 36, z);
   };
 }
@@ -501,7 +505,11 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
   const GRUPO = { merlao: 'pedrinha', degrau: 'pedrinha' };
   const matPuff = toon('#ffffff', { transparent: true, opacity: 0.88, depthWrite: false });
   const matLasca = toon('#ffffff');
-  const matPonto = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 });
+  // a mira fica sempre por cima de tudo, para não sumir atrás das torres
+  const matPonto = new THREE.MeshBasicMaterial({ color: 0xfff6c2, depthTest: false, depthWrite: false, transparent: true });
+  const matPontoBorda = new THREE.MeshBasicMaterial({ color: 0x2a2233, depthTest: false, depthWrite: false, transparent: true, opacity: 0.75 });
+  const matAlvo = new THREE.MeshBasicMaterial({ color: 0xff3b3b, depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide });
+  const matAlvoBorda = new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, depthWrite: false, transparent: true, side: THREE.DoubleSide });
   const matBola = { normal: toonFixo('#3a3f4c'), fogo: toon('#ff7a1a', { emissive: 0xff5a00, emissiveIntensity: 0.8 }), tripla: toonFixo('#5a6478'), gigante: toonFixo('#4a4f5c'), tinta: toon('#ff4f9a', { emissive: 0x551133, emissiveIntensity: 0.3 }) };
 
   // partículas: puffs (poeira, fumaça, fogo, tinta) e lascas de tijolo, em dois desenhos só
@@ -552,9 +560,40 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
   }
 
   // pontinhos da mira
-  const NPONTOS = 40;
-  const pontos = new THREE.InstancedMesh(geoPonto, matPonto, NPONTOS); pontos.frustumCulled = false; pontos.count = 0;
-  cena.add(pontos);
+  const NPONTOS = 120;
+  const pontos = new THREE.InstancedMesh(geoPonto, matPonto, NPONTOS); pontos.frustumCulled = false; pontos.count = 0; pontos.renderOrder = 21;
+  const pontosBorda = new THREE.InstancedMesh(geoPonto, matPontoBorda, NPONTOS); pontosBorda.frustumCulled = false; pontosBorda.count = 0; pontosBorda.renderOrder = 20;
+  cena.add(pontosBorda, pontos);
+  // alvo: onde a bola vai bater (fácil e médio). Um anel vermelho com borda branca e um ponto no meio,
+  // sempre virado para a câmera.
+  const geoAnel = new THREE.RingGeometry(0.42, 0.62, 32); const geoAnelBorda = new THREE.RingGeometry(0.34, 0.72, 32);
+  const geoMiolo = new THREE.CircleGeometry(0.13, 16);
+  const alvoMira = new THREE.Group();
+  for (const [g, m, o] of [[geoAnelBorda, matAlvoBorda, 22], [geoAnel, matAlvo, 23], [geoMiolo, matAlvo, 23]]) { const x = new THREE.Mesh(g, m); x.renderOrder = o; alvoMira.add(x); }
+  alvoMira.visible = false;
+  cena.add(alvoMira);
+  let mira = null; // { pts, impacto } enquanto você está mirando
+  // tamanho da mira: acompanha a distância da câmera, para aparecer do mesmo tamanho na tela
+  const escalaMira = () => Math.max(1, cam.dist / 19);
+  function desenharMira() {
+    const n = mira?.pts ? Math.min(NPONTOS, mira.pts.length) : 0;
+    const e = escalaMira();
+    for (let k = 0; k < n; k++) {
+      const s = e * (1.25 - (k / Math.max(1, n)) * 0.35);
+      tmpP.set(mira.pts[k].x, mira.pts[k].y, 0);
+      pontos.setMatrixAt(k, tmpM.compose(tmpP, tmpQ.identity(), tmpS.set(s, s, s)));
+      pontosBorda.setMatrixAt(k, tmpM.compose(tmpP, tmpQ, tmpS.set(s * 1.5, s * 1.5, s * 1.5)));
+    }
+    pontos.count = n; pontosBorda.count = n;
+    pontos.instanceMatrix.needsUpdate = true; pontosBorda.instanceMatrix.needsUpdate = true;
+    if (mira?.impacto) {
+      alvoMira.visible = true;
+      alvoMira.position.set(mira.impacto.x, mira.impacto.y, 0);
+      alvoMira.quaternion.copy(camera.quaternion);
+      const pulso = reduzirMovimento ? 1 : 1 + Math.sin(tempo * 7) * 0.08;
+      alvoMira.scale.setScalar(e * pulso);
+    } else alvoMira.visible = false;
+  }
 
   // Enfeites: para cada tipo, um InstancedMesh com as peças dos dois castelos. Cada peça guarda a sua
   // posição em relação ao bloco que a carrega e anda junto com ele (sem física própria).
@@ -749,7 +788,7 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     enquadrar();
     cam.alvo.copy(geral.alvo); cam.dist = geral.dist; cam.alvoQuer.copy(geral.alvo); cam.distQuer = geral.dist; cam.modo = 'geral';
     posicionarCamera(0); camera.updateMatrixWorld();
-    pontos.count = 0;
+    mira = null; desenharMira();
     for (const x of P) x.vida = 0;
     for (const x of L) x.vida = 0;
   }
@@ -804,10 +843,10 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
       const ny = n.getY(k);
       const h = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
       c.copy(grama[h < 0.5 ? 0 : 1]);
-      const ladeira = T.id === 'colinas' ? 0.5 * (1 - suave(0.45, 0.85, ny)) : 1 - suave(0.6, 0.9, ny);
+      const ladeira = T.id === 'colinas' ? 0.5 * (1 - suave(0.45, 0.85, ny)) : T.id === 'pico' ? 0.75 * (1 - suave(0.3, 0.8, ny)) : 1 - suave(0.6, 0.9, ny);
       if (ladeira > 0) { const r = rocha[h < 0.6 ? 0 : 1]; c.lerp(terra, Math.min(1, ladeira * 2) * (C.neve ? 0.3 : 0.6)).lerp(r, suave(0.35, 0.8, ladeira)); }
-      if (Math.abs(x - T.rio.x) < T.rio.largura / 2 + 0.9 && Math.abs(y - hV(T.rio.x, z)) < 0.4) c.lerp(areia, 0.85);
-      if (!C.neve && y > nivelNeve && ny > 0.55) c.lerp(cume, suave(nivelNeve, nivelNeve + 3, y) * 0.9);
+      if (T.rio.largura > 0 && Math.abs(x - T.rio.x) < T.rio.largura / 2 + 0.9 && Math.abs(y - hV(T.rio.x, z)) < 0.4) c.lerp(areia, 0.85);
+      if (!C.neve && y > nivelNeve && ny > (T.id === 'pico' ? 0.3 : 0.55)) c.lerp(cume, suave(nivelNeve, nivelNeve + 3, y) * 0.9);
       cores[k * 3] = c.r; cores[k * 3 + 1] = c.g; cores[k * 3 + 2] = c.b;
     }
     geo.setAttribute('color', new THREE.BufferAttribute(cores, 3));
@@ -823,7 +862,7 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     // rio lá embaixo (nas Montanhas ele cai numa cachoeira lá atrás)
     const matRio = toon(C.rio, C.neve ? {} : { emissive: C.rio, emissiveIntensity: 0.15 });
     const trechos = T.id === 'montanhas' ? [[-28.4, -52, 6], [-27.6, 40, 0]] : T.id === 'desfiladeiro' ? [[-36, 28, 0]] : [[-52, 40, 0]];
-    for (const [za, zb, dy] of trechos) {
+    for (const [za, zb, dy] of T.rio.largura > 0 ? trechos : []) {
       const rio = new THREE.Mesh(new THREE.PlaneGeometry(T.rio.largura, Math.abs(zb - za)), matRio);
       rio.rotation.x = -Math.PI / 2; rio.position.set(T.rio.x, T.rio.y + dy + 0.04, (za + zb) / 2); decor.add(rio);
     }
@@ -1087,9 +1126,11 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     const aspecto = largura / altura;
     // com vale fundo, a câmera fica um pouco mais alta para ver o rio lá embaixo
     const id = p?.T.id ?? 'planicie';
-    const extra = { planicie: 0, colinas: 4, montanhas: 12, 'montanha-vale': 8, desfiladeiro: 6 }[id] ?? 0;
+    const extra = { planicie: 0, colinas: 4, montanhas: 12, 'montanha-vale': 8, desfiladeiro: 6, pico: aspecto < 0.8 ? 14 : 3 }[id] ?? 0;
     const pitches = (aspecto < 0.8 ? [34] : aspecto < 1.3 ? [19] : [12]).map((x) => x + extra * (aspecto < 0.8 ? 1 : 0.6));
-    const giros = aspecto < 0.8 ? [58, 62, 66] : aspecto < 1.3 ? [26, 32, 38] : [10, 14, 18];
+    // com a montanha no meio, a câmera fica mais de lado (de diagonal, a montanha esconderia o outro castelo)
+    const giros = id === 'pico' ? (aspecto < 0.8 ? [40, 46] : aspecto < 1.3 ? [8, 12] : [0, 4])
+      : aspecto < 0.8 ? [58, 62, 66] : aspecto < 1.3 ? [26, 32, 38] : [10, 14, 18];
     const pts = pontosDaCena();
     let melhor = null;
     for (const pitch of pitches) {
@@ -1105,13 +1146,19 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     if (!cam.dir) cam.dir = melhor.dir.clone();
     geral.alvo.copy(melhor.alvo); geral.dist = melhor.dist * 1.02;
     geral.yaw = melhor.yaw; geral.pitch = melhor.pitch;
+    // câmera da mira: mais de lado e mais baixa, para a curva do tiro não ficar achatada
+    const yawMira = aspecto < 0.8 ? 30 : aspecto < 1.3 ? 10 : 0;
+    const pitchMira = Math.max(6, melhor.pitch * (aspecto < 0.8 ? 0.6 : 0.7));
+    const dirMira = direcaoDaCamera(yawMira, pitchMira);
+    const rm = enquadrarNaDirecao(dirMira, pts);
+    geral.dirMira = dirMira; geral.alvoMira = rm.alvo; geral.distMira = rm.dist * 1.02;
   }
 
   function posicionarCamera(dt) {
     const k = 1 - Math.exp(-dt * (cam.modo === 'seguir' ? 4.5 : 2.6));
     cam.alvo.lerp(cam.alvoQuer, k);
     cam.dist += (cam.distQuer - cam.dist) * k;
-    cam.dir.lerp(cam.modo === 'impacto' && !cam.distFoco ? geral.dirAlta : geral.dir, k).normalize();
+    cam.dir.lerp(cam.modo === 'impacto' && !cam.distFoco ? geral.dirAlta : cam.modo === 'mira' ? geral.dirMira : geral.dir, k).normalize();
     camera.position.copy(cam.alvo).addScaledVector(cam.dir, cam.dist);
     if (tremor > 0.001 && !reduzirMovimento) {
       camera.position.x += (Math.random() - 0.5) * tremor;
@@ -1136,6 +1183,7 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
       cam.distQuer = geral.dist * 0.62;
       return;
     }
+    if (cam.modo === 'mira' && (mira || agora < cam.ate)) { cam.alvoQuer.copy(geral.alvoMira); cam.distQuer = geral.distMira; return; }
     if (cam.modo !== 'geral' && agora < cam.ate) return;
     cam.modo = 'geral';
     cam.alvoQuer.copy(geral.alvo); cam.distQuer = geral.dist;
@@ -1208,7 +1256,7 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     tremor = Math.max(tremor, 0.12);
     som('canhao');
     som('assobio');
-    pontos.count = 0;
+    mira = null; desenharMira();
   }
 
   function criarBola(lado, tipo, x, y, z, vx, vy, vz, m) {
@@ -1469,6 +1517,7 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
       atualizarFoco();
     }
     posicionarCamera(dt);
+    if (mira) desenharMira();
     renderer.render(cena, camera);
     // se o aparelho estiver sofrendo, diminui a resolução
     somaQuadros += dtReal; nQuadros++;
@@ -1493,17 +1542,14 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
   }
 
   // ---------- Para a tela ----------
-  function mirar(lado, angulo, pts) {
+  function mirar(lado, angulo, pts, impacto = null) {
     if (!p) return;
     p.canhoes[lado].alvo = angulo;
-    if (!pts) { pontos.count = 0; return; }
-    const n = Math.min(NPONTOS, pts.length);
-    for (let k = 0; k < n; k++) {
-      const s = 1 - (k / NPONTOS) * 0.5;
-      pontos.setMatrixAt(k, tmpM.compose(tmpP.set(pts[k].x, pts[k].y, 0), tmpQ.identity(), tmpS.set(s, s, s)));
-    }
-    pontos.count = n;
-    pontos.instanceMatrix.needsUpdate = true;
+    if (!pts) { mira = null; desenharMira(); return; }
+    mira = { pts, impacto };
+    // enquanto mira, a câmera vai para o lado, para a curva do tiro aparecer como ela é
+    if (lado === 'voce' && cam.modo !== 'seguir' && cam.modo !== 'impacto') { cam.modo = 'mira'; cam.ate = tempo + 0.6; }
+    desenharMira();
   }
 
   function naTela(x, y, z = 0) {
@@ -1516,7 +1562,9 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     for (const g of [geoCaixa, geoCone, geoBola, geoPuff, geoLasca, geoPonto, geoPlaca, geoFaixa, geoFlam, geoMastro, geoLamp]) g.dispose();
     for (const m of [matBlocos, matCones, matJanela, matPortao, matTrepa, matEstandarte, matFlamula, matLampiao, matLuz, matPuff, matLasca, matPonto, matBola.fogo, matBola.tinta]) m.dispose();
     for (const t of [TEX_PEDRAS, TEX_TELHAS, TEX_JANELA, TEX_JANELA_LUZ, TEX_PORTAO, TEX_BRASOES, TEX_TREPA, BALAO]) t.dispose();
-    puffs.dispose(); lascas.dispose(); pontos.dispose();
+    puffs.dispose(); lascas.dispose(); pontos.dispose(); pontosBorda.dispose();
+    for (const g of [geoAnel, geoAnelBorda, geoMiolo]) g.dispose();
+    for (const m of [matPontoBorda, matAlvo, matAlvoBorda]) m.dispose();
     renderer.dispose();
     renderer.forceContextLoss?.();
   }

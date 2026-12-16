@@ -52,11 +52,13 @@ export const TERRENOS = [
   { id: 'montanha-vale', nome: 'Montanha × Vale', descricao: 'Um castelo lá no alto e o outro no vale. Quem fica embaixo ganha +1 bola de fogo e +1 gigante.' },
   { id: 'colinas', nome: 'Colinas', descricao: 'Castelos em colinas com um vale fundo no meio: tiro baixo bate no morro.' },
   { id: 'desfiladeiro', nome: 'Desfiladeiro', descricao: 'Um abismo bem fundo entre os castelos, com uma ponte de cordas.' },
+  { id: 'pico', nome: 'Montanha no Meio', descricao: 'Uma montanha alta entre os castelos: o tiro tem que passar por cima dela.' },
 ];
 export const BORDA = CENTRO - 7.2; // onde acaba o platô da frente de cada castelo (o canhão cabe antes disso)
 export const FIM_TERRENO = 40; // até onde o perfil vai para cada lado
 export const ALTURA_MONTANHA = 7; // platô dos castelos nas Montanhas
 export const ALTURA_ALTO = 8; // o castelo de cima no Montanha × Vale
+export const ALTURA_PICO = 9.2; // o cume da Montanha no Meio
 export const FUNDO_ABISMO = -14; // o fundo do Desfiladeiro
 export const BONUS_VALE = { fogo: 1, gigante: 1 }; // quem fica embaixo no Montanha × Vale
 
@@ -77,6 +79,8 @@ function perfilDoLado(forma, B) {
     }
     case 'abismo': // paredes quase retas até lá embaixo
       return [[0, FUNDO_ABISMO], [4.5, FUNDO_ABISMO], [4.75, -10.5], [4.95, -9.6], [5.15, -6], [5.4, -5.2], [5.55, -2], [5.7, -0.9], [BORDA, 0], [FIM_TERRENO, 0]];
+    case 'pico': // a montanha no meio: cume arredondado e encosta descendo até a frente do castelo
+      return [[0, ALTURA_PICO], [0.7, ALTURA_PICO - 0.25], [1.5, ALTURA_PICO * 0.88], [2.5, ALTURA_PICO * 0.69], [3.5, ALTURA_PICO * 0.45], [4.4, ALTURA_PICO * 0.24], [5.1, ALTURA_PICO * 0.08], [BORDA, 0], [FIM_TERRENO, 0]];
     default:
       return [[0, 0], [FIM_TERRENO, 0]];
   }
@@ -87,6 +91,7 @@ const FORMAS = {
   montanhas: { voce: ['penhasco', ALTURA_MONTANHA], robo: ['paredao', ALTURA_MONTANHA], rio: 2.2, rioX: 1.2 },
   colinas: { voce: ['colina', 3.4], robo: ['colina', 3.4], rio: 1.3 },
   desfiladeiro: { voce: ['abismo', 0], robo: ['abismo', 0], rio: 3.6 },
+  pico: { voce: ['pico', 0], robo: ['pico', 0], rio: 0 }, // sem rio
 };
 
 // Monta o terreno de uma partida. No Montanha × Vale, "alto" diz qual lado fica lá em cima.
@@ -673,12 +678,39 @@ export function erroDoTiro(lado, angulo, v, alvo, ax, terreno = null) {
   return m;
 }
 
-// Ajuda da linha pontilhada: quantos segundos de voo aparecem e se o vento entra na conta.
-export const AJUDA = { facil: { tempo: 1.3, vento: true }, medio: { tempo: 0.65, vento: true }, dificil: { tempo: 0.32, vento: false } };
-export function pontosDeMira(nivel, angulo, v, ax, lado = 'voce', terreno = null) {
+// Ajuda da mira: quantos segundos de voo a linha pontilhada mostra, se o vento entra na conta
+// e se aparece o alvo no ponto onde a bola vai bater.
+export const AJUDA = {
+  facil: { tempo: 8, vento: true, alvo: true },
+  medio: { tempo: 0.8, vento: true, alvo: false },
+  dificil: { tempo: 0.45, vento: false, alvo: false },
+};
+const PASSO_PONTOS = 0.85; // distância entre os pontinhos, em metros
+
+// O voo completo até bater (num bloco da lista "obstaculos", caixas {x0,x1,y0,y1}, ou no chão).
+// Devolve os pontinhos da linha (só os primeiros "tempo" segundos, um a cada PASSO_PONTOS metros)
+// e o ponto de impacto (null quando o nível não mostra o alvo).
+export function miraCompleta(nivel, angulo, v, ax, lado = 'voce', terreno = null, obstaculos = []) {
   const aj = AJUDA[nivel] ?? AJUDA.medio;
-  const pts = trajetoria(origemDoTiro(lado, angulo, terreno), velocidadeDe(lado, angulo, v), aj.vento ? ax : 0, { tMax: aj.tempo, chao: terreno ?? 0, cada: 4 });
-  return pts.slice(1);
+  const o = origemDoTiro(lado, angulo, terreno); const vel = velocidadeDe(lado, angulo, v);
+  const axUsado = aj.vento ? ax : 0;
+  let x = o.x; let y = o.y; let vx = vel.vx; let vy = vel.vy;
+  const piso = (xx) => (terreno ? alturaDoChao(terreno, xx) : 0);
+  const pontos = []; let andou = 0; let impacto = null;
+  for (let k = 1; k <= Math.round(8 / DT); k++) {
+    vx += axUsado * DT; vy -= G * DT;
+    const nx = x + vx * DT; const ny = y + vy * DT;
+    andou += Math.hypot(nx - x, ny - y);
+    x = nx; y = ny;
+    const t = k * DT;
+    const bateu = y < piso(x) || obstaculos.some((b) => x > b.x0 && x < b.x1 && y > b.y0 && y < b.y1);
+    if (t <= aj.tempo && (andou >= PASSO_PONTOS || bateu)) { pontos.push({ x, y, t }); andou = 0; }
+    if (bateu) { impacto = { x, y: Math.max(y, piso(x)) }; break; }
+  }
+  return { pontos, impacto: aj.alvo ? impacto : null };
+}
+export function pontosDeMira(nivel, angulo, v, ax, lado = 'voce', terreno = null) {
+  return miraCompleta(nivel, angulo, v, ax, lado, terreno).pontos;
 }
 
 // ---------- Partida ----------
@@ -781,6 +813,7 @@ export const FASES = [
   { n: 10, nome: 'Lá de baixo', castelo: 'classico', bolas: 5, vento: 1, terreno: 'montanha-vale', alto: 'robo', extras: { fogo: 1 } },
   { n: 11, nome: 'Lá de cima', castelo: 'muralha', bolas: 4, vento: 2, terreno: 'montanha-vale', alto: 'voce' },
   { n: 12, nome: 'Ponte de cordas', castelo: 'fortaleza', bolas: 4, vento: 3, terreno: 'desfiladeiro', extras: { tripla: 1, gigante: 1 } },
+  { n: 13, nome: 'Por cima da montanha', castelo: 'classico', bolas: 5, vento: 1, terreno: 'pico', extras: { gigante: 1 } },
 ];
 export const estrelasDesafio = (restantes) => (restantes >= 2 ? 3 : restantes === 1 ? 2 : 1);
 export function faseLiberada(dados, n) {
