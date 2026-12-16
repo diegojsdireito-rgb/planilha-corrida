@@ -1,46 +1,17 @@
-// Céu Aberto em 3D: a Ilha Azul (relevo, mar, praias, aeroporto, vila, árvores e nuvens), o Sabiá
-// e as câmeras. A física fica em voo.js; aqui só se desenha o estado que ela calcula.
-// Os eixos são os mesmos da física: x leste, y para cima, z sul; o avião aponta o nariz para -z.
-import { THREE, textura, toon, toonFixo, texBrilho, descartar } from './3d/base.js';
+// Céu Aberto em 3D: monta a cena do Arquipélago Azul (céu, mar, chão em pedaços, rio, estradas,
+// árvores, vila, os quatro aeroportos, nuvens e chuva), o Sabiá e as câmeras. A física fica em voo.js;
+// aqui só se desenha o estado que ela calcula. O chão está em voo3d-terreno.js e os aeroportos em
+// voo3d-aeroportos.js. Os eixos são os mesmos da física: x leste, y para cima, z sul; o avião aponta
+// o nariz para -z.
+import { THREE, textura, toon, texBrilho, descartar } from './3d/base.js';
 import * as mundo from './voo-mundo.js';
+import { juntar, M, UP } from './voo3d-pecas.js';
+import { criarTerreno, montarAguaDoce, montarEstradas, criarArvores, montarEnfeites } from './voo3d-terreno.js';
+import { montarAeroporto } from './voo3d-aeroportos.js';
 
-const HORAS = {
-  manha: { ceu: ['#3f8fe0', '#9fd0ff', '#ffe6c8'], nevoa: '#d4e6f5', sol: { az: 75, el: 20 }, luz: 0xfff0dc, luzI: 2.3, hemi: [0xe4f1ff, 0x6d8a55, 1.05], mar: '#2f86d6', fundo: '#1a5c95', halo: '#fff1c9' },
-  tarde: { ceu: ['#2f7fe0', '#8cc7ff', '#d8efff'], nevoa: '#cfe4f7', sol: { az: 210, el: 55 }, luz: 0xffffff, luzI: 2.5, hemi: [0xe2f3ff, 0x6f8a55, 1.1], mar: '#2a82d4', fundo: '#185a93', halo: '#ffffff' },
-  por: { ceu: ['#3b4f9e', '#ff9a6a', '#ffd6a6'], nevoa: '#f0b996', sol: { az: 272, el: 5 }, luz: 0xffb27a, luzI: 2.0, hemi: [0xffcaa6, 0x5c4a5e, 1.0], mar: '#3d6fb8', fundo: '#22406e', halo: '#ffcf8a' },
-};
-
+const RAD = Math.PI / 180;
 const tmpM = new THREE.Matrix4(); const tmpQ = new THREE.Quaternion(); const tmpP = new THREE.Vector3(); const tmpS = new THREE.Vector3();
 const tmpC = new THREE.Color(); const tmpE = new THREE.Euler();
-const UP = new THREE.Vector3(0, 1, 0);
-const suave = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
-
-// ---------- Juntar peças num desenho só (cores nos vértices) ----------
-function juntar(pecas) {
-  let total = 0;
-  const partes = pecas.map(({ geo, matriz, cor }) => {
-    const g = geo.index ? geo.toNonIndexed() : geo.clone();
-    if (matriz) g.applyMatrix4(matriz);
-    total += g.attributes.position.count;
-    return { g, c: new THREE.Color(cor) };
-  });
-  const pos = new Float32Array(total * 3); const nor = new Float32Array(total * 3); const col = new Float32Array(total * 3);
-  let o = 0;
-  for (const { g, c } of partes) {
-    const n = g.attributes.position.count;
-    pos.set(g.attributes.position.array, o * 3);
-    nor.set(g.attributes.normal.array, o * 3);
-    for (let k = 0; k < n; k++) { col[(o + k) * 3] = c.r; col[(o + k) * 3 + 1] = c.g; col[(o + k) * 3 + 2] = c.b; }
-    o += n;
-    g.dispose();
-  }
-  const out = new THREE.BufferGeometry();
-  out.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  out.setAttribute('normal', new THREE.BufferAttribute(nor, 3));
-  out.setAttribute('color', new THREE.BufferAttribute(col, 3));
-  return out;
-}
-const M = (x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => new THREE.Matrix4().compose(new THREE.Vector3(x, y, z), new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, ry, rz)), new THREE.Vector3(sx, sy, sz));
 
 // Tubo de seções (para a fuselagem): cada seção é [z, largura, altura, centro y].
 function fuselagem(secoes, n = 12) {
@@ -174,51 +145,6 @@ function animarSabia(aviao, { aileron = 0, profundor = 0, leme = 0, flaps = 0, r
   aviao.userData.discoMat.opacity = Math.min(0.28, Math.max(0, (rpm - 600) / 3000));
 }
 
-// ---------- Texturas ----------
-function texPista(ap) {
-  const p = ap.pista;
-  const W = 128; const H = 4096;
-  const pm = W / p.largura; const pl = H / p.comprimento; // pixels por metro (largura, comprimento)
-  return textura(W, H, (ctx) => {
-    ctx.fillStyle = '#4b4e56'; ctx.fillRect(0, 0, W, H);
-    for (let k = 0; k < 9000; k++) { ctx.fillStyle = k % 2 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.07)'; ctx.fillRect(Math.random() * W, Math.random() * H, 2, 3); }
-    // marcas de pneu perto das cabeceiras
-    ctx.fillStyle = 'rgba(20,20,24,.28)';
-    for (const y0 of [H - 360 * pl, 140 * pl]) for (let k = 0; k < 50; k++) ctx.fillRect(W / 2 - 18 + Math.random() * 36, y0 + Math.random() * 220 * pl, 3, 20 + Math.random() * 60);
-    ctx.fillStyle = '#f4f4f0';
-    const larg = (m) => m * pm; const comp = (m) => m * pl;
-    // bordas
-    ctx.fillRect(larg(0.5), 0, larg(0.9), H); ctx.fillRect(W - larg(1.4), 0, larg(0.9), H);
-    // as duas pontas: piano, número, zona de toque e ponto de mira (y = metros a partir da cabeceira)
-    const ponta = (deCima) => {
-      const Y = (m, h) => (deCima ? comp(m) : H - comp(m) - comp(h));
-      for (let k = 0; k < 8; k++) {
-        const x = larg(2) + k * larg(2.45) + (k >= 4 ? larg(1.2) : 0);
-        ctx.fillRect(x, Y(6, 30), larg(1.7), comp(30));
-      }
-      // número
-      ctx.save();
-      const yNum = deCima ? comp(48) : H - comp(48);
-      ctx.translate(W / 2, yNum);
-      if (deCima) ctx.rotate(Math.PI);
-      ctx.scale(1, pl / pm);
-      ctx.font = `900 ${Math.round(larg(8.5))}px sans-serif`;
-      ctx.textAlign = 'center'; ctx.textBaseline = 'bottom';
-      ctx.fillText(deCima ? '27' : '09', 0, 0);
-      ctx.restore();
-      // zona de toque (barras em pares) e ponto de mira
-      for (const [m, n] of [[150, 3], [450, 2], [600, 1]]) {
-        if (m > 420) continue;
-        for (let k = 0; k < n; k++) for (const s of [-1, 1]) ctx.fillRect(W / 2 + s * larg(3.5) - (s < 0 ? larg(1.2) + k * larg(1.8) : -k * larg(1.8)), Y(m, 22), larg(1.2), comp(22));
-      }
-      for (const s of [-1, 1]) ctx.fillRect(W / 2 + s * larg(3.2) - (s < 0 ? larg(3.4) : 0), Y(300, 45), larg(3.4), comp(45));
-    };
-    ponta(false); ponta(true);
-    // linha do meio, tracejada
-    for (let m = 80; m < p.comprimento - 100; m += 50) ctx.fillRect(W / 2 - larg(0.45), H - comp(m) - comp(30), larg(0.9), comp(30));
-  });
-}
-
 function texSombra() {
   return textura(128, 128, (ctx) => {
     const g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
@@ -234,11 +160,35 @@ function texPonto() {
   });
 }
 
-function texBiruta() {
-  return textura(64, 16, (ctx) => {
-    for (let k = 0; k < 5; k++) { ctx.fillStyle = k % 2 ? '#ffffff' : '#ff7a1a'; ctx.fillRect(k * 12.8, 0, 12.8, 16); }
-  });
-}
+
+
+// ---------- Horas do dia ----------
+// manhã: sol baixo e luz dourada; meio-dia: sol alto, luz branca e céu bem azul; pôr do sol: laranja.
+const HORAS = {
+  manha: { ceu: ['#4a8fd8', '#a9cdf0', '#ffd9a8'], nevoa: '#e8dcc8', sol: { az: 78, el: 14 }, luz: 0xffd29a, luzI: 2.25, hemi: [0xffe9cf, 0x6d7a50, 0.95], mar: '#3184cc', fundo: '#1a5c95', halo: '#ffe2a8' },
+  tarde: { ceu: ['#1f6fe0', '#6fb2f5', '#cfe8ff'], nevoa: '#d3e7fa', sol: { az: 200, el: 72 }, luz: 0xffffff, luzI: 2.75, hemi: [0xeaf6ff, 0x6f8a55, 1.2], mar: '#1f86de', fundo: '#14609e', halo: '#ffffff' },
+  por: { ceu: ['#3b4f9e', '#ff9a6a', '#ffd6a6'], nevoa: '#f0b996', sol: { az: 272, el: 5 }, luz: 0xffb27a, luzI: 2.0, hemi: [0xffcaa6, 0x5c4a5e, 1.0], mar: '#3d6fb8', fundo: '#22406e', halo: '#ffcf8a' },
+};
+// o tempo puxa as cores para o cinza, escurece a luz e fecha a neblina
+const CLIMA = {
+  sol: { cinza: null, mistura: 0, luz: 1, perto: 3000, longe: 26000, sol: true },
+  nuvens: { cinza: '#c3cbd5', mistura: 0.4, luz: 0.78, perto: 2200, longe: 16000, sol: true },
+  chuva: { cinza: '#8e98a4', mistura: 0.8, luz: 0.5, perto: 250, longe: 4500, sol: false },
+  neblina: { cinza: '#d9dee3', mistura: 0.85, luz: 0.62, perto: 40, longe: 1300, sol: false },
+};
+
+// As câmeras: nome que aparece na tela e se é "de fora" (mostra a bússola em fita).
+export const CAMERAS = [
+  { id: 'cabine', nome: 'Cabine', icone: '🧑‍✈️' },
+  { id: 'fora', nome: 'Perseguição', icone: '🎥' },
+  { id: 'longe', nome: 'Perseguição longe', icone: '🔭' },
+  { id: 'lateral', nome: 'Lateral', icone: '↔️' },
+  { id: 'frente', nome: 'De frente', icone: '👀' },
+  { id: 'cauda', nome: 'Na cauda', icone: '🛩️' },
+  { id: 'torre', nome: 'Torre', icone: '🗼' },
+  { id: 'cima', nome: 'De cima', icone: '⬇️' },
+  { id: 'livre', nome: 'Livre (arraste)', icone: '🔄' },
+];
 
 // ---------- Cena ----------
 export function criarCena(canvas, { reduzirMovimento = false } = {}) {
@@ -254,7 +204,7 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   renderer.toneMappingExposure = 1.05;
 
   const cena = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(55, 1, 1, 32000);
+  const camera = new THREE.PerspectiveCamera(55, 1, 1, 48000);
   const hemi = new THREE.HemisphereLight(0xffffff, 0x666666, 1); cena.add(hemi);
   const sol = new THREE.DirectionalLight(0xffffff, 2); cena.add(sol, sol.target);
   const descartaveis = [];
@@ -272,41 +222,42 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   cena.add(astro);
   const dirAstro = new THREE.Vector3(0, 1, 0);
 
-  // mar: uma superfície quase transparente sobre um fundo azul, para as praias rasas aparecerem
+  // mar: uma superfície quase transparente sobre um fundo azul, para as praias rasas aparecerem.
+  // Os dois acompanham a câmera (o mundo é grande).
   const matMar = guardar(new THREE.MeshLambertMaterial({ color: '#2f86d6', transparent: true, opacity: 0.8, depthWrite: true }));
-  const mar = new THREE.Mesh(guardar(new THREE.PlaneGeometry(90000, 90000)), matMar);
+  const mar = new THREE.Mesh(guardar(new THREE.PlaneGeometry(120000, 120000)), matMar);
   mar.rotation.x = -Math.PI / 2;
   cena.add(mar);
   const matFundo = guardar(new THREE.MeshBasicMaterial({ color: '#1a5c95' }));
-  const fundoMar = new THREE.Mesh(guardar(new THREE.PlaneGeometry(90000, 90000)), matFundo);
+  const fundoMar = new THREE.Mesh(guardar(new THREE.PlaneGeometry(120000, 120000)), matFundo);
   fundoMar.rotation.x = -Math.PI / 2; fundoMar.position.y = -60;
   cena.add(fundoMar);
 
-  // relevo de todas as ilhas
-  const matRelevo = guardar(toon('#ffffff', { vertexColors: true }));
-  for (const I of mundo.ILHAS) cena.add(new THREE.Mesh(guardar(malhaDaIlha(I, I.id === 'azul' ? 210 : 56)), matRelevo));
+  // chão, água doce, estradas, árvores, vila e fazenda
+  const terreno = criarTerreno(guardar);
+  cena.add(terreno.grupo);
+  const matAgua = guardar(toon('#4aa3e6'));
+  cena.add(montarAguaDoce(guardar, matAgua));
+  cena.add(montarEstradas(guardar));
+  const arvores = criarArvores(guardar);
+  cena.add(arvores.grupo);
+  const enfeites = montarEnfeites(guardar);
+  cena.add(enfeites.grupo);
 
-  const ap = mundo.ILHA_AZUL;
-  const E = ap.elevacao;
-  const aeroporto = montarAeroporto(ap, guardar, renderer);
-  cena.add(aeroporto.grupo);
-  cena.add(montarEnfeites(guardar));
-  const nuvens = montarNuvens(guardar);
-  cena.add(nuvens);
+  // os quatro aeroportos
+  const aeroportos = mundo.AEROPORTOS.map((ap) => montarAeroporto(ap, { guardar, renderer, criarSabia }));
+  for (const a of aeroportos) cena.add(a.grupo, a.fora);
 
-  // o avião, a sombra embaixo dele e dois Sabiás estacionados no pátio
+  // nuvens (só as perto da câmera) e chuva
+  const nuvens = criarNuvens(guardar);
+  cena.add(nuvens.grupo);
+  const chuva = criarChuva(guardar);
+  cena.add(chuva.linhas);
+
+  // o avião e a sombra embaixo dele
   const aviao = criarSabia();
   cena.add(aviao);
-  const estacionados = [
-    criarSabia({ corpo: '#f6f3ec', faixa: '#2f6fd6', detalhe: '#2f6fd6', vidro: '#2f4f73' }),
-    criarSabia({ corpo: '#fff4cf', faixa: '#2a9d5c', detalhe: '#f2b100', vidro: '#2f4f73' }),
-  ];
-  estacionados.forEach((e, k) => {
-    e.position.set(-60 + k * 30, E + 1.2, 200);
-    // nariz para o norte, virado para a pista de táxi
-    cena.add(e);
-  });
-  const sombra = new THREE.Mesh(guardar(new THREE.PlaneGeometry(10, 8)), guardar(new THREE.MeshBasicMaterial({ map: guardar(texSombra()), transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -4, polygonOffsetUnits: -4 })));
+  const sombra = new THREE.Mesh(guardar(new THREE.PlaneGeometry(10, 8)), guardar(new THREE.MeshBasicMaterial({ map: guardar(texSombra()), transparent: true, depthWrite: false })));
   sombra.rotation.x = -Math.PI / 2;
   sombra.renderOrder = 2;
   cena.add(sombra);
@@ -321,19 +272,20 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   pontos.renderOrder = 5;
   cena.add(pontos);
 
-  let hora = HORAS.manha;
+  let hora = HORAS.manha; let clima = CLIMA.sol; let tempoId = 'sol'; let semente = 1;
+  const corNevoa = new THREE.Color(); const branco = new THREE.Color('#eef2f6');
   let largura = 1; let altura = 1; let razaoPixel = 1; let dprMax = 1;
-  let somaQuadros = 0; let nQuadros = 0; let ultimoAjuste = 0; let tempo = 0;
-  const cam = { pos: new THREE.Vector3(), olhar: new THREE.Vector3(), iniciada: false, modo: 'fora' };
+  let somaQuadros = 0; let nQuadros = 0; let ultimoAjuste = 0; let tempo = 0; let qualidade = 1;
+  let dentroNuvem = 0;
 
-  function montar({ hora: h = 'manha' } = {}) {
-    hora = HORAS[h] ?? HORAS.manha;
-    // cores do céu: topo, horizonte e um halo em volta do sol
-    const dirSol = new THREE.Vector3().setFromSphericalCoords(1, (90 - hora.sol.el) * (Math.PI / 180), Math.PI - hora.sol.az * (Math.PI / 180));
-    // azimute: 0 = norte (-z), 90 = leste (+x)
-    dirSol.set(Math.sin(hora.sol.az * Math.PI / 180) * Math.cos(hora.sol.el * Math.PI / 180), Math.sin(hora.sol.el * Math.PI / 180), -Math.cos(hora.sol.az * Math.PI / 180) * Math.cos(hora.sol.el * Math.PI / 180));
-    const topo = new THREE.Color(hora.ceu[0]); const meio = new THREE.Color(hora.ceu[1]); const hor = new THREE.Color(hora.ceu[2]);
-    const nev = new THREE.Color(hora.nevoa); const halo = new THREE.Color(hora.halo);
+  function montar({ hora: h = 'manha', tempo: tp = 'sol', semente: s = 1 } = {}) {
+    hora = HORAS[h] ?? HORAS.manha; tempoId = CLIMA[tp] ? tp : 'sol'; clima = CLIMA[tempoId]; semente = s;
+    const dirSol = new THREE.Vector3(Math.sin(hora.sol.az * RAD) * Math.cos(hora.sol.el * RAD), Math.sin(hora.sol.el * RAD), -Math.cos(hora.sol.az * RAD) * Math.cos(hora.sol.el * RAD));
+    const cinza = clima.cinza ? new THREE.Color(clima.cinza) : null;
+    const mix = (c) => (cinza ? c.lerp(cinza, clima.mistura) : c);
+    const topo = mix(new THREE.Color(hora.ceu[0])); const meio = mix(new THREE.Color(hora.ceu[1])); const hor = mix(new THREE.Color(hora.ceu[2]));
+    const nev = mix(new THREE.Color(hora.nevoa)); const halo = new THREE.Color(hora.halo);
+    corNevoa.copy(nev);
     const pos = geoCeu.attributes.position; const cor = geoCeu.attributes.color;
     const v = new THREE.Vector3();
     for (let k = 0; k < pos.count; k++) {
@@ -344,23 +296,34 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
       else tmpC.copy(meio).lerp(topo, Math.min(1, (y - 0.18) / 0.6));
       if (y < 0.06 && y >= 0) tmpC.lerp(nev, 1 - y / 0.06);
       const perto = Math.max(0, v.dot(dirSol));
-      tmpC.lerp(halo, perto ** 12 * 0.8);
+      if (clima.sol) tmpC.lerp(halo, perto ** 12 * 0.8);
       cor.setXYZ(k, tmpC.r, tmpC.g, tmpC.b);
     }
     cor.needsUpdate = true;
-    cena.fog = new THREE.Fog(hora.nevoa, 2500, 19000);
-    renderer.setClearColor(hora.nevoa);
-    sol.color.set(hora.luz); sol.intensity = hora.luzI;
+    cena.fog = new THREE.Fog(nev, clima.perto, clima.longe);
+    renderer.setClearColor(nev);
+    sol.color.set(hora.luz); sol.intensity = hora.luzI * clima.luz;
     sol.position.copy(dirSol).multiplyScalar(1000);
-    hemi.color.set(hora.hemi[0]); hemi.groundColor.set(hora.hemi[1]); hemi.intensity = hora.hemi[2];
+    hemi.color.set(hora.hemi[0]); hemi.groundColor.set(hora.hemi[1]); hemi.intensity = hora.hemi[2] * (0.75 + 0.25 * clima.luz);
     dirAstro.copy(dirSol);
     astro.material.color.set(hora.halo);
+    astro.visible = clima.sol;
     matMar.color.set(hora.mar); matFundo.color.set(hora.fundo);
+    if (cinza) { matMar.color.lerp(cinza, clima.mistura * 0.35); matFundo.color.lerp(cinza, clima.mistura * 0.3); }
+    nuvens.montar(tempoId, semente, cinza);
+    chuva.linhas.visible = false;
     cam.iniciada = false;
   }
 
+  // Monta o chão perto de um ponto antes do primeiro quadro (sem pressa, ainda na tela de espera).
+  function preparar(x, y, z) {
+    terreno.atualizar({ x, y, z }, 0, 4000);
+    arvores.atualizar({ x, y, z }, true);
+    nuvens.atualizar({ x, y, z }, true);
+  }
+
   // ---------- Quadro ----------
-  // estado: { av, camera: 'fora' | 'cabine', painel (fração da tela coberta embaixo), trajetoria, controles, vento }
+  // estado: { av, camera, orbita, painel (fração da tela coberta embaixo), trajetoria, controles, vento }
   function quadro(dtReal, estado) {
     const dt = Math.min(0.1, dtReal);
     tempo += dt;
@@ -368,17 +331,17 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     aviao.position.set(av.p.x, av.p.y, av.p.z);
     aviao.quaternion.set(av.q.x, av.q.y, av.q.z, av.q.w);
     animarSabia(aviao, { ...estado.controles, flaps: av.flapsGraus, rpm: av.rpm }, dt);
-    const cabine = estado.camera === 'cabine';
-    aviao.visible = !cabine;
+    const modo = estado.camera;
+    aviao.visible = modo !== 'cabine' || trans.t < 0.5;
 
     // sombra no chão (ou na água), mais fraca quanto mais alto
     const hc = mundo.alturaDoChao(av.p.x, av.p.z);
     const alto = av.p.y - hc;
     sombra.visible = alto < 120;
     if (sombra.visible) {
-      sombra.position.set(av.p.x, hc + 0.12, av.p.z);
-      const fr = new THREE.Vector3(0, 0, -1).applyQuaternion(aviao.quaternion);
-      sombra.rotation.z = Math.atan2(fr.x, -fr.z) * -1;
+      sombra.position.set(av.p.x, hc + 0.15, av.p.z);
+      const fr = tmpFr.set(0, 0, -1).applyQuaternion(aviao.quaternion);
+      sombra.rotation.z = -Math.atan2(fr.x, -fr.z);
       sombra.material.opacity = Math.max(0, 1 - alto / 120) * 0.9;
       const s = 1 + alto / 200;
       sombra.scale.set(s, s, 1);
@@ -394,66 +357,195 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
       geoPts.setDrawRange(0, n);
     } else geoPts.setDrawRange(0, 0);
 
-    // biruta acompanha o vento; nuvens andam devagar
-    aeroporto.biruta(estado.vento, tempo);
-    if (!reduzirMovimento && estado.vento) { nuvens.position.x += estado.vento.x * dt * 0.6; nuvens.position.z += estado.vento.z * dt * 0.6; }
+    for (const a of aeroportos) a.biruta(estado.vento, tempo);
+    if (!reduzirMovimento) enfeites.animar(tempo);
 
-    posicionarCamera(av, cabine, estado.painel ?? 0, dt);
-    aeroporto.papi(camera.position);
-    ceu.position.copy(camera.position);
-    astro.position.copy(dirAstro).multiplyScalar(9000).add(camera.position);
+    posicionarCamera(av, modo, estado, dt);
+    const cp = camera.position;
+    const pixel = (2 * Math.tan((camera.fov * RAD) / 2)) / altura;
+    for (const a of aeroportos) a.papi(cp, pixel, cena.fog.far);
+    ceu.position.copy(cp);
+    astro.position.copy(dirAstro).multiplyScalar(9000).add(cp);
+    mar.position.set(Math.round(cp.x / 2000) * 2000, 0, Math.round(cp.z / 2000) * 2000);
+    fundoMar.position.set(mar.position.x, -60, mar.position.z);
+
+    // chão, árvores e nuvens perto da câmera
+    terreno.atualizar(cp, dt, 5, cena.fog.far);
+    arvores.atualizar(cp);
+    nuvens.atualizar(cp);
+
+    // dentro da nuvem tudo fica branco; na chuva, as gotas passam pela câmera
+    const dn = mundo.nuvemEm(tempoId, cp.x, cp.y, cp.z, semente);
+    dentroNuvem += (dn - dentroNuvem) * Math.min(1, dt * 4);
+    const f = cena.fog;
+    f.color.copy(corNevoa).lerp(branco, dentroNuvem);
+    f.near = clima.perto * (1 - dentroNuvem) + 2 * dentroNuvem;
+    f.far = clima.longe * (1 - dentroNuvem) + 90 * dentroNuvem;
+    renderer.setClearColor(f.color);
+    const chovendo = tempoId === 'chuva' && cp.y < mundo.TEMPOS.chuva.base + 200;
+    chuva.linhas.visible = chovendo && modo !== 'cabine';
+    if (chuva.linhas.visible) chuva.animar(cp, av.v, dt, reduzirMovimento);
+
     renderer.render(cena, camera);
 
-    // aparelho sofrendo: baixa a resolução aos poucos
+    // aparelho sofrendo: baixa a resolução e o detalhe aos poucos
     somaQuadros += dtReal; nQuadros++;
     if (tempo - ultimoAjuste > 3 && nQuadros > 45) {
       const media = somaQuadros / nQuadros;
-      if (media > 0.036 && razaoPixel > 0.75) { razaoPixel = Math.max(0.75, razaoPixel - 0.25); renderer.setPixelRatio(razaoPixel); }
-      else if (media < 0.02 && razaoPixel < dprMax) { razaoPixel = Math.min(dprMax, razaoPixel + 0.25); renderer.setPixelRatio(razaoPixel); }
+      if (media > 0.036) {
+        if (razaoPixel > 0.75) { razaoPixel = Math.max(0.75, razaoPixel - 0.25); renderer.setPixelRatio(razaoPixel); aplicarPixel(); }
+        else if (qualidade > 0.6) { qualidade -= 0.2; terreno.detalhe(qualidade); arvores.alcance(2400 * qualidade); }
+      } else if (media < 0.02) {
+        if (qualidade < 1) { qualidade = Math.min(1, qualidade + 0.2); terreno.detalhe(qualidade); arvores.alcance(2400 * qualidade); }
+        else if (razaoPixel < dprMax) { razaoPixel = Math.min(dprMax, razaoPixel + 0.25); renderer.setPixelRatio(razaoPixel); aplicarPixel(); }
+      }
       somaQuadros = 0; nQuadros = 0; ultimoAjuste = tempo;
     }
+    return { nuvem: dentroNuvem, chovendo: tempoId === 'chuva' && cp.y < mundo.TEMPOS.chuva.base + 200, proaCamera: proaDaCamera() };
+  }
+  function aplicarPixel() { for (const a of aeroportos) a.tamanhoLuzes(5.5 * renderer.getPixelRatio()); }
+
+  // ---------- Câmeras ----------
+  const tmpFr = new THREE.Vector3(); const tmpOl = new THREE.Vector3(); const tmpAl = new THREE.Vector3(); const tmpUp = new THREE.Vector3();
+  const olhoCabine = new THREE.Vector3(-0.26, 0.66, -0.3);
+  const olhoCauda = new THREE.Vector3(0, 2.15, 5.2);
+  const inclinaOlhar = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -4 * RAD);
+  const inclinaCauda = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -6 * RAD);
+  const cam = { pos: new THREE.Vector3(), olhar: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), proa: 0, iniciada: false, modo: null };
+  // transição suave entre câmeras: parte da pose antiga e chega à nova
+  const trans = { t: 1, pos: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 55 };
+  const alvoQ = new THREE.Quaternion(); const m4 = new THREE.Matrix4();
+
+  function aeroportoDaTorre(p) {
+    let melhor = aeroportos[0]; let dmin = Infinity;
+    for (const a of aeroportos) { const d = a.cameraTorre.distanceTo(p); if (d < dmin) { dmin = d; melhor = a; } }
+    return melhor;
   }
 
-  const tmpFr = new THREE.Vector3(); const tmpQ2 = new THREE.Quaternion();
-  const olhoCabine = new THREE.Vector3(-0.26, 0.66, -0.3);
-  const inclinaOlhar = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -4 * Math.PI / 180);
-  function posicionarCamera(av, cabine, painel, dt) {
-    if (cabine) {
-      camera.position.copy(olhoCabine).applyQuaternion(aviao.quaternion).add(aviao.position);
-      camera.quaternion.copy(aviao.quaternion).multiply(inclinaOlhar);
-      camera.near = 0.3;
-      camera.fov = largura / altura < 1 ? 70 : 58;
-      camera.updateProjectionMatrix();
-      // o painel cobre a parte de baixo: sobe o centro da imagem para o meio da janela
-      camera.projectionMatrix.elements[9] = -painel * 0.9;
-      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
-      cam.iniciada = false;
-      return;
+  function posicionarCamera(av, modo, estado, dt) {
+    if (modo !== cam.modo) {
+      if (cam.modo && !reduzirMovimento) { trans.t = 0; trans.pos.copy(camera.position); trans.q.copy(camera.quaternion); trans.fov = camera.fov; }
+      cam.modo = modo; cam.iniciada = false;
     }
-    camera.near = 1.2;
-    camera.fov = largura / altura < 1 ? 66 : 55;
-    camera.updateProjectionMatrix();
-    // atrás e um pouco acima, só girando com a proa (sem rolar junto), com atraso suave
+    const deitado = largura / altura >= 1;
     tmpFr.set(0, 0, -1).applyQuaternion(aviao.quaternion);
     const h = Math.hypot(tmpFr.x, tmpFr.z) || 1;
     const fx = tmpFr.x / h; const fz = tmpFr.z / h;
-    const subida = Math.max(-0.5, Math.min(0.5, tmpFr.y));
-    const dist = 14; const cima = 3.4;
-    const alvo = tmpP.set(av.p.x - fx * dist, av.p.y + cima - subida * dist * 0.7, av.p.z - fz * dist);
-    const chao = mundo.alturaDoChao(alvo.x, alvo.z) + 1.5;
-    if (alvo.y < chao) alvo.y = chao;
-    const olhar = tmpS.set(av.p.x + fx * 6, av.p.y + 1.2 + tmpFr.y * 6, av.p.z + fz * 6);
-    if (!cam.iniciada) { cam.pos.copy(alvo); cam.olhar.copy(olhar); cam.iniciada = true; }
-    const k = 1 - Math.exp(-dt * 3.2);
-    cam.pos.lerp(alvo, k);
-    // não deixa a câmera ficar longe demais quando o avião corre
-    const longe = cam.pos.distanceTo(aviao.position);
-    if (longe > dist * 1.6) cam.pos.lerp(alvo, 1 - (dist * 1.6) / longe);
-    cam.olhar.lerp(olhar, 1 - Math.exp(-dt * 8));
-    camera.position.copy(cam.pos);
-    camera.up.copy(UP);
-    camera.lookAt(cam.olhar);
-    void tmpQ2;
+    if (!cam.iniciada) cam.proa = Math.atan2(fx, -fz);
+    // proa suavizada (as câmeras de fora não giram com cada tremidinha)
+    const proaAv = Math.atan2(fx, -fz);
+    let dp = proaAv - cam.proa; dp = Math.atan2(Math.sin(dp), Math.cos(dp));
+    cam.proa += dp * (1 - Math.exp(-dt * 3));
+    const sx = Math.sin(cam.proa); const sz = -Math.cos(cam.proa);
+    let fov = deitado ? 55 : 66; let near = 1.2;
+    let fixa = false; // câmera presa ao avião (sem atraso)
+    const P = aviao.position;
+    let alvo = tmpAl; let olhar = tmpOl; tmpUp.copy(UP);
+    switch (modo) {
+      case 'cabine':
+        camera.position.copy(olhoCabine).applyQuaternion(aviao.quaternion).add(P);
+        alvoQ.copy(aviao.quaternion).multiply(inclinaOlhar);
+        fov = deitado ? 58 : 70; near = 0.3; fixa = true;
+        break;
+      case 'cauda':
+        camera.position.copy(olhoCauda).applyQuaternion(aviao.quaternion).add(P);
+        alvoQ.copy(aviao.quaternion).multiply(inclinaCauda);
+        fov = deitado ? 62 : 74; near = 0.3; fixa = true;
+        break;
+      case 'longe': {
+        const subida = Math.max(-0.5, Math.min(0.5, tmpFr.y));
+        alvo.set(P.x - fx * 48, P.y + 13 - subida * 30, P.z - fz * 48);
+        olhar.set(P.x + fx * 30, P.y + tmpFr.y * 30, P.z + fz * 30);
+        break;
+      }
+      case 'lateral':
+        // ao lado da asa direita, um pouco acima
+        alvo.set(P.x - sz * 22 + sx * 2, P.y + 3, P.z + sx * 22 + sz * 2);
+        olhar.copy(P);
+        fov = deitado ? 50 : 62;
+        break;
+      case 'frente':
+        // à frente e acima do nariz, olhando o avião de frente
+        alvo.set(P.x + sx * 17, P.y + 4.5, P.z + sz * 17);
+        olhar.set(P.x, P.y + 0.6, P.z);
+        break;
+      case 'torre': {
+        const a = aeroportoDaTorre(P);
+        alvo.copy(a.cameraTorre);
+        olhar.copy(P);
+        const d = Math.max(5, alvo.distanceTo(P));
+        // zoom: o avião fica mais ou menos do mesmo tamanho, até um limite
+        fov = Math.max(1.5, Math.min(deitado ? 60 : 70, (2 * Math.atan(18 / d)) / RAD * 1.4));
+        fixa = true;
+        camera.position.copy(alvo);
+        camera.up.copy(UP);
+        camera.lookAt(olhar);
+        alvoQ.copy(camera.quaternion);
+        break;
+      }
+      case 'cima': {
+        const hc = 95 + Math.min(120, av.ias * 0.8);
+        alvo.set(P.x - sx * 6, P.y + hc, P.z - sz * 6);
+        olhar.copy(P);
+        tmpUp.set(sx, 0, sz); // a proa fica para cima na tela
+        fov = deitado ? 50 : 60;
+        break;
+      }
+      case 'livre': {
+        const o = estado.orbita ?? { az: 0, el: 0.25, dist: 18 };
+        const az = cam.proa + Math.PI + o.az;
+        const r = o.dist * Math.cos(o.el);
+        alvo.set(P.x + Math.sin(az) * r, P.y + 1 + o.dist * Math.sin(o.el), P.z - Math.cos(az) * r);
+        olhar.set(P.x, P.y + 0.8, P.z);
+        break;
+      }
+      default: { // 'fora': atrás e um pouco acima, só girando com a proa, com atraso suave
+        const subida = Math.max(-0.5, Math.min(0.5, tmpFr.y));
+        alvo.set(P.x - fx * 14, P.y + 3.4 - subida * 14 * 0.7, P.z - fz * 14);
+        olhar.set(P.x + fx * 6, P.y + 1.2 + tmpFr.y * 6, P.z + fz * 6);
+      }
+    }
+    if (!fixa) {
+      const chao = mundo.alturaDoChao(alvo.x, alvo.z) + 1.5;
+      if (alvo.y < chao) alvo.y = chao;
+      if (!cam.iniciada) { cam.pos.copy(alvo); cam.olhar.copy(olhar); cam.up.copy(tmpUp); cam.iniciada = true; }
+      const segue = modo === 'cima' || modo === 'livre' ? 6 : 3.2;
+      cam.pos.lerp(alvo, 1 - Math.exp(-dt * segue));
+      // não deixa a câmera ficar longe demais quando o avião corre
+      const dAlvo = cam.pos.distanceTo(alvo);
+      if (dAlvo > 8) cam.pos.lerp(alvo, 1 - 8 / dAlvo);
+      cam.olhar.lerp(olhar, 1 - Math.exp(-dt * 8));
+      cam.up.lerp(tmpUp, 1 - Math.exp(-dt * 6)).normalize();
+      camera.position.copy(cam.pos);
+      camera.up.copy(cam.up);
+      camera.lookAt(cam.olhar);
+      alvoQ.copy(camera.quaternion);
+    }
+    camera.near = near;
+    // transição: mistura a pose antiga com a nova
+    if (trans.t < 1) {
+      trans.t = Math.min(1, trans.t + dt / 0.6);
+      const e = trans.t * trans.t * (3 - 2 * trans.t);
+      camera.position.lerpVectors(trans.pos, camera.position, e);
+      camera.quaternion.slerpQuaternions(trans.q, alvoQ, e);
+      camera.fov = trans.fov + (fov - trans.fov) * e;
+    } else {
+      camera.quaternion.copy(alvoQ);
+      camera.fov = fov;
+    }
+    camera.updateProjectionMatrix();
+    if (modo === 'cabine') {
+      // o painel cobre a parte de baixo: sobe o centro da imagem para o meio da janela
+      camera.projectionMatrix.elements[9] = -(estado.painel ?? 0) * 0.9 * (trans.t < 1 ? trans.t : 1);
+      camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    }
+    void m4;
+  }
+  // Para onde a câmera olha (0 = norte, graus): gira a rosa dos ventos.
+  function proaDaCamera() {
+    camera.getWorldDirection(tmpFr);
+    if (Math.hypot(tmpFr.x, tmpFr.z) < 0.05) tmpFr.copy(cam.up); // olhando para baixo: vale o "para cima" da tela
+    return ((Math.atan2(tmpFr.x, -tmpFr.z) / RAD) + 360) % 360;
   }
 
   function redimensionar(w, h, dpr) {
@@ -464,9 +556,11 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     renderer.setSize(largura, altura, false);
     camera.aspect = largura / altura;
     camera.updateProjectionMatrix();
+    aplicarPixel();
   }
 
   function destruir() {
+    terreno.destruir();
     descartar(cena);
     for (const x of descartaveis) x.dispose?.();
     renderer.dispose();
@@ -475,298 +569,93 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
 
   return {
     montar,
+    preparar,
     quadro,
     redimensionar,
     destruir,
-    info: () => ({ pixel: renderer.getPixelRatio(), desenhos: renderer.info.render.calls, triangulos: renderer.info.render.triangles }),
+    info: () => ({ pixel: renderer.getPixelRatio(), desenhos: renderer.info.render.calls, triangulos: renderer.info.render.triangles, qualidade, arvores: arvores.quantas(), ...terreno.info() }),
     naTela(x, y, z) { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * largura, y: (1 - v.y) / 2 * altura, frente: v.z < 1 }; },
   };
 }
 
-// ---------- Relevo ----------
-// Grade mais fina no meio (perto do aeroporto) e mais grossa nas bordas.
-function malhaDaIlha(I, N) {
-  const cx = I.id === 'azul' ? 400 : I.cx; const cz = I.id === 'azul' ? -700 : I.cz;
-  const mx = I.rx * 1.35 + 300; const mz = I.rz * 1.35 + 300;
-  const pos = new Float32Array(N * N * 3); const cor = new Float32Array(N * N * 3);
-  const warp = (u) => 0.5 * u + 0.5 * u * u * u;
-  const c = new THREE.Color();
-  const areia = new THREE.Color('#ecd9a0'); const raso = new THREE.Color('#62d2c6'); const fundo = new THREE.Color('#1f6aa0');
-  const grama = [new THREE.Color('#7cc05a'), new THREE.Color('#5ea847'), new THREE.Color('#94cc66')];
-  const mata = new THREE.Color('#3f8a3e'); const rocha = new THREE.Color('#9b9084'); const neve = new THREE.Color('#f4f6fb');
-  const campo = new THREE.Color('#a7d46e');
-  for (let j = 0; j < N; j++) {
-    for (let i = 0; i < N; i++) {
-      const u = (i / (N - 1)) * 2 - 1; const v = (j / (N - 1)) * 2 - 1;
-      const x = cx + warp(u) * mx; const z = cz + warp(v) * mz;
-      const h = mundo.altura(x, z);
-      const k = (j * N + i) * 3;
-      pos[k] = x; pos[k + 1] = h; pos[k + 2] = z;
-      if (h < 0) c.copy(raso).lerp(fundo, Math.min(1, -h / 14));
-      else if (h < 2.4) c.copy(areia);
-      else {
-        const n = 0.5 + 0.5 * Math.sin(x * 0.013 + Math.cos(z * 0.009) * 2) * Math.cos(z * 0.011);
-        c.copy(grama[0]).lerp(n > 0.5 ? grama[1] : grama[2], Math.abs(n - 0.5) * 1.6);
-        if (h < 4) c.lerp(areia, (4 - h) / 1.6 * 0.6);
-        // plantações perto do aeroporto, em faixas
-        if (Math.abs(z) < 900 && Math.abs(x) < 2600 && Math.sin(x * 0.02) * Math.sin(z * 0.017) > 0.55) c.lerp(campo, 0.5);
-        c.lerp(mata, suave(60, 200, h) * 0.7);
-        c.lerp(rocha, suave(260, 380, h));
-        c.lerp(neve, suave(430, 480, h));
-      }
-      cor[k] = c.r; cor[k + 1] = c.g; cor[k + 2] = c.b;
-    }
-  }
-  const idx = new Uint32Array((N - 1) * (N - 1) * 6);
-  let o = 0;
-  for (let j = 0; j < N - 1; j++) {
-    for (let i = 0; i < N - 1; i++) {
-      const a = j * N + i; const b = a + 1; const cc = a + N; const d = cc + 1;
-      idx[o++] = a; idx[o++] = cc; idx[o++] = b; idx[o++] = b; idx[o++] = cc; idx[o++] = d;
-    }
-  }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-  g.setAttribute('color', new THREE.BufferAttribute(cor, 3));
-  g.setIndex(new THREE.BufferAttribute(idx, 1));
-  g.computeVertexNormals();
-  g.computeBoundingSphere();
-  return g;
-}
-
-// ---------- Aeroporto ----------
-function montarAeroporto(ap, guardar, renderer) {
-  const grupo = new THREE.Group();
-  const E = ap.elevacao;
-  const p = ap.pista;
-  const chao = (cor, extra = {}) => guardar(new THREE.MeshLambertMaterial({ color: cor, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2, ...extra }));
-  // pista com as marcas pintadas
-  const tex = guardar(texPista(ap));
-  tex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  const geoPista = guardar(new THREE.BufferGeometry());
-  const m = p.comprimento / 2; const l = p.largura / 2;
-  geoPista.setAttribute('position', new THREE.Float32BufferAttribute([-m, 0, -l, -m, 0, l, m, 0, -l, m, 0, l], 3));
-  geoPista.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
-  geoPista.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
-  geoPista.setIndex([0, 1, 2, 2, 1, 3]);
-  const pista = new THREE.Mesh(geoPista, chao('#ffffff', { map: tex, polygonOffsetFactor: -4, polygonOffsetUnits: -4 }));
-  pista.position.set(p.x, E + 0.05, p.z);
-  pista.renderOrder = 1;
-  grupo.add(pista);
-  // pista de táxi, ligações e pátio (asfalto mais claro) com a linha amarela
-  const asfalto = chao('#6b6e76');
-  const amarelo = chao('#f2c230', { polygonOffsetFactor: -5, polygonOffsetUnits: -5 });
-  const plano = guardar(new THREE.PlaneGeometry(1, 1)); plano.rotateX(-Math.PI / 2);
-  const ret = (mat, x0, x1, z0, z1, y = 0.03) => { const r = new THREE.Mesh(plano, mat); r.scale.set(x1 - x0, 1, z1 - z0); r.position.set((x0 + x1) / 2, E + y, (z0 + z1) / 2); grupo.add(r); };
-  const t = ap.taxi;
-  ret(asfalto, -m + 20, m - 20, t.z - t.largura / 2, t.z + t.largura / 2);
-  ret(amarelo, -m + 20, m - 20, t.z - 0.2, t.z + 0.2, 0.06);
-  for (const x of t.ligacoes) { ret(asfalto, x - t.largura / 2, x + t.largura / 2, l, t.z); ret(amarelo, x - 0.2, x + 0.2, l + 2, t.z, 0.06); }
-  const pt = ap.patio;
-  ret(asfalto, pt.x0, pt.x1, pt.z0, pt.z1);
-  ret(asfalto, -t.largura / 2, t.largura / 2, t.z, pt.z0);
-  for (let k = 0; k < 4; k++) ret(amarelo, -80 + k * 30 - 0.2, -80 + k * 30 + 0.2, pt.z0 + 20, pt.z1 - 8, 0.06);
-
-  // luzes de borda da pista (dia: só os postinhos)
-  const geoLuz = guardar(new THREE.BoxGeometry(0.35, 0.5, 0.35));
-  const luzes = new THREE.InstancedMesh(geoLuz, toonFixo('#ffffff'), 2 * Math.ceil(p.comprimento / 60 + 1) + 16);
-  let n = 0;
-  for (let x = -m; x <= m + 0.1; x += 60) for (const s of [-1, 1]) luzes.setMatrixAt(n++, tmpM.makeTranslation(x, E + 0.25, s * (l + 1.5)));
-  for (const s of [-1, 1]) for (let k = 0; k < 4; k++) { luzes.setMatrixAt(n, tmpM.makeTranslation(s * (m + 2), E + 0.25, -l + 3 + k * 5.5)); luzes.setColorAt(n++, tmpC.set(s < 0 ? '#3ce07a' : '#ff5a5a')); }
-  for (let k = 0; k < n; k++) if (!luzes.instanceColor || k < n - 8) luzes.setColorAt(k, tmpC.set(k >= n - 8 ? '#3ce07a' : '#fffbe6'));
-  luzes.count = n;
-  grupo.add(luzes);
-
-  // torre de controle
-  const torre = new THREE.Group();
-  const base = new THREE.Mesh(guardar(new THREE.CylinderGeometry(2.2, 3, 19, 10)), toonFixo('#efe9dc'));
-  base.position.y = 9.5;
-  const cabine = new THREE.Mesh(guardar(new THREE.CylinderGeometry(4.4, 3.6, 3.6, 8)), toonFixo('#5fb7e8'));
-  cabine.position.y = 20.8;
-  const teto = new THREE.Mesh(guardar(new THREE.CylinderGeometry(4.9, 4.9, 0.8, 8)), toonFixo('#3d4552'));
-  teto.position.y = 23;
-  const antena = new THREE.Mesh(guardar(new THREE.CylinderGeometry(0.12, 0.12, 4, 6)), toonFixo('#e8453c'));
-  antena.position.y = 25.4;
-  const faixa = new THREE.Mesh(guardar(new THREE.CylinderGeometry(3.7, 3.7, 1.2, 10)), toonFixo('#e8453c'));
-  faixa.position.y = 18.6;
-  torre.add(base, cabine, teto, antena, faixa);
-  torre.position.set(ap.torre.x, E, ap.torre.z);
-  grupo.add(torre);
-  // prédio do terminal ao lado da torre
-  const terminal = new THREE.Mesh(guardar(new THREE.BoxGeometry(46, 7, 16)), toonFixo('#f4efe4'));
-  terminal.position.set(ap.torre.x - 45, E + 3.5, ap.torre.z + 30);
-  const telhado = new THREE.Mesh(guardar(new THREE.BoxGeometry(48, 1, 18)), toonFixo('#4c86c9'));
-  telhado.position.set(ap.torre.x - 45, E + 7.4, ap.torre.z + 30);
-  const vidros = new THREE.Mesh(guardar(new THREE.BoxGeometry(40, 2.2, 0.3)), toonFixo('#3b6fa0'));
-  vidros.position.set(ap.torre.x - 45, E + 4, ap.torre.z + 21.9);
-  grupo.add(terminal, telhado, vidros);
-  // hangar com teto redondo e porta para a pista de táxi
-  const hangar = new THREE.Group();
-  const corpoH = new THREE.Mesh(guardar(new THREE.BoxGeometry(44, 7, 30)), toonFixo('#c9cfd8'));
-  corpoH.position.y = 3.5;
-  const tetoGeo = guardar(new THREE.CylinderGeometry(15, 15, 44, 16, 1, false, -Math.PI / 2, Math.PI));
-  tetoGeo.rotateZ(Math.PI / 2);
-  const tetoH = new THREE.Mesh(tetoGeo, toonFixo('#9aa5b4'));
-  tetoH.scale.set(1, 0.33, 1); tetoH.position.y = 7;
-  const porta = new THREE.Mesh(guardar(new THREE.BoxGeometry(30, 6.4, 0.4)), toonFixo('#5b6472'));
-  porta.position.set(0, 3.2, -15.1);
-  hangar.add(corpoH, tetoH, porta);
-  hangar.position.set(ap.hangar.x, E, ap.hangar.z);
-  grupo.add(hangar);
-
-  // biruta: mastro e o cone listrado que aponta para onde o vento vai
-  const biruta = new THREE.Group();
-  const mastro = new THREE.Mesh(guardar(new THREE.CylinderGeometry(0.12, 0.15, 7, 6)), toonFixo('#d8d8d8'));
-  mastro.position.y = 3.5;
-  const geoSaco = guardar(new THREE.CylinderGeometry(0.7, 0.3, 4, 10, 1, true));
-  geoSaco.rotateX(Math.PI / 2); geoSaco.translate(0, 0, 2);
-  const saco = new THREE.Mesh(geoSaco, guardar(toon('#ffffff', { map: guardar(texBiruta()), side: THREE.DoubleSide })));
-  const pivo = new THREE.Group(); pivo.position.y = 6.8; pivo.add(saco);
-  biruta.add(mastro, pivo);
-  biruta.position.set(ap.biruta.x, E, ap.biruta.z);
-  grupo.add(biruta);
-
-  // PAPI: caixinhas com uma luz que brilha de longe (branca ou vermelha)
-  const lista = mundo.papis(ap);
-  const spritesPapi = [];
-  const matCaixa = toonFixo('#3c4048');
-  const geoCaixa = guardar(new THREE.BoxGeometry(1.6, 0.9, 1.0));
-  for (const pp of lista) {
-    const luzesPapi = [];
-    spritesPapi.push(luzesPapi);
-    for (const lz of pp.luzes) {
-      const caixa = new THREE.Mesh(geoCaixa, matCaixa);
-      caixa.position.set(lz.x, E + 0.45, lz.z);
-      grupo.add(caixa);
-      const brilho = new THREE.Sprite(guardar(new THREE.SpriteMaterial({ map: texBrilho(), color: 0xffffff, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false })));
-      brilho.position.set(lz.x - (pp.pista === '09' ? 0.9 : -0.9), lz.y + 0.1, lz.z);
-      brilho.renderOrder = 6;
-      grupo.add(brilho);
-      luzesPapi.push(brilho);
-    }
-  }
-  const branco = new THREE.Color('#fffdf2'); const vermelho = new THREE.Color('#ff2a2a');
-  return {
-    grupo,
-    biruta(vento, t) {
-      const vx = vento?.x ?? 0; const vz = vento?.z ?? 0;
-      const v = Math.hypot(vx, vz);
-      if (v > 0.2) pivo.rotation.y = Math.atan2(-vx, -vz) + Math.PI + Math.sin(t * 2.3) * 0.05;
-      saco.rotation.x = -(1 - Math.min(1, v / 8)) * 1.1 + Math.sin(t * 5) * 0.03 * Math.min(1, v / 4);
-    },
-    papi(olho) {
-      lista.forEach((pp, i) => {
-        const cores = mundo.luzesPapi(pp, olho);
-        const d = Math.hypot(olho.x - pp.x, olho.z - pp.z);
-        const tam = Math.max(1.6, Math.min(40, d * 0.0055));
-        // de trás da pista as luzes não aparecem (elas apontam para quem chega)
-        const daFrente = (pp.pista === '09' ? olho.x < pp.x + 50 : olho.x > pp.x - 50);
-        spritesPapi[i].forEach((s, k) => {
-          s.material.color.copy(cores[k] ? branco : vermelho);
-          s.scale.set(tam, tam, 1);
-          s.visible = daFrente;
-        });
-      });
-    },
-  };
-}
-
-// ---------- Árvores, vila, farol ----------
-function montarEnfeites(guardar) {
-  const grupo = new THREE.Group();
-  const mat = toon('#ffffff', { vertexColors: true });
-  guardar(mat);
-  // árvore de copa redonda e pinheiro, cada uma um desenho só (tronco + copa), repetidas por instâncias
-  const tronco = new THREE.CylinderGeometry(0.35, 0.5, 3.2, 6);
-  const copa = new THREE.IcosahedronGeometry(3.4, 0);
-  const cone = new THREE.ConeGeometry(3, 9, 7);
-  const geoCopa = guardar(juntar([{ geo: tronco, matriz: M(0, 1.6, 0), cor: '#8a5a34' }, { geo: copa, matriz: M(0, 5.6, 0, 0, 0, 0, 1, 0.9, 1), cor: '#ffffff' }]));
-  const geoPinheiro = guardar(juntar([{ geo: tronco, matriz: M(0, 1.2, 0, 0, 0, 0, 0.8, 0.8, 0.8), cor: '#7a4a2c' }, { geo: cone, matriz: M(0, 7, 0), cor: '#ffffff' }]));
-  // coqueiro: tronco fino e folhas em estrela
-  const troncoC = new THREE.CylinderGeometry(0.22, 0.32, 8, 6);
-  const folha = new THREE.BoxGeometry(0.9, 0.12, 4.2);
-  const pecasC = [{ geo: troncoC, matriz: M(0.4, 4, 0, 0, 0, -0.1), cor: '#9a7448' }];
-  for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; pecasC.push({ geo: folha, matriz: M(0.8 + Math.sin(a) * 1.7, 7.6, Math.cos(a) * 1.7, 0.35, a, 0), cor: '#ffffff' }); }
-  const geoCoqueiro = guardar(juntar(pecasC));
-  tronco.dispose(); copa.dispose(); cone.dispose(); troncoC.dispose(); folha.dispose();
-  const lista = mundo.arvores();
-  const copas = lista.filter((a) => a.tipo === 'copa'); const pinheiros = lista.filter((a) => a.tipo === 'pinheiro');
-  const verdes = ['#4fae4a', '#3f9b45', '#62b84f', '#3b8f3e', '#7cbf4a'];
-  const plantar = (geo, itens, cores) => {
-    const im = new THREE.InstancedMesh(geo, mat, itens.length);
-    itens.forEach((a, k) => {
-      im.setMatrixAt(k, tmpM.compose(tmpP.set(a.x, a.y - 0.3, a.z), tmpQ.setFromAxisAngle(UP, a.giro), tmpS.setScalar(a.tam)));
-      im.setColorAt(k, tmpC.set(cores[k % cores.length]));
-    });
-    im.computeBoundingSphere();
-    grupo.add(im);
-  };
-  plantar(geoCopa, copas, verdes);
-  plantar(geoPinheiro, pinheiros, ['#2f7d4a', '#3a8c52', '#2a6e44']);
-  plantar(geoCoqueiro, mundo.coqueiros(), ['#4fb35a', '#5cc062', '#45a650']);
-
-  // casas: paredes e telhados em duas instâncias
-  const casas = mundo.casas();
-  const geoParede = guardar(new THREE.BoxGeometry(1, 1, 1)); geoParede.translate(0, 0.5, 0);
-  const geoTelhado = guardar(new THREE.CylinderGeometry(0.72, 0.72, 1, 3, 1)); geoTelhado.rotateX(Math.PI / 2); geoTelhado.rotateZ(Math.PI / 2); geoTelhado.rotateY(Math.PI / 2); geoTelhado.translate(0, 0.36, 0);
-  const paredes = new THREE.InstancedMesh(geoParede, toonFixo('#ffffff'), casas.length + 2);
-  const telhados = new THREE.InstancedMesh(geoTelhado, toonFixo('#ffffff'), casas.length + 2);
-  const CORES = ['#fffaf0', '#ffe3c4', '#ffd0d6', '#cfe6ff', '#fff0a8', '#d8f2d0'];
-  const TELHAS = ['#d0553c', '#b8452f', '#c96a3a', '#a94a3a'];
-  casas.forEach((c, k) => {
-    tmpQ.setFromAxisAngle(UP, c.giro);
-    paredes.setMatrixAt(k, tmpM.compose(tmpP.set(c.x, c.y - 0.5, c.z), tmpQ, tmpS.set(c.larg, c.alto + 0.5, c.fundo)));
-    paredes.setColorAt(k, tmpC.set(CORES[c.cor]));
-    telhados.setMatrixAt(k, tmpM.compose(tmpP.set(c.x, c.y + c.alto, c.z), tmpQ, tmpS.set(c.larg * 1.08, c.fundo * 0.75, c.fundo * 1.08)));
-    telhados.setColorAt(k, tmpC.set(TELHAS[k % TELHAS.length]));
-  });
-  // igrejinha no meio da vila
-  const V = mundo.VILA; const hv = mundo.altura(V.x, V.z);
-  paredes.setMatrixAt(casas.length, tmpM.compose(tmpP.set(V.x, hv - 0.5, V.z), tmpQ.identity(), tmpS.set(10, 11, 18)));
-  paredes.setColorAt(casas.length, tmpC.set('#ffffff'));
-  paredes.setMatrixAt(casas.length + 1, tmpM.compose(tmpP.set(V.x, hv - 0.5, V.z - 10), tmpQ.identity(), tmpS.set(5, 22, 5)));
-  paredes.setColorAt(casas.length + 1, tmpC.set('#ffffff'));
-  telhados.setMatrixAt(casas.length, tmpM.compose(tmpP.set(V.x, hv + 10.5, V.z), tmpQ.identity(), tmpS.set(11, 7, 19)));
-  telhados.setColorAt(casas.length, tmpC.set('#3d6fb8'));
-  telhados.setMatrixAt(casas.length + 1, tmpM.compose(tmpP.set(V.x, hv + 21.5, V.z - 10), tmpQ.identity(), tmpS.set(5.5, 4, 5.5)));
-  telhados.setColorAt(casas.length + 1, tmpC.set('#3d6fb8'));
-  paredes.computeBoundingSphere(); telhados.computeBoundingSphere();
-  grupo.add(paredes, telhados);
-
-  // farol listrado na ponta oeste
-  const F = mundo.FAROL; const hf = Math.max(2, mundo.altura(F.x, F.z));
-  const pecasF = [];
-  const cilF = new THREE.CylinderGeometry(1, 1, 1, 12);
-  for (let k = 0; k < 5; k++) pecasF.push({ geo: cilF, matriz: M(0, 2 + k * 4, 0, 0, 0, 0, 2.4 - k * 0.2, 4, 2.4 - k * 0.2), cor: k % 2 ? '#e8453c' : '#ffffff' });
-  pecasF.push({ geo: cilF, matriz: M(0, 21.5, 0, 0, 0, 0, 1.7, 3, 1.7), cor: '#ffe27a' });
-  pecasF.push({ geo: cilF, matriz: M(0, 23.5, 0, 0, 0, 0, 2.1, 1, 2.1), cor: '#3d4552' });
-  const farol = new THREE.Mesh(guardar(juntar(pecasF)), mat);
-  farol.position.set(F.x, hf, F.z);
-  cilF.dispose();
-  grupo.add(farol);
-  return grupo;
-}
-
 // ---------- Nuvens ----------
-function montarNuvens(guardar) {
-  const rnd = mundo.semente(21);
+// Montadas a partir da cobertura do tempo (a mesma função que diz se o avião está dentro da nuvem).
+// Só as que estão a uns 14 km da câmera entram no desenho.
+function criarNuvens(guardar) {
+  const grupo = new THREE.Group();
   const geo = guardar(new THREE.IcosahedronGeometry(1, 1));
-  // nuvens bem brancas: um pouco de luz própria para a sombra embaixo ficar azulada e clarinha
   const mat = guardar(toon('#ffffff', { emissive: 0x8899aa, emissiveIntensity: 0.55 }));
-  const N = 46; const PUFFS = 7;
-  const im = new THREE.InstancedMesh(geo, mat, N * PUFFS);
-  let k = 0;
-  for (let c = 0; c < N; c++) {
-    const ang = rnd() * Math.PI * 2; const r = 1500 + rnd() * 13000;
-    const cx = Math.cos(ang) * r; const cz = -1500 + Math.sin(ang) * r; const cy = 1050 + rnd() * 600;
-    const tam = 70 + rnd() * 90;
-    for (let p = 0; p < PUFFS; p++) {
-      const s = tam * (0.6 + rnd() * 0.6) * (p === 0 ? 1.4 : 1);
-      im.setMatrixAt(k++, tmpM.compose(tmpP.set(cx + (rnd() - 0.5) * tam * 3.2, cy + rnd() * tam * 0.5, cz + (rnd() - 0.5) * tam * 2), tmpQ.setFromEuler(tmpE.set(0, rnd() * 6, 0)), tmpS.set(s * 1.2, s * 0.75, s)));
+  const MAX = 2600;
+  const im = new THREE.InstancedMesh(geo, mat, MAX);
+  im.count = 0; im.frustumCulled = false;
+  grupo.add(im);
+  let todas = new Float32Array(0); let n = 0; let ultimo = null;
+  const RAIO = 14000;
+  function montar(tempoId, s, cinza) {
+    const T = mundo.tempoDe(tempoId);
+    const rnd = mundo.semente(21 + s);
+    const lista = [];
+    const passo = 900;
+    for (let x = mundo.MAPA.x0 - 6000; x < mundo.MAPA.x1 + 6000; x += passo) {
+      for (let z = mundo.MAPA.z0 - 6000; z < mundo.MAPA.z1 + 6000; z += passo) {
+        const cx = x + (rnd() - 0.5) * passo * 0.6; const cz = z + (rnd() - 0.5) * passo * 0.6;
+        const c = mundo.coberturaEm(tempoId, cx, cz, s);
+        if (c < 0.15) continue;
+        const puffs = 2 + Math.round(c * 2);
+        const tam = Math.min(300, T.espessura * 0.75) * (0.55 + 0.45 * c);
+        for (let p = 0; p < puffs; p++) {
+          const sc = tam * (0.6 + rnd() * 0.6) * (p === 0 ? 1.3 : 1);
+          lista.push(cx + (rnd() - 0.5) * passo * 0.9, T.base + T.espessura * (0.35 + rnd() * 0.3), cz + (rnd() - 0.5) * passo * 0.7, sc * 1.4, sc * 0.6, sc, rnd() * 6);
+        }
+      }
     }
+    todas = new Float32Array(lista); n = lista.length / 7; ultimo = null;
+    if (cinza) { mat.color.set('#ffffff').lerp(cinza, 0.45); mat.emissive.set(0x8899aa).lerp(cinza, 0.5); } else { mat.color.set('#ffffff'); mat.emissive.set(0x8899aa); }
   }
-  im.count = k;
-  im.computeBoundingSphere();
-  const g = new THREE.Group(); g.add(im);
-  return g;
+  function atualizar(cam, forcar = false) {
+    const chave = `${Math.round(cam.x / 1500)},${Math.round(cam.z / 1500)}`;
+    if (!forcar && chave === ultimo) return;
+    ultimo = chave;
+    let k = 0;
+    for (let i = 0; i < n && k < MAX; i++) {
+      const o = i * 7;
+      if (Math.abs(todas[o] - cam.x) > RAIO || Math.abs(todas[o + 2] - cam.z) > RAIO) continue;
+      im.setMatrixAt(k++, tmpM.compose(tmpP.set(todas[o], todas[o + 1], todas[o + 2]), tmpQ.setFromEuler(tmpE.set(0, todas[o + 6], 0)), tmpS.set(todas[o + 3], todas[o + 4], todas[o + 5])));
+    }
+    im.count = k;
+    im.instanceMatrix.needsUpdate = true;
+  }
+  return { grupo, montar, atualizar };
+}
+
+// ---------- Chuva ----------
+// Riscos que caem em volta da câmera; voando, eles vêm na direção do vidro.
+function criarChuva(guardar) {
+  const N = 1400; const L = 60;
+  const base = new Float32Array(N * 3);
+  const rnd = mundo.semente(5);
+  for (let k = 0; k < N; k++) { base[k * 3] = (rnd() - 0.5) * 2 * L; base[k * 3 + 1] = (rnd() - 0.5) * 2 * L; base[k * 3 + 2] = (rnd() - 0.5) * 2 * L; }
+  const g = guardar(new THREE.BufferGeometry());
+  const pos = new Float32Array(N * 6);
+  g.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  const linhas = new THREE.LineSegments(g, guardar(new THREE.LineBasicMaterial({ color: 0xd6dde8, transparent: true, opacity: 0.55, depthWrite: false })));
+  linhas.frustumCulled = false;
+  linhas.visible = false;
+  let queda = 0;
+  return {
+    linhas,
+    animar(cp, v, dt, reduzir) {
+      // as gotas ficam paradas no mundo (só caem); a caixa em volta da câmera dá a volta
+      queda += dt * (reduzir ? 4 : 9);
+      const rx = -v.x; const ry = -9 - v.y; const rz = -v.z; // velocidade da gota vista do avião
+      const k = 0.035;
+      const wrap = (a) => ((((a + L) % (2 * L)) + 2 * L) % (2 * L)) - L;
+      for (let i = 0; i < N; i++) {
+        const x = cp.x + wrap(base[i * 3] - cp.x); const y = cp.y + wrap(base[i * 3 + 1] - queda - cp.y); const z = cp.z + wrap(base[i * 3 + 2] - cp.z);
+        pos[i * 6] = x; pos[i * 6 + 1] = y; pos[i * 6 + 2] = z;
+        pos[i * 6 + 3] = x + rx * k; pos[i * 6 + 4] = y + ry * k; pos[i * 6 + 5] = z + rz * k;
+      }
+      g.attributes.position.needsUpdate = true;
+    },
+  };
 }
