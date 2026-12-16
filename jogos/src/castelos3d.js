@@ -6,8 +6,8 @@ import * as cs from './castelos.js';
 
 // ---------- Cores ----------
 const CORES = {
-  voce: { pedra: '#9fb2ea', tijolo: '#b9c9f4', meio: '#a9bcee', janela: '#41528a', porta: '#9a6640', laje: '#8193c8', ameia: '#cad6fa', almofada: '#ef4f5f', telhado: '#25b39e', bandeira: '#ffd84d', emblema: 'estrela', guarda: '#3e7bfa', pluma: '#ff5c8a' },
-  robo: { pedra: '#f1c47e', tijolo: '#f7d79a', meio: '#efc888', janela: '#6a4630', porta: '#7a4a2a', laje: '#cf9f5f', ameia: '#fae3b0', almofada: '#8a5cff', telhado: '#ec6a3c', bandeira: '#5ae6ff', emblema: 'raio', guarda: '#f0803c', pluma: '#7cf06a' },
+  voce: { pedra: '#8fa0d8', tijolo: '#aabdf2', claro: '#c6d4fb', laje: '#8496cc', ponte: '#9eacdc', almofada: '#ef4f5f', telhado: '#25b39e', telhados: ['#25b39e', '#3e7bfa', '#8a5cff', '#ff5c8a'], bandeira: '#ffd84d', guarda: '#3e7bfa', pluma: '#ff5c8a' },
+  robo: { pedra: '#e0ae6c', tijolo: '#f2c98e', claro: '#f9ddab', laje: '#cf9f5f', ponte: '#ddb176', almofada: '#8a5cff', telhado: '#ec6a3c', telhados: ['#ec6a3c', '#e8455a', '#ffb02a', '#c2453a'], bandeira: '#5ae6ff', guarda: '#f0803c', pluma: '#7cf06a' },
 };
 const TINTAS = ['#ff4f9a', '#ffd21f', '#35d07f', '#3fa9ff', '#a66bff', '#ff8a2a', '#ff5252', '#00d2c8'];
 
@@ -21,15 +21,223 @@ const tmpM = new THREE.Matrix4(); const tmpQ = new THREE.Quaternion(); const tmp
 const tmpC = new THREE.Color();
 const UP = new THREE.Vector3(0, 1, 0);
 
-function texTijolo() {
-  return textura(128, 64, (ctx, w, h) => {
+// Pedras do castelo: um "azulejo" de 1,2 m × 0,9 m com duas fileiras desencontradas de pedras de
+// tamanhos diferentes. O sombreador espalha o azulejo pelo tamanho de verdade de cada bloco (e não esticado).
+function texPedras() {
+  return textura(256, 192, (ctx, w, h) => {
+    ctx.fillStyle = '#d9d9de'; ctx.fillRect(0, 0, w, h); // argamassa
+    const fileiras = [[0, [0, 0.42, 1]], [0.5, [0.18, 0.66]]];
+    fileiras.forEach(([y0, cortes], f) => {
+      const ys = y0 * h + 3; const hs = h / 2 - 6;
+      const xs = [...cortes]; if (f === 1) { xs.unshift(-0.34); xs.push(1.18); }
+      for (let k = 0; k < xs.length - 1; k++) {
+        const x = xs[k] * w + 3; const ww = (xs[k + 1] - xs[k]) * w - 6;
+        const tom = 236 + Math.floor(Math.random() * 19);
+        ctx.fillStyle = `rgb(${tom},${tom},${tom})`;
+        ctx.beginPath(); ctx.roundRect(x, ys, ww, hs, 9); ctx.fill();
+        ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.beginPath(); ctx.roundRect(x + 5, ys + 4, ww - 10, 7, 4); ctx.fill();
+        ctx.fillStyle = 'rgba(60,50,80,.10)'; ctx.beginPath(); ctx.roundRect(x + 4, ys + hs - 9, ww - 8, 6, 3); ctx.fill();
+      }
+    });
+    for (let k = 0; k < 90; k++) { ctx.fillStyle = `rgba(40,30,60,${0.03 + Math.random() * 0.05})`; ctx.beginPath(); ctx.arc(Math.random() * w, Math.random() * h, 1 + Math.random() * 2, 0, 7); ctx.fill(); }
+  }, true);
+}
+
+// Telhas em escama para os telhados pontudos (a cor vem de cada telhado).
+function texTelhas() {
+  const t = textura(128, 128, (ctx, w, h) => {
     ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h);
-    const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,255,255,.35)'); g.addColorStop(1, 'rgba(0,0,0,.08)');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-    for (let k = 0; k < 40; k++) { ctx.fillStyle = `rgba(0,0,0,${0.03 + Math.random() * 0.04})`; ctx.fillRect(Math.random() * w, Math.random() * h, 3, 3); }
-    ctx.strokeStyle = 'rgba(40,30,60,.34)'; ctx.lineWidth = 7; ctx.strokeRect(0, 0, w, h);
-    ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(8, 9); ctx.lineTo(w - 10, 9); ctx.stroke();
+    for (let f = 0; f < 4; f++) {
+      for (let k = -1; k < 5; k++) {
+        const x = k * 32 + (f % 2 ? 16 : 0); const y = f * 32;
+        ctx.fillStyle = (f + k) % 3 ? '#f2f2f2' : '#e6e6e6';
+        ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + 32, y); ctx.lineTo(x + 32, y + 18); ctx.arc(x + 16, y + 18, 16, 0, Math.PI); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = 'rgba(40,30,60,.28)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(x + 16, y + 18, 16, 0.15, Math.PI - 0.15); ctx.stroke();
+      }
+    }
+  }, true);
+  t.repeat.set(5, 2.5);
+  return t;
+}
+
+// Janela em arco com caixilho (e o mapa do vidro, que acende à noite).
+function arcoJanela(ctx, x0, x1, yTopo, yBase) {
+  const r = (x1 - x0) / 2;
+  ctx.beginPath(); ctx.moveTo(x0, yBase); ctx.lineTo(x0, yTopo + r); ctx.arc(x0 + r, yTopo + r, r, Math.PI, 0); ctx.lineTo(x1, yBase); ctx.closePath();
+}
+function texJanela(acesa) {
+  return textura(64, 96, (ctx) => {
+    ctx.clearRect(0, 0, 64, 96);
+    if (!acesa) {
+      ctx.fillStyle = '#fff1d2'; arcoJanela(ctx, 6, 58, 4, 90); ctx.fill();
+      ctx.strokeStyle = 'rgba(120,90,60,.55)'; ctx.lineWidth = 3; ctx.stroke();
+      const g = ctx.createLinearGradient(0, 14, 0, 84); g.addColorStop(0, '#4a5f9e'); g.addColorStop(1, '#25305a');
+      ctx.fillStyle = g; arcoJanela(ctx, 14, 50, 12, 84); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.35)'; ctx.beginPath(); ctx.moveTo(18, 60); ctx.lineTo(28, 26); ctx.lineTo(33, 26); ctx.lineTo(23, 60); ctx.fill();
+      ctx.fillStyle = '#fff1d2'; ctx.fillRect(30, 14, 4, 70); ctx.fillRect(14, 50, 36, 4);
+      ctx.fillRect(2, 84, 60, 9);
+    } else {
+      ctx.fillStyle = '#000000'; arcoJanela(ctx, 6, 58, 4, 90); ctx.fill(); ctx.fillRect(2, 84, 60, 9);
+      ctx.fillStyle = '#ffffff'; arcoJanela(ctx, 14, 50, 12, 84); ctx.fill();
+      ctx.fillStyle = '#000000'; ctx.fillRect(30, 14, 4, 70); ctx.fillRect(14, 50, 36, 4);
+    }
   });
+}
+
+// Portão em arco: pedras em leque, portas de madeira e a grade levadiça na frente.
+function texPortao() {
+  return textura(128, 176, (ctx) => {
+    ctx.clearRect(0, 0, 128, 176);
+    ctx.fillStyle = '#e9dcc2'; arcoJanela(ctx, 4, 124, 4, 176); ctx.fill();
+    ctx.strokeStyle = 'rgba(90,70,50,.45)'; ctx.lineWidth = 3;
+    for (let k = 0; k <= 8; k++) { const a = Math.PI + (k / 8) * Math.PI; ctx.beginPath(); ctx.moveTo(64 + Math.cos(a) * 44, 64 + Math.sin(a) * 44); ctx.lineTo(64 + Math.cos(a) * 60, 64 + Math.sin(a) * 60); ctx.stroke(); }
+    ctx.fillStyle = '#ffd84d'; ctx.beginPath(); ctx.moveTo(56, 2); ctx.lineTo(72, 2); ctx.lineTo(69, 20); ctx.lineTo(59, 20); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#8a5a30'; arcoJanela(ctx, 20, 108, 20, 176); ctx.fill();
+    ctx.strokeStyle = '#6a4222'; ctx.lineWidth = 3;
+    for (let x = 31; x < 108; x += 11) { ctx.beginPath(); ctx.moveTo(x, 20); ctx.lineTo(x, 176); ctx.stroke(); }
+    ctx.fillStyle = '#4a3020'; ctx.fillRect(62, 60, 4, 116);
+    ctx.save(); arcoJanela(ctx, 20, 108, 20, 176); ctx.clip();
+    ctx.strokeStyle = '#2f333d'; ctx.lineWidth = 5;
+    for (let x = 26; x < 108; x += 14) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 128); ctx.stroke(); }
+    for (let y = 30; y < 128; y += 16) { ctx.beginPath(); ctx.moveTo(18, y); ctx.lineTo(110, y); ctx.stroke(); }
+    ctx.fillStyle = '#2f333d'; for (let x = 26; x < 108; x += 14) { ctx.beginPath(); ctx.moveTo(x - 4, 128); ctx.lineTo(x + 4, 128); ctx.lineTo(x, 138); ctx.fill(); }
+    ctx.restore();
+  });
+}
+
+// Os oito brasões, lado a lado numa textura só (os 4 primeiros são do seu castelo).
+const BRASOES = [
+  ['estrela', '#25b39e', '#ffe14d'], ['coracao', '#3e7bfa', '#ff7aa8'], ['lua', '#8a5cff', '#fff3b0'], ['trevo', '#1f9a6a', '#b6f58a'],
+  ['raio', '#e8455a', '#ffe14d'], ['sol', '#ff7a2a', '#fff3b0'], ['flor', '#c2408a', '#ffd2ea'], ['gota', '#6a3fb0', '#5ae6ff'],
+];
+function emblema(ctx, tipo, cx, cy, r, cor, fundo) {
+  ctx.fillStyle = cor; ctx.strokeStyle = 'rgba(0,0,0,.22)'; ctx.lineWidth = 2;
+  ctx.beginPath();
+  if (tipo === 'estrela') for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + (k * Math.PI) / 5; const q = k % 2 ? r * 0.42 : r; ctx.lineTo(cx + Math.cos(a) * q, cy + Math.sin(a) * q); }
+  else if (tipo === 'coracao') { ctx.moveTo(cx, cy + r * 0.85); ctx.bezierCurveTo(cx - r * 1.3, cy - r * 0.1, cx - r * 0.6, cy - r * 1.1, cx, cy - r * 0.35); ctx.bezierCurveTo(cx + r * 0.6, cy - r * 1.1, cx + r * 1.3, cy - r * 0.1, cx, cy + r * 0.85); }
+  else if (tipo === 'lua') { ctx.arc(cx, cy, r * 0.85, 0, 7); ctx.fill(); ctx.stroke(); ctx.fillStyle = fundo; ctx.beginPath(); ctx.arc(cx + r * 0.42, cy - r * 0.2, r * 0.72, 0, 7); }
+  else if (tipo === 'trevo') { for (const [dx, dy] of [[0, -0.45], [0.45, 0], [0, 0.45], [-0.45, 0]]) { ctx.moveTo(cx + dx * r + r * 0.42, cy + dy * r); ctx.arc(cx + dx * r, cy + dy * r, r * 0.42, 0, 7); } ctx.fill(); ctx.beginPath(); ctx.fillRect(cx - 1.5, cy, 3, r * 1.05); }
+  else if (tipo === 'raio') { const s = r / 20; [[4, -22], [-12, 4], [0, 4], [-6, 22], [14, -4], [2, -4], [10, -22]].forEach(([x, y]) => ctx.lineTo(cx + x * s, cy + y * s)); }
+  else if (tipo === 'sol') { for (let k = 0; k < 16; k++) { const a = (k * Math.PI) / 8; const q = k % 2 ? r * 0.62 : r; ctx.lineTo(cx + Math.cos(a) * q, cy + Math.sin(a) * q); } }
+  else if (tipo === 'flor') { for (let k = 0; k < 5; k++) { const a = -Math.PI / 2 + (k * 2 * Math.PI) / 5; ctx.moveTo(cx + Math.cos(a) * r * 0.55 + r * 0.4, cy + Math.sin(a) * r * 0.55); ctx.arc(cx + Math.cos(a) * r * 0.55, cy + Math.sin(a) * r * 0.55, r * 0.4, 0, 7); } ctx.fill(); ctx.fillStyle = '#ffd23f'; ctx.beginPath(); ctx.arc(cx, cy, r * 0.32, 0, 7); }
+  else { ctx.moveTo(cx, cy - r); ctx.bezierCurveTo(cx + r * 0.2, cy - r * 0.4, cx + r * 0.8, cy, cx + r * 0.8, cy + r * 0.35); ctx.arc(cx, cy + r * 0.35, r * 0.8, 0, Math.PI); ctx.bezierCurveTo(cx - r * 0.8, cy, cx - r * 0.2, cy - r * 0.4, cx, cy - r); }
+  ctx.closePath(); ctx.fill(); ctx.stroke();
+}
+function texBrasoes() {
+  const t = textura(512, 128, (ctx) => {
+    ctx.clearRect(0, 0, 512, 128);
+    BRASOES.forEach(([tipo, fundo, cor], k) => {
+      const x = k * 64;
+      ctx.fillStyle = fundo;
+      ctx.beginPath(); ctx.moveTo(x + 4, 6); ctx.lineTo(x + 60, 6); ctx.lineTo(x + 60, 122); ctx.lineTo(x + 32, 102); ctx.lineTo(x + 4, 122); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = 'rgba(255,255,255,.18)'; ctx.fillRect(x + 4, 6, 56, 14);
+      ctx.strokeStyle = '#ffd84d'; ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(x + 9, 16); ctx.lineTo(x + 9, 110); ctx.moveTo(x + 55, 16); ctx.lineTo(x + 55, 110); ctx.stroke();
+      ctx.fillStyle = '#7a5030'; ctx.fillRect(x + 1, 0, 62, 7);
+      emblema(ctx, tipo, x + 32, 56, 17, cor, fundo);
+    });
+  });
+  t.generateMipmaps = false; t.minFilter = THREE.LinearFilter;
+  return t;
+}
+
+// Trepadeira: um galho que sobe com folhas e umas florzinhas.
+function texTrepadeira() {
+  return textura(64, 128, (ctx) => {
+    ctx.clearRect(0, 0, 64, 128);
+    const verdes = ['#3f9e4a', '#56b85a', '#2f8a44', '#6cc86a'];
+    for (let ramo = 0; ramo < 3; ramo++) {
+      let x = 18 + ramo * 14; ctx.strokeStyle = '#3d6a2e'; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(x, 128);
+      const pts = [];
+      for (let y = 128; y > 10 + ramo * 18; y -= 8) { x += Math.sin(y * 0.09 + ramo * 2) * 3; ctx.lineTo(x, y); pts.push([x, y]); }
+      ctx.stroke();
+      pts.forEach(([px, py], k) => {
+        ctx.fillStyle = verdes[(k + ramo) % 4];
+        const s = k % 2 ? 1 : -1;
+        ctx.beginPath(); ctx.ellipse(px + s * 6, py, 7, 4.5, s * 0.6, 0, 7); ctx.fill();
+        if ((k + ramo) % 5 === 2) { ctx.fillStyle = ramo % 2 ? '#ff8ac0' : '#fff0a0'; ctx.beginPath(); ctx.arc(px - s * 5, py - 3, 3.2, 0, 7); ctx.fill(); }
+      });
+    }
+  });
+}
+
+// Material das pedras: espalha a textura pelo tamanho do bloco e escurece as quinas (cada pedra fica com contorno).
+function materialPedras(tex) {
+  const m = toon('#ffffff', { map: tex });
+  m.onBeforeCompile = (sh) => {
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLocalP;\nvarying vec3 vEscP;')
+      .replace('#include <uv_vertex>', `#include <uv_vertex>
+        vec3 escP = vec3(1.0);
+        #ifdef USE_INSTANCING
+        escP = vec3(length(instanceMatrix[0].xyz), length(instanceMatrix[1].xyz), length(instanceMatrix[2].xyz));
+        #endif
+        vec3 plP = position * escP;
+        vec3 anP = abs(normal);
+        vec2 tP = anP.x > 0.5 ? plP.zy : (anP.y > 0.5 ? plP.xz : plP.xy);
+        vMapUv = vec2(tP.x / 1.2 + 0.25, tP.y / 0.9 + 0.5);
+        vLocalP = plP; vEscP = escP;`);
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vLocalP;\nvarying vec3 vEscP;')
+      .replace('#include <map_fragment>', `#include <map_fragment>
+        vec3 eP = vEscP * 0.5 - abs(vLocalP);
+        float dP = eP.x + eP.y + eP.z - min(eP.x, min(eP.y, eP.z)) - max(eP.x, max(eP.y, eP.z));
+        diffuseColor.rgb *= mix(0.68, 1.0, smoothstep(0.012, 0.05, dP));`);
+  };
+  m.customProgramCacheKey = () => 'castelo-pedras';
+  return m;
+}
+
+// Estandartes e flâmulas balançando ao vento (no sombreador: nada de recalcular malha no processador).
+function materialOndulante(tex, tipo) {
+  const m = toon('#ffffff', { map: tex, alphaTest: 0.5, side: THREE.DoubleSide });
+  m.userData.tempo = { value: 0 };
+  m.onBeforeCompile = (sh) => {
+    sh.uniforms.uTempo = m.userData.tempo;
+    const onda = tipo === 'estandarte'
+      ? 'transformed.z += sin(uTempo * 2.2 + faseO + position.y * 3.0) * 0.09 * (-position.y);'
+      : 'transformed.z += sin(uTempo * 5.0 + faseO - position.x * 4.0) * 0.14 * position.x; transformed.y += sin(uTempo * 3.0 + faseO - position.x * 3.0) * 0.05 * position.x;';
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float celula;\nuniform float uTempo;')
+      .replace('#include <uv_vertex>', '#include <uv_vertex>\n  vMapUv = vec2((uv.x + celula) / 8.0, uv.y);')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+        float faseO = 0.0;
+        #ifdef USE_INSTANCING
+        faseO = instanceMatrix[3].x * 1.7 + instanceMatrix[3].z * 2.3 + instanceMatrix[3].y;
+        #endif
+        ${onda}`);
+  };
+  m.customProgramCacheKey = () => `castelo-${tipo}`;
+  return m;
+}
+
+// Flâmula: um triângulo comprido saindo do mastro (x de 0 a 1), com pedaços para poder ondular.
+function geoFlamula() {
+  const pos = []; const uv = []; const idx = [];
+  const N = 6;
+  for (let i = 0; i <= N; i++) {
+    const x = i / N; const hh = 0.5 * (1 - x * 0.9);
+    pos.push(x, hh, 0, x, -hh, 0);
+    uv.push(0.12 + x * 0.76, 0.62 + hh * 0.5, 0.12 + x * 0.76, 0.62 - hh * 0.5);
+    if (i < N) { const a = i * 2; idx.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.setIndex(idx); g.computeVertexNormals();
+  return g;
+}
+
+// Lampião de parede (um desenho só, com as cores nos vértices).
+function geoLampiao() {
+  const g = new THREE.Group();
+  const escuro = toonFixo('#3b3f4a'); const vidro = toonFixo('#ffe08a');
+  const braco = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.2), escuro); braco.position.set(0, 0.2, -0.04); g.add(braco);
+  const corpo = new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.22, 0.17), vidro); corpo.position.set(0, 0, 0.06); g.add(corpo);
+  const teto = new THREE.Mesh(new THREE.ConeGeometry(0.15, 0.14, 4), escuro); teto.position.set(0, 0.18, 0.06); teto.rotation.y = Math.PI / 4; g.add(teto);
+  const fundo = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.04, 0.2), escuro); fundo.position.set(0, -0.12, 0.06); g.add(fundo);
+  const m = fundir(g, malhasDe(g));
+  const geo = m.geometry; m.material.dispose();
+  return geo;
 }
 
 function texCeu(cores, estrelas) {
@@ -43,21 +251,6 @@ function texCeu(cores, estrelas) {
         ctx.fillStyle = `rgba(255,255,255,${0.5 + Math.random() * 0.5})`; ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill();
       }
     }
-  });
-}
-
-function texBandeira(cor, fundo, emblema) {
-  return textura(128, 80, (ctx, w, h) => {
-    ctx.fillStyle = fundo; ctx.fillRect(0, 0, w, h);
-    ctx.fillStyle = 'rgba(255,255,255,.25)'; ctx.fillRect(0, 0, w, 10);
-    ctx.fillStyle = cor; ctx.strokeStyle = 'rgba(0,0,0,.25)'; ctx.lineWidth = 3;
-    ctx.beginPath();
-    if (emblema === 'estrela') {
-      for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + (k * Math.PI) / 5; const r = k % 2 ? 11 : 26; ctx.lineTo(64 + Math.cos(a) * r, 42 + Math.sin(a) * r); }
-    } else {
-      ctx.moveTo(70, 12); ctx.lineTo(48, 46); ctx.lineTo(62, 46); ctx.lineTo(54, 72); ctx.lineTo(82, 34); ctx.lineTo(67, 34); ctx.lineTo(76, 12);
-    }
-    ctx.closePath(); ctx.fill(); ctx.stroke();
   });
 }
 
@@ -211,18 +404,6 @@ function criarCoroa() {
   return { grupo: g, brilho };
 }
 
-function criarBandeira(lado) {
-  const c = CORES[lado];
-  const g = new THREE.Group();
-  const mastro = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.0, 6), toonFixo('#6b4a2a')); mastro.position.y = 0.5; g.add(mastro);
-  const pano = new THREE.Group(); pano.position.y = 0.82; g.add(pano);
-  const geo = new THREE.PlaneGeometry(0.7, 0.42, 6, 1); geo.translate(0.35, 0, 0);
-  const tecido = new THREE.Mesh(geo, toon('#ffffff', { map: texBandeira(c.bandeira, c.telhado, c.emblema), side: THREE.DoubleSide }));
-  pano.add(tecido);
-  if (lado === 'robo') pano.rotation.y = Math.PI;
-  return { grupo: g, pano, tecido, fase: Math.random() * 6 };
-}
-
 function criarGuarda(lado, balao) {
   const c = CORES[lado];
   const g = new THREE.Group();
@@ -278,19 +459,46 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
   cena.add(sol, sol.target);
   const preenche = new THREE.DirectionalLight(0xffffff, 0.55); cena.add(preenche, preenche.target);
 
-  const TEX_TIJOLO = texTijolo();
+  const TEX_PEDRAS = texPedras();
+  const TEX_TELHAS = texTelhas();
+  const TEX_JANELA = texJanela(false); const TEX_JANELA_LUZ = texJanela(true);
+  const TEX_PORTAO = texPortao(); const TEX_BRASOES = texBrasoes(); const TEX_TREPA = texTrepadeira();
   const BALAO = texExclamacao();
   const geoCaixa = new THREE.BoxGeometry(1, 1, 1);
-  const geoCone = new THREE.ConeGeometry(0.5, 1, 8);
+  const geoCone = new THREE.ConeGeometry(0.5, 1, 10);
+  const geoPlaca = new THREE.PlaneGeometry(1, 1);
+  const geoFaixa = new THREE.PlaneGeometry(1, 1, 1, 6); geoFaixa.translate(0, -0.5, 0);
+  const geoFlam = geoFlamula();
+  const geoMastro = new THREE.CylinderGeometry(0.035, 0.04, 1, 5); geoMastro.translate(0, 0.5, 0);
+  const geoLamp = geoLampiao();
   const geoBola = new THREE.SphereGeometry(1, 18, 14);
   const geoPuff = new THREE.IcosahedronGeometry(1, 1);
   const geoLasca = new THREE.BoxGeometry(1, 1, 1);
   const geoPonto = new THREE.SphereGeometry(0.1, 8, 6);
 
   // fixos entre partidas
-  const matBlocos = toon('#ffffff', { map: TEX_TIJOLO });
-  const matJanelas = toon('#ffffff', { map: TEX_TIJOLO, emissive: 0x000000 });
-  const matCones = toon('#ffffff');
+  const matBlocos = materialPedras(TEX_PEDRAS);
+  const matCones = toon('#ffffff', { map: TEX_TELHAS });
+  const matJanela = toon('#ffffff', { map: TEX_JANELA, emissiveMap: TEX_JANELA_LUZ, emissive: 0xffb43a, emissiveIntensity: 0, alphaTest: 0.5 });
+  const matPortao = toon('#ffffff', { map: TEX_PORTAO, alphaTest: 0.5 });
+  const matTrepa = toon('#ffffff', { map: TEX_TREPA, alphaTest: 0.5, side: THREE.DoubleSide });
+  const matEstandarte = materialOndulante(TEX_BRASOES, 'estandarte');
+  const matFlamula = materialOndulante(TEX_BRASOES, 'flamula');
+  const matMastro = toonFixo('#6b4a2a');
+  const matLampiao = toon('#ffffff', { vertexColors: true, emissive: 0xffb43a, emissiveIntensity: 0 });
+  const matLuz = new THREE.PointsMaterial({ map: texBrilho(), color: 0xffc46a, size: 2.1, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.9 });
+  // os enfeites presos aos blocos: um desenho para cada tipo, com todas as peças dos dois castelos
+  const ENFEITES = {
+    pedrinha: { geo: geoCaixa, mat: matBlocos, sombra: true, cor: (body, e) => (e.tipo === 'merlao' ? body.userData.cor.clone().offsetHSL(0, 0.02, 0.05) : new THREE.Color(CORES[body.userData.bloco.lado].pedra)) },
+    janela: { geo: geoPlaca, mat: matJanela, placa: true },
+    portao: { geo: geoPlaca, mat: matPortao, placa: true },
+    trepadeira: { geo: geoPlaca, mat: matTrepa, placa: true, cor: () => new THREE.Color().setHSL(0.28 + Math.random() * 0.08, 0.35, 0.82 + Math.random() * 0.18) },
+    estandarte: { geo: geoFaixa, mat: matEstandarte, placa: true, celula: true },
+    flamula: { geo: geoFlam, mat: matFlamula, placa: true, celula: true },
+    mastro: { geo: geoMastro, mat: matMastro },
+    lampiao: { geo: geoLamp, mat: matLampiao, placa: true },
+  };
+  const GRUPO = { merlao: 'pedrinha', degrau: 'pedrinha' };
   const matPuff = toon('#ffffff', { transparent: true, opacity: 0.88, depthWrite: false });
   const matLasca = toon('#ffffff');
   const matPonto = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.95 });
@@ -348,6 +556,66 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
   const pontos = new THREE.InstancedMesh(geoPonto, matPonto, NPONTOS); pontos.frustumCulled = false; pontos.count = 0;
   cena.add(pontos);
 
+  // Enfeites: para cada tipo, um InstancedMesh com as peças dos dois castelos. Cada peça guarda a sua
+  // posição em relação ao bloco que a carrega e anda junto com ele (sem física própria).
+  function montarEnfeites(corpos) {
+    const grupos = new Map();
+    for (const body of corpos) {
+      for (const e of body.userData.bloco.enfeites) {
+        const g = GRUPO[e.tipo] ?? e.tipo;
+        if (!grupos.has(g)) grupos.set(g, []);
+        grupos.get(g).push({ e, body });
+      }
+    }
+    const malhas = []; const luzes = [];
+    for (const [g, itens] of grupos) {
+      const def = ENFEITES[g];
+      if (!def) continue;
+      let geo = def.geo;
+      if (def.celula) {
+        geo = def.geo.clone();
+        geo.setAttribute('celula', new THREE.InstancedBufferAttribute(new Float32Array(itens.map(({ e }) => e.celula ?? 0)), 1));
+      }
+      const m = new THREE.InstancedMesh(geo, def.mat, itens.length);
+      m.frustumCulled = false; m.castShadow = !!def.sombra; m.receiveShadow = !!def.sombra;
+      m.userData.proprio = geo !== def.geo;
+      itens.forEach(({ e, body }, i) => {
+        const local = new THREE.Matrix4().compose(tmpP.set(e.dx, e.dy, e.dz), tmpQ.setFromAxisAngle(UP, e.rot ?? 0), tmpS.set(e.w ?? 1, e.h ?? 1, def.placa ? 1 : e.d ?? 1));
+        const item = { malha: m, i, local, tipo: e.tipo };
+        if (e.tipo === 'lampiao') { item.luz = luzes.length; luzes.push(item); }
+        body.userData.enfeites.push(item);
+        if (def.cor) m.setColorAt(i, def.cor(body, e));
+      });
+      if (m.instanceColor) m.instanceColor.needsUpdate = true;
+      cena.add(m); malhas.push(m);
+    }
+    // o brilho dos lampiões à noite: um desenho só de pontinhos
+    const geoLuz = new THREE.BufferGeometry();
+    geoLuz.setAttribute('position', new THREE.BufferAttribute(new Float32Array(Math.max(1, luzes.length) * 3), 3));
+    const pontosLuz = new THREE.Points(geoLuz, matLuz);
+    pontosLuz.frustumCulled = false; pontosLuz.visible = matLuz.opacity > 0 && luzes.length > 0;
+    cena.add(pontosLuz);
+    return { malhas, luzes, pontosLuz, total: [...grupos.values()].reduce((t, x) => t + x.length, 0) };
+  }
+  const ZERO = new THREE.Matrix4().makeScale(0, 0, 0);
+  const tmpM2 = new THREE.Matrix4(); const tmpM3 = new THREE.Matrix4(); const UM = new THREE.Vector3(1, 1, 1);
+  const enfeitesMudaram = new Set();
+  function moverEnfeites(body) {
+    const lista = body.userData.enfeites;
+    if (!lista.length) return;
+    const vivo = !!body.world;
+    if (vivo) tmpM2.compose(tmpP.copy(body.position), tmpQ.copy(body.quaternion), UM);
+    for (const e of lista) {
+      if (vivo) e.malha.setMatrixAt(e.i, tmpM3.multiplyMatrices(tmpM2, e.local)); else e.malha.setMatrixAt(e.i, ZERO);
+      enfeitesMudaram.add(e.malha);
+      if (e.luz !== undefined) {
+        const a = p.enfeites.pontosLuz.geometry.attributes.position; const m = tmpM3.elements;
+        if (vivo) a.setXYZ(e.luz, m[12] + m[8] * 0.12, m[13] + m[9] * 0.12, m[14] + m[10] * 0.12); else a.setXYZ(e.luz, 0, -999, 0);
+        a.needsUpdate = true;
+      }
+    }
+  }
+
   let p = null; // a partida montada (corpos, malhas, cenário)
   const chaoEm = (x) => (p ? cs.alturaDoChao(p.T, x) : 0);
   let largura = 1; let altura = 1;
@@ -362,7 +630,7 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     const T = terreno ?? cs.PLANO;
     const plano = T.id === 'planicie';
     const altoMax = Math.max(T.base.voce, T.base.robo);
-    Object.assign(sol.shadow.camera, { left: -26, right: 26, top: 16 + altoMax, bottom: -6 + Math.min(0, Math.max(T.fundo, -6)) });
+    Object.assign(sol.shadow.camera, { left: -27, right: 27, top: 21 + altoMax, bottom: -6 + Math.min(0, Math.max(T.fundo, -6)) });
     sol.shadow.camera.updateProjectionMatrix();
     const decor = new THREE.Group(); cena.add(decor);
     cena.background = texCeu(C.ceu, cenario === 'noite');
@@ -370,7 +638,10 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     hemi.color.set(C.hemi[0]); hemi.groundColor.set(C.hemi[1]); hemi.intensity = C.hemi[2];
     sol.color.set(C.luz); sol.intensity = C.luzI; sol.position.set(...C.sol); sol.target.position.set(0, 0, 0);
     preenche.position.set(-10, 8, 30); preenche.intensity = cenario === 'noite' ? 0.35 : 0.55;
-    matJanelas.emissive.set(cenario === 'noite' ? 0xffb43a : 0x000000); matJanelas.emissiveIntensity = cenario === 'noite' ? 0.95 : 0;
+    const noite = cenario === 'noite';
+    matJanela.emissiveIntensity = noite ? 1.25 : cenario === 'tarde' ? 0.25 : 0;
+    matLampiao.emissiveIntensity = noite ? 0.9 : cenario === 'tarde' ? 0.3 : 0;
+    matLuz.opacity = noite ? 0.95 : 0;
 
     // chão, rio e cenário de fundo
     const hV = plano ? () => 0 : relevo(T);
@@ -386,12 +657,13 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     // física
     const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -cs.G, 0), allowSleep: true });
     world.broadphase = new CANNON.SAPBroadphase(world);
-    world.solver.iterations = 10;
+    const F = cs.FISICA;
+    world.solver.iterations = F.iteracoes;
     world.solver.tolerance = 0.001;
-    world.defaultContactMaterial.friction = 0.6;
-    world.defaultContactMaterial.restitution = 0.04;
-    world.defaultContactMaterial.contactEquationStiffness = 5e6;
-    world.defaultContactMaterial.contactEquationRelaxation = 3;
+    world.defaultContactMaterial.friction = F.atrito;
+    world.defaultContactMaterial.restitution = F.quique;
+    world.defaultContactMaterial.contactEquationStiffness = F.rigidez;
+    world.defaultContactMaterial.contactEquationRelaxation = F.relaxa;
     world.quatNormalizeFast = true; world.quatNormalizeSkip = 2;
     const solo = new CANNON.Body({ type: CANNON.Body.STATIC, shape: new CANNON.Plane(), position: new CANNON.Vec3(0, plano ? 0 : T.fundo, 0) });
     solo.quaternion.setFromEuler(-Math.PI / 2, 0, 0); solo.userData = { chao: true };
@@ -400,34 +672,28 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
 
     const castelos = { voce: cs.gerarCastelo('voce', varianteVoce, T), robo: cs.gerarCastelo('robo', varianteRobo, T) };
     const todos = [...castelos.voce.blocos, ...castelos.robo.blocos];
-    const caixas = todos.filter((b) => b.forma === 'caixa' && b.tipo !== 'janela');
-    const janelas = todos.filter((b) => b.tipo === 'janela');
+    const caixas = todos.filter((b) => b.forma === 'caixa');
     const cones = todos.filter((b) => b.forma === 'cone');
     const mBlocos = new THREE.InstancedMesh(geoCaixa, matBlocos, caixas.length);
-    const mJanelas = new THREE.InstancedMesh(geoCaixa, matJanelas, Math.max(1, janelas.length));
     const mCones = new THREE.InstancedMesh(geoCone, matCones, Math.max(1, cones.length));
-    for (const m of [mBlocos, mJanelas, mCones]) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; cena.add(m); }
+    for (const m of [mBlocos, mCones]) { m.castShadow = true; m.receiveShadow = true; m.frustumCulled = false; cena.add(m); }
     const corpos = [];
-    const bandeiras = [];
     const ponha = (lista, malha) => lista.forEach((b, i) => {
-      const corBase = CORES[b.lado][b.tipo] ?? CORES[b.lado].tijolo;
-      const cor = new THREE.Color(corBase);
-      if (b.tipo !== 'janela' && b.tipo !== 'almofada') cor.offsetHSL(0, 0, (Math.random() - 0.5) * 0.06);
-      if (b.tipo === 'janela' && cenario === 'noite') cor.set('#ffe9a8');
+      const pal = CORES[b.lado];
+      const cor = new THREE.Color(b.forma === 'cone' ? pal.telhados[(b.cor ?? 0) % pal.telhados.length] : pal[b.tipo] ?? pal.tijolo);
+      if (b.tipo !== 'almofada') cor.offsetHSL(0, 0, (Math.random() - 0.5) * 0.05);
       malha.setColorAt(i, cor);
       const shape = b.forma === 'cone' ? new CANNON.Cylinder(0.04, b.w / 2, b.h, 8) : new CANNON.Box(new CANNON.Vec3(b.w / 2, b.h / 2, b.d / 2));
       const body = new CANNON.Body({ mass: b.massa, shape, position: new CANNON.Vec3(b.x, b.y, b.z) });
-      Object.assign(body, { allowSleep: true, sleepSpeedLimit: 0.22, sleepTimeLimit: 0.45, linearDamping: 0.04, angularDamping: 0.1 });
-      body.userData = { bloco: b, malha, i, cor: cor.clone() };
+      Object.assign(body, { allowSleep: true, sleepSpeedLimit: F.sonoVel, sleepTimeLimit: F.sonoTempo, linearDamping: F.amortece, angularDamping: F.amorteceGiro });
+      body.userData = { bloco: b, malha, i, cor: cor.clone(), raio: 0.5 * Math.hypot(b.w, b.h, b.d), enfeites: [] };
       body.sleep();
       world.addBody(body);
       corpos.push(body);
-      if (b.forma === 'cone') {
-        const bd = criarBandeira(b.lado); decor.add(bd.grupo); bandeiras.push({ ...bd, body, b });
-      }
     });
-    ponha(caixas, mBlocos); ponha(janelas, mJanelas); ponha(cones, mCones);
-    for (const m of [mBlocos, mJanelas, mCones]) if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    ponha(caixas, mBlocos); ponha(cones, mCones);
+    for (const m of [mBlocos, mCones]) if (m.instanceColor) m.instanceColor.needsUpdate = true;
+    const enfeites = montarEnfeites(corpos);
     // barulho e poeira quando um bloco bate forte
     for (const body of corpos) body.addEventListener('collide', (e) => batida(body, e));
 
@@ -435,7 +701,7 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     const coroas = {};
     for (const lado of ['voce', 'robo']) {
       const k = castelos[lado].coroa;
-      const body = new CANNON.Body({ mass: 0.8, shape: new CANNON.Box(new CANNON.Vec3(k.w / 2, k.h / 2, k.d / 2)), position: new CANNON.Vec3(k.x, k.y, k.z) });
+      const body = new CANNON.Body({ mass: F.massaCoroa, shape: new CANNON.Box(new CANNON.Vec3(k.w / 2, k.h / 2, k.d / 2)), position: new CANNON.Vec3(k.x, k.y, k.z) });
       Object.assign(body, { allowSleep: true, sleepSpeedLimit: 0.2, sleepTimeLimit: 0.5, linearDamping: 0.05, angularDamping: 0.1 });
       body.userData = { coroa: lado };
       body.sleep();
@@ -454,10 +720,11 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     for (const lado of ['voce', 'robo']) {
       for (let k = 0; k < 2; k++) {
         const gd = criarGuarda(lado, BALAO);
-        gd.casa = cs.centroDe(lado);
-        gd.min = cs.xDe(lado, -2.6); gd.max = cs.xDe(lado, 2.4);
+        const med = cs.medidasDoCastelo(castelos[lado]);
+        gd.casa = cs.centroDe(lado); gd.med = med;
+        gd.min = cs.xDe(lado, med.u0 + 0.6); gd.max = cs.xDe(lado, med.u1 - 0.3);
         if (gd.min > gd.max) [gd.min, gd.max] = [gd.max, gd.min];
-        gd.x = gd.min + (gd.max - gd.min) * (k ? 0.75 : 0.25); gd.z = 1.55 + k * 0.25;
+        gd.x = gd.min + (gd.max - gd.min) * (k ? 0.75 : 0.25); gd.z = med.z1 + 0.65 + k * 0.3;
         gd.alvoX = gd.x; gd.espera = Math.random() * 2; gd.base = T.base[lado];
         gd.grupo.position.set(gd.x, gd.base, gd.z);
         cena.add(gd.grupo);
@@ -477,7 +744,7 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
       cena.add(neve);
     }
 
-    p = { world, castelos, corpos, mBlocos, mJanelas, mCones, bandeiras, coroas, canhoes, guardas, decor, neve, agua, T, hV, altoMax, ref: (T.base.voce + T.base.robo) / 2, bolas: [], vento: 0, acum: 0, cenario, agitado: { voce: 0, robo: 0 }, acordar: { voce: 0, robo: 0 }, ultimoSom: 0, ultimoDesmorona: 0, removidos: 0, impactos: 0 };
+    p = { world, castelos, corpos, mBlocos, mCones, enfeites, coroas, canhoes, guardas, decor, neve, agua, T, hV, altoMax, ref: (T.base.voce + T.base.robo) / 2, bolas: [], vento: 0, acum: 0, cenario, passos: 0, ultimoSom: 0, ultimoDesmorona: 0, removidos: 0, impactos: 0 };
     sincronizar(true);
     enquadrar();
     cam.alvo.copy(geral.alvo); cam.dist = geral.dist; cam.alvoQuer.copy(geral.alvo); cam.distQuer = geral.dist; cam.modo = 'geral';
@@ -737,12 +1004,12 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     pendentes.length = 0;
     if (!p) return;
     descartar(p.decor); cena.remove(p.decor);
-    for (const m of [p.mBlocos, p.mJanelas, p.mCones]) { cena.remove(m); m.dispose(); }
+    for (const m of [p.mBlocos, p.mCones, ...p.enfeites.malhas]) { cena.remove(m); if (m.userData.proprio) m.geometry.dispose(); m.dispose(); }
+    cena.remove(p.enfeites.pontosLuz); p.enfeites.pontosLuz.geometry.dispose();
     for (const lado of ['voce', 'robo']) {
       descartar(p.coroas[lado].vis.grupo); cena.remove(p.coroas[lado].vis.grupo);
       descartar(p.canhoes[lado].grupo); cena.remove(p.canhoes[lado].grupo);
     }
-    for (const b of p.bandeiras) { descartar(b.grupo); }
     for (const g of p.guardas) { descartar(g.grupo); cena.remove(g.grupo); }
     for (const b of p.bolas) { cena.remove(b.mesh); }
     if (p.neve) { p.neve.geometry.dispose(); p.neve.material.map?.dispose(); p.neve.material.dispose(); cena.remove(p.neve); }
@@ -761,8 +1028,10 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     const T = p?.T ?? cs.PLANO;
     const pts = [];
     for (const lado of ['voce', 'robo']) {
-      const c = cs.centroDe(lado); const y0 = T.base[lado];
-      for (const u of [-3.4, 3.4]) for (const y of [0, 7.6]) for (const z of [-0.8, 1.8]) pts.push(new THREE.Vector3(c + u, y0 + y, z));
+      const y0 = T.base[lado];
+      const m = p ? cs.medidasDoCastelo(p.castelos[lado]) : { u0: -5.9, u1: 4.1, z0: -3.2, z1: 3.2, altura: 8.6 };
+      // a caixa do castelo (o fundo de trás conta só até a metade da altura: é o que fica escondido atrás)
+      for (const u of [m.u0, m.u1]) for (const z of [m.z0, m.z1]) for (const y of [0, u === m.u1 ? m.altura * 0.75 : m.altura]) pts.push(new THREE.Vector3(cs.xDe(lado, u), y0 + y, z));
       pts.push(new THREE.Vector3(cs.xDe(lado, cs.CANHAO_U + 0.9), y0, 0));
     }
     // um pedaço do vale, para ver o rio lá embaixo (no abismo, só a beirada)
@@ -819,8 +1088,8 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     // com vale fundo, a câmera fica um pouco mais alta para ver o rio lá embaixo
     const id = p?.T.id ?? 'planicie';
     const extra = { planicie: 0, colinas: 4, montanhas: 12, 'montanha-vale': 8, desfiladeiro: 6 }[id] ?? 0;
-    const pitches = (aspecto < 0.8 ? [30] : aspecto < 1.3 ? [19] : [12]).map((x) => x + extra * (aspecto < 0.8 ? 1 : 0.6));
-    const giros = aspecto < 0.8 ? [48, 52, 56, 60] : aspecto < 1.3 ? [26, 32, 38] : [10, 14, 18];
+    const pitches = (aspecto < 0.8 ? [34] : aspecto < 1.3 ? [19] : [12]).map((x) => x + extra * (aspecto < 0.8 ? 1 : 0.6));
+    const giros = aspecto < 0.8 ? [58, 62, 66] : aspecto < 1.3 ? [26, 32, 38] : [10, 14, 18];
     const pts = pontosDaCena();
     let melhor = null;
     for (const pitch of pitches) {
@@ -842,7 +1111,7 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     const k = 1 - Math.exp(-dt * (cam.modo === 'seguir' ? 4.5 : 2.6));
     cam.alvo.lerp(cam.alvoQuer, k);
     cam.dist += (cam.distQuer - cam.dist) * k;
-    cam.dir.lerp(cam.modo === 'impacto' ? geral.dirAlta : geral.dir, k).normalize();
+    cam.dir.lerp(cam.modo === 'impacto' && !cam.distFoco ? geral.dirAlta : geral.dir, k).normalize();
     camera.position.copy(cam.alvo).addScaledVector(cam.dir, cam.dist);
     if (tremor > 0.001 && !reduzirMovimento) {
       camera.position.x += (Math.random() - 0.5) * tremor;
@@ -857,7 +1126,7 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     const agora = tempo;
     const bola = p.bolas.find((b) => b.viva);
     if (cam.modo === 'impacto' && agora < cam.ate) {
-      cam.alvoQuer.copy(cam.foco); cam.distQuer = Math.min(geral.dist * 0.6, 21);
+      cam.alvoQuer.copy(cam.foco); cam.distQuer = cam.distFoco ?? Math.min(geral.dist * 0.5, 26);
       return;
     }
     if (bola) {
@@ -889,10 +1158,24 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
   }
   const poeiraCor = () => (p?.cenario === 'noite' ? '#e8eef9' : p?.cenario === 'tarde' ? '#f2d2b8' : '#efe6d6');
 
-  function acordarCastelo(lado, segundos = 1.4) {
-    p.agitado[lado] = Math.max(p.agitado[lado], tempo + segundos);
-    for (const b of p.corpos) if (b.userData.bloco.lado === lado && b.world) b.wakeUp();
-    p.coroas[lado].body.wakeUp();
+  // Acorda só os blocos perto da batida; depois, a cada pouco, quem está dormindo encostado em algo que
+  // se mexe também acorda (assim um bloco nunca fica flutuando no ar, e o resto do castelo segue dormindo).
+  function acordarPerto(pos, raio) {
+    for (const b of p.corpos) if (b.world && b.sleepState === CANNON.Body.SLEEPING && b.position.distanceTo(pos) < raio + b.userData.raio) b.wakeUp();
+    for (const lado of ['voce', 'robo']) { const c = p.coroas[lado].body; if (c.position.distanceTo(pos) < raio + 0.5) c.wakeUp(); }
+  }
+  const moveis = [];
+  function propagar() {
+    moveis.length = 0;
+    for (const b of p.corpos) if (b.world && b.sleepState !== CANNON.Body.SLEEPING && b.velocity.lengthSquared() + 0.3 * b.angularVelocity.lengthSquared() > 0.05) moveis.push(b);
+    if (!moveis.length) return;
+    const perto = (b, hx, hy, hz) => moveis.some((q) => q !== b && Math.abs(q.position.x - b.position.x) < hx + q.userData.raio && Math.abs(q.position.y - b.position.y) < hy + q.userData.raio && Math.abs(q.position.z - b.position.z) < hz + q.userData.raio);
+    for (const b of p.corpos) {
+      if (!b.world || b.sleepState !== CANNON.Body.SLEEPING) continue;
+      const k = b.userData.bloco;
+      if (perto(b, k.w / 2 + 0.2, k.h / 2 + 0.2, k.d / 2 + 0.2)) b.wakeUp();
+    }
+    for (const lado of ['voce', 'robo']) { const c = p.coroas[lado].body; if (c.sleepState === CANNON.Body.SLEEPING && perto(c, 0.55, 0.45, 0.55)) c.wakeUp(); }
   }
 
   function sincronizar(todos = false) {
@@ -900,15 +1183,13 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
       if (!todos && body.sleepState === CANNON.Body.SLEEPING && !body.userData.mudou) continue;
       body.userData.mudou = false;
       const { malha, i, bloco } = body.userData;
-      if (!body.world) malha.setMatrixAt(i, tmpM.makeScale(0, 0, 0));
+      if (!body.world) malha.setMatrixAt(i, ZERO);
       else malha.setMatrixAt(i, tmpM.compose(tmpP.copy(body.position), tmpQ.copy(body.quaternion), tmpS.set(bloco.w, bloco.h, bloco.d)));
+      moverEnfeites(body);
     }
-    p.mBlocos.instanceMatrix.needsUpdate = true; p.mJanelas.instanceMatrix.needsUpdate = true; p.mCones.instanceMatrix.needsUpdate = true;
-    for (const bd of p.bandeiras) {
-      bd.grupo.visible = !!bd.body.world;
-      bd.grupo.position.copy(bd.body.position); bd.grupo.quaternion.copy(bd.body.quaternion);
-      bd.grupo.translateY(bd.b.h / 2 - 0.12);
-    }
+    p.mBlocos.instanceMatrix.needsUpdate = true; p.mCones.instanceMatrix.needsUpdate = true;
+    for (const m of enfeitesMudaram) m.instanceMatrix.needsUpdate = true;
+    enfeitesMudaram.clear();
     for (const lado of ['voce', 'robo']) {
       const c = p.coroas[lado];
       c.vis.grupo.position.copy(c.body.position); c.vis.grupo.quaternion.copy(c.body.quaternion);
@@ -953,12 +1234,12 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     const pos = bola.body.position;
     bola.batida = tempo;
     const ladoAlvo = ladoDoPonto(pos.x);
-    acordarCastelo(ladoAlvo, 1.8);
+    acordarPerto(pos, bola.tipo === 'gigante' ? 3.2 : 2.6);
     p.alvoDoTiro = ladoAlvo;
     p.impactos++;
     p.ultimo = { x: +pos.x.toFixed(2), y: +pos.y.toFixed(2), z: +pos.z.toFixed(2), em: outro.userData?.bloco ? outro.userData.bloco.tipo : outro.userData?.coroa ? 'coroa' : outro.userData?.encosta ? 'encosta' : outro.userData?.chao ? 'chão' : 'outro', lado: bola.lado };
     const fx = pos.x * 0.7 + cs.centroDe(ladoAlvo) * 0.3;
-    cam.modo = 'impacto'; cam.foco = new THREE.Vector3(fx, Math.max(Math.max(chaoEm(fx), p.T.base[ladoAlvo] - 4) + 2.6, p.T.base[ladoAlvo] + (pos.y - p.T.base[ladoAlvo]) * 0.6 + 1.4), 0); cam.ate = tempo + 2.2;
+    cam.modo = 'impacto'; cam.distFoco = null; cam.foco = new THREE.Vector3(fx, Math.max(Math.max(chaoEm(fx), p.T.base[ladoAlvo] - 4) + 2.6, p.T.base[ladoAlvo] + (pos.y - p.T.base[ladoAlvo]) * 0.6 + 1.4), 0); cam.ate = tempo + 2.2;
     guardasSeAssustam(ladoAlvo, pos.x);
     const forte = Math.min(1, v / 18) * (bola.tipo === 'gigante' ? 1.6 : 1);
     tremor = Math.max(tremor, 0.25 + forte * 0.45);
@@ -1022,6 +1303,7 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
       b.userData.malha.setColorAt(b.userData.i, cor);
       b.userData.cor = cor;
       mudadas.add(b.userData.malha);
+      for (const e of b.userData.enfeites) if (e.tipo === 'merlao') { e.malha.setColorAt(e.i, tmpC.copy(cor).offsetHSL(0, 0, 0.05)); mudadas.add(e.malha); }
     }
     for (const m of mudadas) m.instanceColor.needsUpdate = true;
     for (let k = 0; k < 22; k++) puff(c.x, Math.max(chaoEm(c.x) + 0.3, c.y), c.z + 0.3, TINTAS[k % TINTAS.length], { tam: 0.45, vel: 4, sobe: 1.5, vida: 1.2 });
@@ -1062,13 +1344,8 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
         if (bola.parada > 0.4 || tempo - bola.batida > (bola.encosta ? 1.2 : 3.2)) removerBola(bola);
       } else if (tempo - bola.desde > 12) removerBola(bola);
     }
-    // enquanto o castelo treme, ninguém dorme no ar
-    for (const lado of ['voce', 'robo']) {
-      if (tempo < p.agitado[lado] && tempo - p.acordar[lado] > 0.3) {
-        p.acordar[lado] = tempo;
-        for (const b of p.corpos) if (b.world && b.userData.bloco.lado === lado && b.sleepState === CANNON.Body.SLEEPING) b.wakeUp();
-      }
-    }
+    // a cada 12 passos, quem dorme encostado em algo que se mexe acorda
+    if (++p.passos % 12 === 0) propagar();
   }
 
   let rapidos = 0;
@@ -1077,11 +1354,7 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     for (const b of p.corpos) {
       if (!b.world || b.sleepState === CANNON.Body.SLEEPING) continue;
       acordados++;
-      if (b.velocity.lengthSquared() > 1) {
-        rapidos++;
-        const lado = b.userData.bloco.lado;
-        p.agitado[lado] = Math.max(p.agitado[lado], tempo + 0.6);
-      }
+      if (b.velocity.lengthSquared() > 1) rapidos++;
     }
     if (rapidos > 10 && tempo - p.ultimoDesmorona > 1.6) { p.ultimoDesmorona = tempo; som('desmorona'); }
     return acordados;
@@ -1092,8 +1365,7 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
       if (g.lado !== lado) continue;
       if (Math.random() < 0.5) { g.estado = 'escondido'; g.t = 2.6 + Math.random(); } else {
         g.estado = 'correndo'; g.t = 3.5 + Math.random();
-        const fora = cs.xDe(lado, -5.2 - Math.random() * 1.5);
-        g.alvoX = Math.abs(fora - x) > Math.abs(cs.xDe(lado, 6.5) - x) ? fora : cs.xDe(lado, -5.6);
+        g.alvoX = cs.xDe(lado, Math.max(-8.3, g.med.u0 - 0.8 - Math.random()));
       }
       g.aviso.visible = true;
     }
@@ -1181,7 +1453,7 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
       animarParticulas(dt);
       animarGuardas(dt);
       animarCanhoes(dt);
-      for (const bd of p.bandeiras) bd.pano.rotation.y = (bd.b.lado === 'robo' ? Math.PI : 0) + Math.sin(tempo * 3 + bd.fase) * 0.25;
+      if (!reduzirMovimento) { matEstandarte.userData.tempo.value = tempo; matFlamula.userData.tempo.value = tempo; }
       if (p.decor.userData.nuvem) posicionarNuvens(p.decor.userData.nuvem, tempo);
       if (p.agua?.cachoeira && !reduzirMovimento) p.agua.cachoeira.material.map.offset.y = (tempo * 1.4) % 1;
       if (p.neve) {
@@ -1241,9 +1513,9 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
 
   function destruir() {
     desmontar();
-    for (const g of [geoCaixa, geoCone, geoBola, geoPuff, geoLasca, geoPonto]) g.dispose();
-    for (const m of [matBlocos, matJanelas, matCones, matPuff, matLasca, matPonto, matBola.fogo, matBola.tinta]) m.dispose();
-    TEX_TIJOLO.dispose(); BALAO.dispose();
+    for (const g of [geoCaixa, geoCone, geoBola, geoPuff, geoLasca, geoPonto, geoPlaca, geoFaixa, geoFlam, geoMastro, geoLamp]) g.dispose();
+    for (const m of [matBlocos, matCones, matJanela, matPortao, matTrepa, matEstandarte, matFlamula, matLampiao, matLuz, matPuff, matLasca, matPonto, matBola.fogo, matBola.tinta]) m.dispose();
+    for (const t of [TEX_PEDRAS, TEX_TELHAS, TEX_JANELA, TEX_JANELA_LUZ, TEX_PORTAO, TEX_BRASOES, TEX_TREPA, BALAO]) t.dispose();
     puffs.dispose(); lascas.dispose(); pontos.dispose();
     renderer.dispose();
     renderer.forceContextLoss?.();
@@ -1265,8 +1537,30 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     caiu: (lado) => !!p?.coroas[lado].caiu,
     canhao: (lado) => naTela(cs.xDe(lado, cs.CANHAO_U), (p?.T.base[lado] ?? 0) + cs.CANHAO_ALTURA),
     voltarCamera() { if (p) { cam.modo = 'geral'; cam.ate = 0; } },
-    focoEm(lado, segundos = 1.2) { if (p) { cam.modo = 'impacto'; cam.foco = new THREE.Vector3(cs.centroDe(lado) * 0.92, p.T.base[lado] + 3.4, 0); cam.ate = tempo + segundos; } },
+    focoEm(lado, segundos = 1.2, dist = null) {
+      if (!p) return;
+      const m = cs.medidasDoCastelo(p.castelos[lado]);
+      cam.modo = 'impacto'; cam.ate = tempo + segundos; cam.distFoco = dist;
+      cam.foco = new THREE.Vector3(cs.xDe(lado, (m.u0 + m.u1) / 2), p.T.base[lado] + m.altura * 0.42, (m.z0 + m.z1) / 2);
+    },
     terreno: () => p?.T ?? null,
-    info: () => (p ? { corpos: p.world.bodies.length, acordados: p.corpos.filter((b) => b.world && b.sleepState !== CANNON.Body.SLEEPING).length, removidos: p.removidos, impactos: p.impactos, ultimo: p.ultimo, pixel: renderer.getPixelRatio(), desenhos: renderer.info.render.calls, triangulos: renderer.info.render.triangles, camera: { yaw: geral.yaw, pitch: geral.pitch, dist: +geral.dist.toFixed(1) } } : null),
+    // posição de cada bloco (para conferir que o castelo não se mexe sozinho)
+    posicoes: () => (p ? p.corpos.map((b) => (b.world ? [+b.position.x.toFixed(3), +b.position.y.toFixed(3), +b.position.z.toFixed(3)] : null)) : []),
+    // os blocos que estão na faixa do tiro agora (para o robô não mirar através de uma parede)
+    obstaculos(lado, raio = 0.32) {
+      if (!p) return [];
+      const r = [];
+      for (const b of p.corpos) {
+        const k = b.userData.bloco;
+        if (!b.world || k.lado !== lado) continue;
+        const m = tmpM.makeRotationFromQuaternion(tmpQ.copy(b.quaternion)).elements;
+        const [hx, hy, hz] = [k.w / 2, k.h / 2, k.d / 2];
+        const e = [0, 1, 2].map((c) => Math.abs(m[c]) * hx + Math.abs(m[c + 4]) * hy + Math.abs(m[c + 8]) * hz);
+        if (Math.abs(b.position.z) > e[2] + raio) continue;
+        r.push({ x0: b.position.x - e[0] - raio, x1: b.position.x + e[0] + raio, y0: b.position.y - e[1] - raio, y1: b.position.y + e[1] + raio });
+      }
+      return r;
+    },
+    info: () => (p ? { corpos: p.world.bodies.length, blocos: p.corpos.length, enfeites: p.enfeites.total, acordados: p.corpos.filter((b) => b.world && b.sleepState !== CANNON.Body.SLEEPING).length, removidos: p.removidos, impactos: p.impactos, ultimo: p.ultimo, pixel: renderer.getPixelRatio(), desenhos: renderer.info.render.calls, triangulos: renderer.info.render.triangles, camera: { yaw: geral.yaw, pitch: geral.pitch, dist: +geral.dist.toFixed(1) } } : null),
   };
 }

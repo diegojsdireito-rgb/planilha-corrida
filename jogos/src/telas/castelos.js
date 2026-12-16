@@ -8,7 +8,7 @@ export const INFO = {
   nome: 'Guerra dos Castelos',
   descricao: 'Derrube a coroa do robô a canhão',
   regras: [
-    'Cada um tem um castelo de blocos de um lado do vale, com uma coroa lá no alto. Ganha quem derrubar a coroa do outro primeiro: ela precisa cair para a metade de baixo do castelo (contando do chão onde o castelo está, mesmo que seja no alto de uma montanha) ou sair de cima dele. Os blocos caem, rolam morro abaixo e se soltam de verdade.',
+    'Cada um tem uma fortaleza de pedras de um lado do vale: torres com telhados pontudos, muralhas, portão, pontes e, no alto da torre mais alta, a coroa. Ganha quem derrubar a coroa do outro primeiro: ela precisa cair lá de cima da torre (bem abaixo de onde estava, contando do chão onde o castelo está, mesmo que seja no alto de uma montanha) ou sair de cima do castelo. Acertar a coroa em cheio quase sempre derruba; de raspão, quase nunca. As pedras caem, rolam morro abaixo e se soltam de verdade.',
     'Na sua vez, encoste o dedo em qualquer lugar da tela, puxe para trás (para baixo e para a esquerda) e solte, como um estilingue: quanto mais longe você puxa, mais forte o tiro. A linha pontilhada mostra o começo do voo; no fácil ela é comprida e conta o vento, no médio é curta e no difícil é curtinha e não conta o vento. No computador, as setas também miram e a barra de espaço atira.',
     'O vento muda a cada tiro: a seta e os tracinhos lá em cima mostram para onde ele sopra e com que força. Ele empurra a bola no ar.',
     'Munições: a bola de ferro nunca acaba. A cada partida você ganha uma de cada especial: 🔥 bola de fogo (estoura e quebra os blocos de perto), ✳️ tripla (lá no alto vira três bolas), ⚫ gigante (enorme e pesada) e 🎨 bomba de tinta (pinta o castelo de todas as cores). Mais delas se compram no Arsenal com as moedas 🪙 do app.',
@@ -302,7 +302,8 @@ export function montar(area, ctl) {
         const g = cs.gastarMunicao(partida, null, 'robo', tipo);
         if (!g.erro) partida = g.partida;
         const alvo = batalha.coroas().voce;
-        const m = cs.mirarRobo({ alvo: { x: alvo.x, y: alvo.y }, ax: partida.vento.ax, nivel: partida.nivel, terreno });
+        // o robô mira na coroa por cima das torres da frente (os blocos como estão agora)
+        const m = cs.mirarRobo({ alvo: { x: alvo.x, y: alvo.y }, ax: partida.vento.ax, nivel: partida.nivel, terreno, obstaculos: batalha.obstaculos('voce') });
         batalha.mirar('robo', m.angulo, null);
         await espera(800);
         if (!viva(minha)) return;
@@ -594,7 +595,9 @@ export function montar(area, ctl) {
       // o puxão (em pixels) que acerta a coroa do robô com este ângulo, sem erro
       puxaoCerteiro(angulo = 55, mira = 'coroa') {
         const c = batalha.coroas().robo;
-        const alvo = mira === 'coroa' ? { x: c.x, y: c.y } : mira === 'encosta' ? { x: cs.BORDA - 0.9, y: cs.alturaDoChao(terreno, cs.BORDA - 0.9) } : mira === 'frente' ? { x: cs.xDe('robo', 3.2), y: terreno.base.robo + 1.4 } : mira === 'fundo' ? { x: cs.xDe('robo', -2.4), y: terreno.base.robo + 5.4 } : { x: cs.xDe('robo', 2.3), y: terreno.base.robo + 3.2 };
+        const b = terreno.base.robo;
+        const alvos = { coroa: { x: c.x, y: c.y }, encosta: { x: cs.BORDA - 0.9, y: cs.alturaDoChao(terreno, cs.BORDA - 0.9) }, frente: { x: cs.xDe('robo', 3.7), y: b + 1.2 }, fundo: { x: cs.xDe('robo', -5.0), y: b + 3.0 }, topo: { x: c.x, y: c.y - 1.3 } };
+        const alvo = alvos[mira] ?? { x: c.x, y: c.y - 2.8 };
         const v = cs.velocidadePara('voce', angulo, alvo, partida.vento.ax, terreno);
         if (!v) return null;
         const len = ((v - cs.VMIN) / (cs.VMAX - cs.VMIN)) * raioPuxao();
@@ -602,6 +605,8 @@ export function montar(area, ctl) {
         return { dx: -Math.cos(a) * len, dy: Math.sin(a) * len };
       },
       canhao: () => batalha.canhao('voce'),
+      foco: (lado, segundos, dist) => batalha.focoEm(lado, segundos, dist),
+      posicoes: () => batalha.posicoes(),
       jogar,
       pausar,
     };

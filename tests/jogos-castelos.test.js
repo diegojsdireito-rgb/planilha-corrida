@@ -7,8 +7,11 @@ const sobrepoe = (a, b) => a.forma === 'caixa' && b.forma === 'caixa'
   && Math.abs(a.y - b.y) * 2 < a.h + b.h - 1e-6
   && Math.abs(a.z - b.z) * 2 < a.d + b.d - 1e-6;
 
-test('castelos: todas as variantes cabem no limite de blocos e nenhum bloco entra no outro', () => {
-  for (const v of Object.keys(c.VARIANTES)) {
+test('castelos: pelo menos seis plantas, todas no limite de corpos, e nenhum bloco entra no outro', () => {
+  const nomes = Object.keys(c.VARIANTES);
+  assert.ok(nomes.length >= 6);
+  const contas = [];
+  for (const v of nomes) {
     for (const lado of ['voce', 'robo']) {
       const k = c.gerarCastelo(lado, v);
       assert.ok(k.blocos.length <= c.LIMITE_BLOCOS, `${v}: ${k.blocos.length} blocos`);
@@ -17,9 +20,39 @@ test('castelos: todas as variantes cabem no limite de blocos e nenhum bloco entr
         for (let j = i + 1; j < k.blocos.length; j++) assert.ok(!sobrepoe(k.blocos[i], k.blocos[j]), `${v}: ${i} e ${j} se sobrepõem`);
       }
     }
+    contas.push(c.gerarCastelo('voce', v).blocos.length);
   }
-  // os dois castelos de uma partida juntos ficam abaixo de 250 corpos
-  assert.ok(c.gerarCastelo('voce', 'fortaleza').blocos.length * 2 + 2 <= 250);
+  // os dois maiores castelos juntos (mais as duas coroas) ficam dentro do limite da partida
+  contas.sort((a, b) => b - a);
+  assert.ok(contas[0] + contas[1] + 2 <= c.LIMITE_PARTIDA, `${contas[0]} + ${contas[1]}`);
+  // castelos grandes e com profundidade: vão bem para trás e para os lados, não são uma parede fina
+  for (const v of nomes.filter((x) => x !== 'pequeno')) {
+    const m = c.medidasDoCastelo(c.gerarCastelo('voce', v));
+    assert.ok(m.u1 - m.u0 > 7 && m.z1 - m.z0 > 5.5 && m.altura > 7.5, `${v}: ${JSON.stringify(m)}`);
+  }
+  // as plantas são diferentes umas das outras
+  const formas = new Set(nomes.map((v) => c.gerarCastelo('voce', v).blocos.map((b) => `${b.tipo}${b.x.toFixed(1)}${b.y.toFixed(1)}${b.z.toFixed(1)}`).join()));
+  assert.equal(formas.size, nomes.length);
+});
+
+test('castelos: detalhes sem física (janelas, ameias, estandartes, trepadeiras, lampiões, flâmulas) presos aos blocos', () => {
+  for (const v of Object.keys(c.VARIANTES)) {
+    const k = c.gerarCastelo('robo', v);
+    const tipos = {};
+    for (const b of k.blocos) {
+      for (const e of b.enfeites) {
+        tipos[e.tipo] = (tipos[e.tipo] ?? 0) + 1;
+        // perto do bloco que o carrega
+        assert.ok(Math.abs(e.dx) <= b.w / 2 + 1.2 && Math.abs(e.dz) <= b.d / 2 + 1.2 && Math.abs(e.dy) <= b.h / 2 + 1.6, `${v}: ${e.tipo} longe do bloco ${b.id}`);
+        if (e.celula !== undefined) assert.ok(e.celula >= 4 && e.celula < 8, 'o robô usa os brasões dele');
+      }
+    }
+    for (const t of ['janela', 'merlao', 'estandarte', 'lampiao', 'portao', 'flamula', 'mastro']) assert.ok(tipos[t] > 0, `${v}: tem ${t}`);
+    assert.equal(k.enfeites, Object.values(tipos).reduce((a, b) => a + b, 0));
+  }
+  // o seu castelo usa os brasões do seu lado (estrela, coração, lua, trevo)
+  for (const b of c.gerarCastelo('voce', 'fortaleza').blocos) for (const e of b.enfeites) if (e.celula !== undefined) assert.ok(e.celula < 4);
+  assert.equal(c.EMBLEMAS.length, 8);
 });
 
 test('castelos: cada bloco está apoiado no chão ou em cima de outro', () => {
@@ -32,10 +65,14 @@ test('castelos: cada bloco está apoiado no chão ou em cima de outro', () => {
         && Math.abs(o.x - b.x) * 2 < o.w + b.w && Math.abs(o.z - b.z) * 2 < o.d + b.d);
       assert.ok(apoio, `${v}: bloco ${b.id} (${b.tipo}) flutuando`);
     }
-    // a coroa fica em cima da almofada, no alto do castelo
+    // a coroa fica em cima da almofada, no ponto mais alto das pedras, na faixa do tiro (z = 0)
     const almofada = k.blocos.find((b) => b.tipo === 'almofada');
     assert.ok(Math.abs(almofada.y + almofada.h / 2 - (k.coroa.y - k.coroa.h / 2)) < 1e-6);
-    assert.ok(k.coroa.y > 3);
+    assert.ok(Math.abs(almofada.x - k.coroa.x) < 1e-9 && k.coroa.z === 0);
+    for (const b of k.blocos) if (b.forma === 'caixa') assert.ok(b.y + b.h / 2 <= k.coroa.y - k.coroa.h / 2 + 1e-6, `${v}: bloco ${b.id} acima da coroa`);
+    // os telhados pontudos ficam fora da faixa do tiro (não escondem a coroa)
+    for (const b of k.blocos) if (b.forma === 'cone') assert.ok(Math.abs(b.z) - b.d / 2 > 0.3, `${v}: telhado ${b.id} na faixa do tiro`);
+    assert.ok(k.coroa.y > (v === 'pequeno' ? 5 : 7));
   }
 });
 
@@ -46,7 +83,9 @@ test('castelos: o castelo do robô é o espelho do seu', () => {
   a.blocos.forEach((x, k) => {
     assert.ok(Math.abs(x.x + b.blocos[k].x) < 1e-9);
     assert.equal(x.y, b.blocos[k].y);
+    assert.equal(x.z, b.blocos[k].z);
     assert.equal(x.tipo, b.blocos[k].tipo);
+    x.enfeites.forEach((e, j) => { assert.ok(Math.abs(e.dx + b.blocos[k].enfeites[j].dx) < 1e-9); assert.equal(e.tipo, b.blocos[k].enfeites[j].tipo); });
   });
   assert.ok(a.coroa.x < 0 && b.coroa.x > 0);
   // o canhão fica na frente do castelo, virado para o vale
@@ -58,11 +97,16 @@ test('coroa: cai quando desce abaixo da parte de baixo do castelo ou sai dele', 
   const k = c.gerarCastelo('robo', 'classico');
   const ini = k.coroa;
   assert.equal(c.coroaCaiu({ ...ini }, ini, 'robo'), false);
-  assert.equal(c.coroaCaiu({ ...ini, y: ini.y * 0.7 }, ini, 'robo'), false, 'tombou um pouco: ainda não');
-  assert.equal(c.coroaCaiu({ ...ini, y: ini.y * 0.5 }, ini, 'robo'), true);
+  assert.equal(c.coroaCaiu({ ...ini, y: ini.y * 0.8 }, ini, 'robo'), false, 'tombou um pouco: ainda não');
+  assert.equal(c.coroaCaiu({ ...ini, y: ini.y - 0.4, x: ini.x + 0.6 }, ini, 'robo'), false, 'escorregou na laje lá de cima');
+  assert.equal(c.coroaCaiu({ ...ini, y: ini.y * 0.6 }, ini, 'robo'), true);
   assert.equal(c.coroaCaiu({ ...ini, y: 0.25 }, ini, 'robo'), true, 'no chão');
-  assert.equal(c.coroaCaiu({ ...ini, x: ini.x + 5 }, ini, 'robo'), true, 'voou para fora do castelo');
-  assert.equal(c.coroaCaiu({ ...ini, z: 6 }, ini, 'robo'), true);
+  assert.equal(c.coroaCaiu({ ...ini, x: c.centroDe('robo') + 8 }, ini, 'robo'), true, 'voou para fora do castelo');
+  assert.equal(c.coroaCaiu({ ...ini, z: 8 }, ini, 'robo'), true);
+  // caiu da laje para o patamar de baixo da torre de menagem: já conta
+  const menagem = k.blocos.filter((b) => b.tipo === 'tijolo' && Math.abs(b.x - ini.x) < 1.5 && b.w + b.d > 3.5);
+  const patamar = Math.max(...menagem.map((b) => b.y + b.h / 2));
+  assert.equal(c.coroaCaiu({ ...ini, y: patamar + 0.25 }, ini, 'robo'), true, `caiu no patamar (${patamar})`);
 });
 
 test('resultado do tiro: quem derruba a coroa do outro vence; as duas juntas, vence quem atirou', () => {
@@ -120,7 +164,7 @@ test('trajetória: é a parábola com gravidade e vento', () => {
 test('robô: sem ruído, a mira passa pela coroa; o difícil erra menos que o fácil', () => {
   const alvo = c.gerarCastelo('voce', 'classico').coroa;
   for (const ax of [-2.4, 0, 1.8]) {
-    for (const ang of [30, 45, 60]) {
+    for (const ang of [40, 50, 60]) {
       const v = c.velocidadePara('robo', ang, alvo, ax);
       assert.ok(v, `ângulo ${ang}, vento ${ax}`);
       assert.ok(c.erroDoTiro('robo', ang, v, alvo, ax) < 0.15);
@@ -306,13 +350,13 @@ test('coroa: a regra mede a partir da base do castelo, também no alto da montan
   // a mesma queda relativa vale lá em cima e embaixo
   for (const k of [alto, baixo]) {
     const h = k.y - k.base;
-    assert.equal(c.coroaCaiu({ ...k, y: k.base + h * 0.7 }, k, k.lado), false, 'tombou um pouco: ainda não');
-    assert.equal(c.coroaCaiu({ ...k, y: k.base + h * 0.5 }, k, k.lado), true, 'caiu para a metade de baixo');
+    assert.equal(c.coroaCaiu({ ...k, y: k.base + h * 0.8 }, k, k.lado), false, 'tombou um pouco: ainda não');
+    assert.equal(c.coroaCaiu({ ...k, y: k.base + h * 0.6 }, k, k.lado), true, 'caiu para baixo do alto do castelo');
     assert.equal(c.coroaCaiu({ ...k, y: k.base + 0.25 }, k, k.lado), true, 'no chão do platô');
   }
   // lá no alto, cair para "metade da altura contada do vale" ainda está em cima do castelo: não conta
   assert.equal(c.coroaCaiu({ ...alto, y: alto.y * 0.6 }, alto, 'robo'), true);
-  assert.equal(c.coroaCaiu({ ...alto, y: alto.base + (alto.y - alto.base) * 0.6 }, alto, 'robo'), false);
+  assert.equal(c.coroaCaiu({ ...alto, y: alto.base + (alto.y - alto.base) * 0.8 }, alto, 'robo'), false);
   // rolou morro abaixo: caiu
   assert.equal(c.coroaCaiu({ ...alto, x: c.BORDA - 1, y: 2 }, alto, 'robo'), true);
 });
@@ -412,12 +456,146 @@ test('desafios: doze fases, várias com terrenos novos, e todas dá para vencer'
     assert.equal(p.terreno, f.terreno ?? 'planicie');
     const t = c.terrenoDaPartida(p);
     if (f.terreno === 'montanha-vale') assert.equal(t.alto, f.alto);
-    const alvo = c.gerarCastelo('robo', f.castelo, t).coroa;
+    const k = c.gerarCastelo('robo', f.castelo, t);
+    const alvo = k.coroa; const obs = c.obstaculosDoCastelo(k);
     const ax = -(f.vento ?? 0) * c.VENTO_PASSO; // o pior vento: contra
-    let ok = false;
-    for (let a = 15; a <= 80 && !ok; a++) { const v = c.velocidadePara('voce', a, alvo, ax, t); ok = v !== null && c.caminhoLivre('voce', a, v, alvo, ax, t); }
-    assert.ok(ok, `fase ${f.n} dá para acertar`);
+    // dá para acertar a coroa em cheio, por cima dos morros e das torres da frente, com uma boa folga de ângulos
+    let angulos = 0;
+    for (let a = 15; a <= 80; a++) { const v = c.velocidadePara('voce', a, alvo, ax, t); if (v !== null && c.caminhoLivre('voce', a, v, alvo, ax, t, obs)) angulos++; }
+    assert.ok(angulos >= 8, `fase ${f.n} dá para acertar (${angulos} ângulos)`);
   }
   const fase10 = c.novaPartida({ modo: 'desafio', fase: 10 });
   assert.equal(fase10.gratis.voce.fogo, 1, 'nos desafios a munição é só a da fase');
+});
+
+// ---------- Castelos grandes: platô, câmera, mira e física ----------
+test('castelos: cada planta cabe no platô do seu lado em todos os terrenos, sem encostar no canhão', () => {
+  for (const t of terrenosTodos()) {
+    for (const lado of ['voce', 'robo']) {
+      for (const v of Object.keys(c.VARIANTES)) {
+        const k = c.gerarCastelo(lado, v, t);
+        for (const b of k.blocos) {
+          for (const x of [b.x - b.w / 2, b.x, b.x + b.w / 2]) assert.ok(Math.abs(c.alturaDoChao(t, x) - t.base[lado]) < 1e-9, `${t.id}/${lado}/${v}: bloco ${b.id} fora do platô`);
+        }
+        const m = c.medidasDoCastelo(k);
+        assert.ok(m.u1 < c.CANHAO_U - 0.75 - 0.3, `${v}: a frente do castelo deixa lugar para o canhão`);
+        assert.ok(c.xDe(lado, m.u0) !== undefined && Math.abs(c.alturaDoChao(t, c.xDe(lado, m.u0 - 0.8)) - t.base[lado]) < 1e-9, `${t.id}/${v}: sobra chão atrás do castelo para os guardinhas`);
+      }
+    }
+  }
+});
+
+// raio do canhão até a câmera em diagonal atrás do seu castelo (a do celular em pé)
+function bateNaCaixa(o, d, q) {
+  let t0 = 0; let t1 = 300;
+  for (let a = 0; a < 3; a++) {
+    let ta = (q[a] - o[a]) / d[a]; let tb = (q[a + 3] - o[a]) / d[a];
+    if (ta > tb) [ta, tb] = [tb, ta];
+    t0 = Math.max(t0, ta); t1 = Math.min(t1, tb);
+    if (t0 > t1) return false;
+  }
+  return true;
+}
+test('câmera: do celular em pé dá para ver o seu canhão por cima do castelo', () => {
+  for (const v of Object.keys(c.VARIANTES)) {
+    const k = c.gerarCastelo('voce', v);
+    const caixas = [];
+    for (const b of k.blocos) {
+      caixas.push([b.x - b.w / 2, b.y - b.h / 2, b.z - b.d / 2, b.x + b.w / 2, b.y + b.h / 2, b.z + b.d / 2]);
+      for (const e of b.enfeites) if (e.tipo === 'merlao') caixas.push([b.x + e.dx - e.w / 2, b.y + e.dy - e.h / 2, b.z + e.dz - e.d / 2, b.x + e.dx + e.w / 2, b.y + e.dy + e.h / 2, b.z + e.dz + e.d / 2]);
+    }
+    for (const yaw of [58, 62, 66]) {
+      const a = (yaw * Math.PI) / 180; const p = (34 * Math.PI) / 180;
+      const d = [-Math.sin(a) * Math.cos(p), Math.sin(p), Math.cos(a) * Math.cos(p)];
+      // o cano e a boca do canhão
+      for (const [u, y] of [[c.CANHAO_U, c.CANHAO_ALTURA + 0.3], [c.CANHAO_U + 0.9, c.CANHAO_ALTURA + 0.65]]) {
+        const o = [c.xDe('voce', u), y, 0];
+        assert.ok(!caixas.some((q) => bateNaCaixa(o, d, q)), `${v}, giro ${yaw}°: canhão escondido`);
+      }
+    }
+  }
+});
+
+test('robô: por cima das torres da frente, a mira sem tremer chega na coroa', () => {
+  for (const t of terrenosTodos()) {
+    for (const v of ['classico', 'fortaleza', 'palacio', 'torres']) {
+      const k = c.gerarCastelo('voce', v, t);
+      const obs = c.obstaculosDoCastelo(k);
+      const rng = c.semente(7);
+      let livres = 0;
+      for (let n = 0; n < 30; n++) {
+        const ax = (n % 7 - 3) * 0.6;
+        const m = c.mirarRobo({ alvo: k.coroa, ax, nivel: 'dificil', rng, terreno: t, obstaculos: obs });
+        if (c.caminhoLivre('robo', m.exato.angulo, m.exato.v, k.coroa, ax, t, obs)) livres++;
+        assert.ok(c.erroDoTiro('robo', m.exato.angulo, m.exato.v, k.coroa, ax, t) < 0.2, `${t.id}/${v}: a mira passa pela coroa`);
+      }
+      assert.equal(livres, 30, `${t.id}${t.alto ? `(alto ${t.alto})` : ''}/${v}: ${livres}/30 sem bater numa torre antes`);
+    }
+  }
+  // a torre de menagem embaixo da coroa está na faixa do tiro (é nela que a bola bate quando passa baixo)
+  const k = c.gerarCastelo('robo', 'classico');
+  const obs = c.obstaculosDoCastelo(k);
+  const meio = { x: k.coroa.x, y: k.coroa.y - 3 };
+  assert.ok(obs.some((q) => meio.x > q.x0 && meio.x < q.x1 && meio.y > q.y0 && meio.y < q.y1), 'a torre de menagem está na faixa do tiro');
+});
+
+// A mesma física do jogo (cannon-es, com os ajustes de FISICA), sem a tela.
+async function mundoDoCastelo(variante, terreno = null) {
+  const CANNON = await import('../jogos/vendor/cannon-es.js');
+  const F = c.FISICA;
+  const world = new CANNON.World({ gravity: new CANNON.Vec3(0, -c.G, 0), allowSleep: true });
+  world.broadphase = new CANNON.SAPBroadphase(world);
+  world.solver.iterations = F.iteracoes;
+  Object.assign(world.defaultContactMaterial, { friction: F.atrito, restitution: F.quique, contactEquationStiffness: F.rigidez, contactEquationRelaxation: F.relaxa });
+  const chao = new CANNON.Body({ type: CANNON.Body.STATIC, shape: new CANNON.Plane(), position: new CANNON.Vec3(0, terreno ? c.baseDe(terreno, 'robo') : 0, 0) });
+  chao.quaternion.setFromEuler(-Math.PI / 2, 0, 0);
+  world.addBody(chao);
+  const k = c.gerarCastelo('robo', variante, terreno);
+  const corpos = k.blocos.map((b) => {
+    const shape = b.forma === 'cone' ? new CANNON.Cylinder(0.04, b.w / 2, b.h, 8) : new CANNON.Box(new CANNON.Vec3(b.w / 2, b.h / 2, b.d / 2));
+    const body = new CANNON.Body({ mass: b.massa, shape, position: new CANNON.Vec3(b.x, b.y, b.z) });
+    Object.assign(body, { sleepSpeedLimit: F.sonoVel, sleepTimeLimit: F.sonoTempo, linearDamping: F.amortece, angularDamping: F.amorteceGiro });
+    world.addBody(body);
+    return { body, b };
+  });
+  const kc = k.coroa;
+  const coroa = new CANNON.Body({ mass: F.massaCoroa, shape: new CANNON.Box(new CANNON.Vec3(kc.w / 2, kc.h / 2, kc.d / 2)), position: new CANNON.Vec3(kc.x, kc.y, kc.z) });
+  world.addBody(coroa);
+  const bola = (alvo, angulo, tipo = 'normal') => {
+    const m = c.MUNICOES[tipo];
+    const v = c.velocidadePara('voce', angulo, alvo, 0, terreno);
+    const o = c.origemDoTiro('voce', angulo, terreno); const vel = c.velocidadeDe('voce', angulo, v);
+    world.addBody(new CANNON.Body({ mass: m.massa, shape: new CANNON.Sphere(m.raio), position: new CANNON.Vec3(o.x, o.y, 0), velocity: new CANNON.Vec3(vel.vx, vel.vy, 0) }));
+  };
+  const passos = (n) => { for (let i = 0; i < n; i++) world.step(c.DT); };
+  return { k, corpos, coroa, bola, passos };
+}
+
+test('física: os castelos ficam de pé sozinhos (todos os blocos acordados, sem tiro nenhum)', async () => {
+  for (const v of Object.keys(c.VARIANTES)) {
+    const m = await mundoDoCastelo(v, v === 'fortaleza' ? c.gerarTerreno('montanhas') : null);
+    m.passos(240);
+    let pior = 0;
+    for (const { body, b } of m.corpos) pior = Math.max(pior, Math.hypot(body.position.x - b.x, body.position.y - b.y, body.position.z - b.z));
+    assert.ok(pior < 0.15, `${v}: um bloco andou ${pior.toFixed(3)} m sozinho`);
+    assert.equal(c.coroaCaiu(m.coroa.position, m.k.coroa, 'robo'), false, `${v}: a coroa caiu sozinha`);
+  }
+});
+
+test('física: bola de ferro em cheio na coroa derruba; na portaria, não', async () => {
+  let caiu = 0; let total = 0;
+  for (const v of Object.keys(c.VARIANTES)) {
+    for (const ang of [45, 58]) {
+      const m = await mundoDoCastelo(v);
+      m.bola({ x: m.k.coroa.x, y: m.k.coroa.y }, ang);
+      m.passos(300);
+      total++;
+      if (c.coroaCaiu(m.coroa.position, m.k.coroa, 'robo')) caiu++;
+    }
+    const f = await mundoDoCastelo(v);
+    f.bola({ x: c.xDe('robo', 3.7), y: 1.2 }, 40);
+    f.passos(300);
+    assert.equal(c.coroaCaiu(f.coroa.position, f.k.coroa, 'robo'), false, `${v}: tiro fraco na frente não derruba a coroa`);
+  }
+  assert.ok(caiu >= total - 2, `acertar a coroa derruba (${caiu}/${total})`);
 });
