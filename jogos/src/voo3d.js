@@ -244,7 +244,7 @@ function texBiruta() {
 export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   let renderer;
   try {
-    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+    renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', logarithmicDepthBuffer: true });
     if (!renderer.getContext()) throw new Error('sem contexto');
   } catch {
     return null;
@@ -267,9 +267,10 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   ceu.renderOrder = -10;
   cena.add(ceu);
   const astro = new THREE.Sprite(guardar(new THREE.SpriteMaterial({ map: texBrilho(), color: 0xfff6d6, fog: false, depthWrite: false, transparent: true })));
-  astro.scale.set(2600, 2600, 1);
+  astro.scale.set(1600, 1600, 1);
   astro.renderOrder = -9;
   cena.add(astro);
+  const dirAstro = new THREE.Vector3(0, 1, 0);
 
   // mar: uma superfície quase transparente sobre um fundo azul, para as praias rasas aparecerem
   const matMar = guardar(new THREE.MeshLambertMaterial({ color: '#2f86d6', transparent: true, opacity: 0.8, depthWrite: true }));
@@ -278,7 +279,7 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   cena.add(mar);
   const matFundo = guardar(new THREE.MeshBasicMaterial({ color: '#1a5c95' }));
   const fundoMar = new THREE.Mesh(guardar(new THREE.PlaneGeometry(90000, 90000)), matFundo);
-  fundoMar.rotation.x = -Math.PI / 2; fundoMar.position.y = -30;
+  fundoMar.rotation.x = -Math.PI / 2; fundoMar.position.y = -60;
   cena.add(fundoMar);
 
   // relevo de todas as ilhas
@@ -352,7 +353,7 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     sol.color.set(hora.luz); sol.intensity = hora.luzI;
     sol.position.copy(dirSol).multiplyScalar(1000);
     hemi.color.set(hora.hemi[0]); hemi.groundColor.set(hora.hemi[1]); hemi.intensity = hora.hemi[2];
-    astro.position.copy(dirSol).multiplyScalar(15000);
+    dirAstro.copy(dirSol);
     astro.material.color.set(hora.halo);
     matMar.color.set(hora.mar); matFundo.color.set(hora.fundo);
     cam.iniciada = false;
@@ -400,6 +401,7 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     posicionarCamera(av, cabine, estado.painel ?? 0, dt);
     aeroporto.papi(camera.position);
     ceu.position.copy(camera.position);
+    astro.position.copy(dirAstro).multiplyScalar(9000).add(camera.position);
     renderer.render(cena, camera);
 
     // aparelho sofrendo: baixa a resolução aos poucos
