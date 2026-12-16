@@ -1122,6 +1122,21 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     cabe(hi);
     return { alvo: alvo.clone(), dist: hi };
   }
+  function pontosDaMira() {
+    const T = p?.T ?? cs.PLANO;
+    const pts = [];
+    const mv = p ? cs.medidasDoCastelo(p.castelos.voce) : { u0: -5.9, u1: 4.1, z0: -3.2, z1: 3.2, altura: 8.6 };
+    const yv = T.base.voce;
+    // o canhão e uns 6 m atrás dele (o espaço para puxar o estilingue)
+    pts.push(new THREE.Vector3(cs.xDe('voce', cs.CANHAO_U + 0.9), yv - 1.5, 0), new THREE.Vector3(cs.xDe('voce', cs.CANHAO_U - 6.5), yv - 1, 0), new THREE.Vector3(cs.xDe('voce', cs.CANHAO_U - 6.5), yv + mv.altura * 0.7, 0));
+    // o castelo do robô inteiro, na faixa do meio
+    const mr = p ? cs.medidasDoCastelo(p.castelos.robo) : mv;
+    const yr = T.base.robo;
+    for (const u of [mr.u0, mr.u1]) for (const y of [0, mr.altura]) pts.push(new THREE.Vector3(cs.xDe('robo', u), yr + y, 0));
+    // o topo do caminho (o cume da montanha, quando houver)
+    pts.push(new THREE.Vector3(T.rio.x, Math.max(T.rio.y, yv, yr) + 1, 0));
+    return pts;
+  }
   function enquadrar() {
     const aspecto = largura / altura;
     // com vale fundo, a câmera fica um pouco mais alta para ver o rio lá embaixo
@@ -1147,10 +1162,12 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     geral.alvo.copy(melhor.alvo); geral.dist = melhor.dist * 1.02;
     geral.yaw = melhor.yaw; geral.pitch = melhor.pitch;
     // câmera da mira: mais de lado e mais baixa, para a curva do tiro não ficar achatada
-    const yawMira = aspecto < 0.8 ? 30 : aspecto < 1.3 ? 10 : 0;
-    const pitchMira = Math.max(6, melhor.pitch * (aspecto < 0.8 ? 0.6 : 0.7));
+    // ela enquadra só o canhão, a frente do seu castelo, o caminho e o castelo do robô (o fundo do seu
+    // castelo pode sair da tela), para ficar mais perto
+    const yawMira = aspecto < 0.8 ? 38 : aspecto < 1.3 ? 12 : 4;
+    const pitchMira = Math.max(8, melhor.pitch * (aspecto < 0.8 ? 0.75 : 0.8));
     const dirMira = direcaoDaCamera(yawMira, pitchMira);
-    const rm = enquadrarNaDirecao(dirMira, pts);
+    const rm = enquadrarNaDirecao(dirMira, pontosDaMira());
     geral.dirMira = dirMira; geral.alvoMira = rm.alvo; geral.distMira = rm.dist * 1.02;
   }
 
