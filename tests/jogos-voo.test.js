@@ -412,8 +412,9 @@ test('voo: torre libera a decolagem, avisa o pouso e dá a nota', () => {
 
 test('voo: opções e inclinação do celular', () => {
   assert.deepEqual(V.normalizarOpcoes(null), V.OPCOES_PADRAO);
-  const o = V.normalizarOpcoes({ inicio: 'ar', hora: 'noite', ajuda: 'realista', aeroporto: 'serra', tempo: 'neblina', camera: 'livre', minimapa: 'norte', x: 1 });
+  const o = V.normalizarOpcoes({ inicio: 'ar', hora: 'madrugada', ajuda: 'realista', aeroporto: 'serra', tempo: 'neblina', camera: 'livre', minimapa: 'norte', x: 1 });
   assert.deepEqual(o, { ...V.OPCOES_PADRAO, inicio: 'ar', ajuda: 'realista', aeroporto: 'serra', tempo: 'neblina', camera: 'livre', minimapa: 'norte' });
+  assert.equal(V.normalizarOpcoes({ hora: 'noite' }).hora, 'noite', 'a noite também vale no voo livre');
   assert.equal(V.normalizarOpcoes({ aeroporto: 'lua', tempo: 'neve', camera: 'drone', minimapa: 1 }).aeroporto, 'ilha-azul');
   for (const id of M.AEROPORTOS.map((a) => a.id)) assert.ok(V.OPCOES.aeroporto.includes(id));
   // celular deitado em cima da mesa: nada inclinado

@@ -103,6 +103,33 @@ export function resumoDoPerfil(id) {
   return { partidas: d.historico?.length ?? 0, moedas: normalizar(d.carteira).moedas ?? 0 };
 }
 
+// Céu Aberto: prefs.voo guarda as opções do voo livre e as estrelas das lições da Escola de Aviação
+// ({ licoes: { 1: 3, 2: 1, ... } }). Dados antigos (sem lições) ganham o objeto vazio.
+function estrelasDasLicoes(x) {
+  const r = {};
+  if (x && typeof x === 'object') {
+    for (const [k, v] of Object.entries(x)) {
+      const n = Number(k); const e = Math.round(Number(v));
+      if (Number.isInteger(n) && n >= 1 && n <= 12 && e >= 1) r[n] = Math.min(3, e);
+    }
+  }
+  return r;
+}
+export function migrarVoo(voo) {
+  if (!voo || typeof voo !== 'object') return null;
+  return { ...voo, licoes: estrelasDasLicoes(voo.licoes) };
+}
+// Junta o Céu Aberto do aparelho com o da cópia: as opções do aparelho ficam e, em cada lição, vale a
+// melhor nota dos dois.
+export function mesclarVoo(atual, copia) {
+  const a = migrarVoo(atual); const b = migrarVoo(copia);
+  if (!a) return b;
+  if (!b) return a;
+  const licoes = { ...b.licoes };
+  for (const [k, v] of Object.entries(a.licoes)) licoes[k] = Math.max(v, licoes[k] ?? 0);
+  return { ...a, licoes };
+}
+
 function montarPrefs(dados) {
   const inicial = dados ?? {};
   const p = {
@@ -118,7 +145,7 @@ function montarPrefs(dados) {
     quebraTamanho: inicial.quebraTamanho ?? null, // peças do próximo quebra-cabeça
     bichinho: inicial.bichinho ?? null, // o bichinho virtual (null = ainda não adotou)
     castelos: inicial.castelos ?? null, // Guerra dos Castelos: munições compradas, cenário, terreno e estrelas dos desafios
-    voo: inicial.voo ?? null, // Céu Aberto: as escolhas do voo livre (onde começar, hora, vento, ajuda e manche)
+    voo: migrarVoo(inicial.voo), // Céu Aberto: as escolhas do voo livre (onde começar, hora, vento, ajuda e manche) e as estrelas das lições
   };
   // Migra o placar da primeira versão, que não guardava histórico.
   if (inicial.placar && !inicial.historico) {
@@ -228,7 +255,7 @@ export function restaurarCopia(texto, jogos) {
   if (copia.bonusDocinhos && !prefs.bonusDocinhos) prefs.bonusDocinhos = copia.bonusDocinhos;
   if (copia.bonusPescaria && !prefs.bonusPescaria) prefs.bonusPescaria = copia.bonusPescaria;
   if (copia.castelos) prefs.castelos = mesclarCastelos(prefs.castelos, copia.castelos);
-  if (copia.voo && !prefs.voo) prefs.voo = copia.voo;
+  if (copia.voo) prefs.voo = mesclarVoo(prefs.voo, copia.voo);
   guardar();
   for (const [id, s] of Object.entries(r.salvos)) {
     try { localStorage.setItem(SALVO + id, JSON.stringify(s)); } catch { /* sem armazenamento */ }

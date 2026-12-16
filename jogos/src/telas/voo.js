@@ -1,10 +1,12 @@
 // Tela do Céu Aberto: o voo livre com o Sabiá no Arquipélago Azul. A física fica em voo.js, o mundo em
 // voo-mundo.js, o 3D em voo3d.js, o painel em voo-painel.js, o mapa em voo-mapa.js e os sons em
-// voo-som.js; aqui ficam a escolha do voo, os controles na tela (manche, potência, flaps, freio, leme,
-// câmeras), a bússola, o minimapa e o mapa, o teclado, a inclinação do celular e o laço do jogo.
+// voo-som.js e as lições da Escola de Aviação em voo-escola.js; aqui ficam a escolha do voo, a Escola
+// (lista, apresentação, instrutor, metas e nota), os controles na tela (manche, potência, flaps, freio,
+// leme, câmeras), a bússola, o minimapa e o mapa, o teclado, a inclinação do celular e o laço do jogo.
 import { el } from '../comum.js';
-import { prefs, guardar } from '../dados.js';
+import { prefs, guardar, perfilAtual } from '../dados.js';
 import * as V from '../voo.js';
+import * as E from '../voo-escola.js';
 import * as mundo from '../voo-mundo.js';
 import { layoutPainel, desenharPainel } from '../voo-painel.js';
 import { criarSomDoVoo } from '../voo-som.js';
@@ -19,11 +21,12 @@ export const INFO = {
   rotuloNovo: '🎲 Voo surpresa',
   regras: [
     'Você pilota o Sabiá, um monomotor de treinamento, no Arquipélago Azul: a Ilha Azul (com o Pico do Condor nevado, a Vila do Porto, o rio, a lagoa e o farol), a Ilha da Serra e a Ilha da Baía. Ele voa de verdade: precisa de velocidade para sustentar, perde velocidade quando sobe e estola se o nariz ficar alto demais e devagar.',
+    'Na aba 🎓 Escola de Aviação há 12 lições, uma abrindo a outra: conhecer a cabine, taxiar, decolar, subir e nivelar, curvas, estol, circuito de tráfego, primeiro pouso, arremeter, vento cruzado, voo noturno e pane no motor. O instrutor explica em balões (dá para pausar e repetir), as metas ganham ✓ e cada lição vale de 1 a 3 estrelas, com 10 moedas 🪙 por estrela nova. Quem completa as 12 ganha a Carteira de Piloto Mirim.',
     'Há quatro aeroportos, e pousar em qualquer um vale: Ilha Azul (pista grande 09/27, com torre e PAPI), Aeroporto da Serra (pista curta 11/29 num platô entre montanhas, com vento de montanha), Fazenda (pista de terra 08/26, que freia mais; cuidado com as vacas) e Base de Hidroavião (numa baía calma com boias e píer; o Sabiá usa a pista de terra 06/24 ao lado).',
-    'Escolha o aeroporto de partida, se começa na cabeceira (pronto para decolar) ou no ar (a uns 3 km e 1.000 pés, alinhado para pousar), a hora (manhã dourada, meio-dia ou pôr do sol), o tempo (sol, nuvens, chuva ou neblina) e o vento (calmo, fraco ou forte, com rajadas). Perto das montanhas o ar balança um pouco. O botão “Voo surpresa” sorteia tudo.',
+    'Escolha o aeroporto de partida, se começa na cabeceira (pronto para decolar) ou no ar (a uns 3 km e 1.000 pés, alinhado para pousar), a hora (manhã dourada, meio-dia, pôr do sol ou noite, com estrelas, lua e as luzes das pistas e das vilas), o tempo (sol, nuvens, chuva ou neblina) e o vento (calmo, fraco ou forte, com rajadas). Perto das montanhas o ar balança um pouco. O botão “Voo surpresa” sorteia tudo.',
     'Para decolar: potência toda para cima, deixe correr até uns 55 nós e puxe o manche de leve. Suba a uns 65 a 75 nós. Para curvar, incline o manche para o lado; para nivelar, solte.',
     'Para pousar: alinhe com a pista, reduza a potência, baixe os flaps e desça a uns 60 a 65 nós. As quatro luzes do PAPI, do lado esquerdo da pista, mostram a rampa: duas brancas e duas vermelhas é o certo; tudo branco é alto demais; tudo vermelho, baixo demais. Pouco antes de encostar, puxe de leve para tocar suave, e use o freio no chão.',
-    'No celular, deitado: o manche fica à esquerda (arraste a bolinha; puxar para baixo levanta o nariz) ou, se você escolher, é só inclinar o celular. A potência fica à direita, com os botões de flaps (0°, 10°, 20° e 30°), freio (segure), leme e câmera.',
+    'No celular, deitado: o manche fica à esquerda (arraste a bolinha; puxar para baixo levanta o nariz) ou, se você escolher, é só inclinar o celular. A potência fica à direita, com os botões de flaps (cada toque desce 10°, até 30°, e depois sobe de 10 em 10), freio (segure), leme e câmera.',
     'Câmeras: cabine, perseguição, perseguição longe, lateral, de frente, na cauda, torre (do aeroporto mais perto, com zoom), de cima e livre (arraste a tela para girar em volta do avião, dois dedos dão zoom, toque duplo volta). O botão CÂMERA passa por elas; segure o botão para escolher direto.',
     'Para se orientar: nas vistas de fora, a fita no alto mostra a proa e os pontos cardeais (N, L, S, O) e o ✈ amarelo marca o aeroporto mais perto, com a distância; a rosa dos ventos mostra onde fica o norte. O minimapa no canto mostra as ilhas em volta (toque para girar com a proa ou deixar o norte para cima; segure para abrir o mapa). O botão 🗺️ abre o mapa grande, com a distância e o rumo de cada aeroporto: toque num deles para traçar a rota.',
     'No computador: setas ou W A S D no manche (seta para baixo ou S puxa o nariz para cima), Q e E no leme, Shift ou + para mais potência, Ctrl ou − para menos, F baixa os flaps e V recolhe, B segura o freio, C troca a câmera, M abre o mapa e P ou Esc pausa.',
@@ -89,7 +92,7 @@ const CAMERAS = [
 ];
 const nomeCamera = (id) => CAMERAS.find((c) => c[0] === id) ?? CAMERAS[1];
 const ORBITA = { az: 0.6, el: 0.22, dist: 20 };
-const SORTEIO = { aeroporto: V.OPCOES.aeroporto, inicio: ['pista', 'ar', 'ar'], hora: V.OPCOES.hora, tempo: ['sol', 'sol', 'nuvens', 'chuva', 'neblina'], vento: ['calmo', 'fraco', 'fraco', 'forte'] };
+const SORTEIO = { aeroporto: V.OPCOES.aeroporto, inicio: ['pista', 'ar', 'ar'], hora: V.OPCOES.hora.filter((h) => h !== 'noite'), tempo: ['sol', 'sol', 'nuvens', 'chuva', 'neblina'], vento: ['calmo', 'fraco', 'fraco', 'forte'] };
 
 export function montar(area, ctl) {
   const raiz = el('div', 'voo');
@@ -133,6 +136,12 @@ export function montar(area, ctl) {
   alertaEl.hidden = true;
   const papiEl = el('div', 'voo-papi');
   papiEl.hidden = true;
+  // Escola: o instrutor (balão, metas), o destaque que pisca na lição 1 e a bolinha da lição 5
+  const escolaEl = el('div', 'voo-escola', '<div class="voo-esc-cab"><div class="voo-esc-fala" role="button" tabindex="0" aria-label="Próxima fala do instrutor"><span class="voo-esc-ic" aria-hidden="true">🧑‍✈️</span><p class="voo-esc-txt" aria-live="polite"></p></div><div class="voo-esc-ctl"><button data-f="voltar" aria-label="Repetir a fala anterior">↻</button><button data-f="pausa" aria-label="Pausar as falas">⏸</button></div></div><button data-f="mini" class="voo-esc-conta"></button><ul class="voo-esc-metas"></ul>');
+  escolaEl.hidden = true;
+  const alvoEl = el('div', 'voo-alvo'); alvoEl.hidden = true; alvoEl.setAttribute('aria-hidden', 'true');
+  const bolinhaEl = el('div', 'voo-bolinha', '<span class="voo-bolinha-tubo"><i></i></span><small>BOLINHA NO MEIO</small>');
+  bolinhaEl.hidden = true; bolinhaEl.setAttribute('aria-hidden', 'true');
   // controles
   const manche = el('div', 'voo-manche', '<span class="voo-manche-rotulo">MANCHE</span><span class="voo-bola"></span>');
   manche.setAttribute('role', 'slider');
@@ -147,7 +156,7 @@ export function montar(area, ctl) {
   camada.hidden = true;
   const girar = el('div', 'voo-girar', '<div class="voo-girar-cartao"><div class="voo-celular" aria-hidden="true">📱</div><strong>Vire o celular</strong><p>O Céu Aberto fica melhor com o celular deitado: o manche fica de um lado e a potência do outro.</p><button class="botao secundario">Jogar em pé mesmo</button></div>');
   girar.hidden = true;
-  palco.append(tela3d, gotasEl, nuvemEl, telaPainel, topo, fitaEl, rosaEl, miniEl, avisoCam, torreEl, alertaEl, papiEl, manche, lemes, potencia, botoes, menuCam, mapaEl, camada, girar);
+  palco.append(tela3d, gotasEl, nuvemEl, telaPainel, topo, fitaEl, rosaEl, miniEl, avisoCam, torreEl, alertaEl, papiEl, escolaEl, bolinhaEl, alvoEl, manche, lemes, potencia, botoes, menuCam, mapaEl, camada, girar);
   raiz.append(inicio, palco);
   area.append(raiz);
 
@@ -166,46 +175,149 @@ export function montar(area, ctl) {
   let tempoMini = 1; let tempoFita = 0;
   let girarDispensado = false;
   let ultimoAlerta = false;
-  const demo = new URLSearchParams(location.search).has('demo') ? { quadros: [] } : null;
+  let aba = 'livre'; let escola = null; let horaId = 'manha'; let flapsDir = 1;
+  const demo = new URLSearchParams(location.search).has('demo') ? { quadros: [], piloto: null, tPiloto: 0 } : null;
   // comandos do piloto (o que os controles pedem)
   const bruto = V.comandoNeutro();
   const entrada = { joy: null, teclas: new Set(), kx: 0, ky: 0, leme: 0, lemeBotao: 0, freioBotao: false, inclinar: null };
 
-  // ---------- Tela inicial ----------
+  // ---------- Tela inicial: Voo livre e Escola de Aviação ----------
+  const grupo = (o, chave, rotulo, itens) => `<p class="rotulo">${rotulo}</p><div class="voo-opcoes voo-op-${chave}" role="radiogroup" aria-label="${rotulo}">${itens.map(([id, em, nome, sub]) => `<button role="radio" data-op="${chave}" data-valor="${id}" aria-checked="${o[chave] === id}"><span class="em">${em}</span><b>${nome}</b>${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div>`;
+  const AJUDAS = [['facil', '🐣', 'Fácil', 'não deixa estolar'], ['medio', '🧭', 'Médio', 'leme automático'], ['realista', '🎓', 'Realista', 'tudo manual']];
+  const estrelinhas = (n, cls = 'voo-li-est') => `<span class="${cls}" aria-hidden="true">${[1, 2, 3].map((k) => `<i class="${k <= n ? 'sim' : ''}">★</i>`).join('')}</span>`;
   function telaInicial(msg = '') {
     geracao++;
     sairDoVoo();
+    escola = null;
     const o = opcoes();
     const p = pousos();
     const hoje = V.moedasHoje(prefs.historico);
-    const grupo = (chave, rotulo, itens) => `<p class="rotulo">${rotulo}</p><div class="voo-opcoes voo-op-${chave}" role="radiogroup" aria-label="${rotulo}">${itens.map(([id, em, nome, sub]) => `<button role="radio" data-op="${chave}" data-valor="${id}" aria-checked="${o[chave] === id}"><span class="em">${em}</span><b>${nome}</b>${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div>`;
     const temInclinar = typeof window.DeviceOrientationEvent !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+    const abas = `<div class="voo-abas" role="tablist" aria-label="Modo"><button role="tab" data-aba="livre" aria-selected="${aba === 'livre'}">✈️ Voo livre</button><button role="tab" data-aba="escola" aria-selected="${aba === 'escola'}">🎓 Escola de Aviação</button></div>`;
+    const livre = `
+      <h3 class="voo-titulo">✈️ Voo livre · Arquipélago Azul</h3>
+      ${grupo(o, 'aeroporto', 'Aeroporto de partida', [['ilha-azul', '🏝️', 'Ilha Azul', 'pista 09/27, grande'], ['serra', '⛰️', 'Serra', 'pista curta 11/29'], ['fazenda', '🌾', 'Fazenda', 'terra 08/26'], ['hidro', '🌊', 'Hidroavião', 'baía e terra 06/24']])}
+      ${grupo(o, 'inicio', 'Onde começar', [['pista', '🛫', 'Na cabeceira', 'pronto para decolar'], ['ar', '🛬', 'No ar', '3 km, 1.000 pés, para pousar']])}
+      ${grupo(o, 'hora', 'Hora do dia', [['manha', '🌅', 'Manhã', 'sol baixo, dourado'], ['tarde', '☀️', 'Meio-dia', 'sol alto, céu azul'], ['por', '🌇', 'Pôr do sol'], ['noite', '🌙', 'Noite', 'luzes acesas']])}
+      ${grupo(o, 'tempo', 'Tempo', [['sol', '☀️', 'Sol'], ['nuvens', '☁️', 'Nuvens', 'teto baixo'], ['chuva', '🌧️', 'Chuva'], ['neblina', '🌫️', 'Neblina']])}
+      ${grupo(o, 'vento', 'Vento', [['calmo', '🍃', 'Calmo'], ['fraco', '💨', 'Fraco', '8 nós'], ['forte', '🌬️', 'Forte', '18 nós, com rajadas']])}
+      ${grupo(o, 'ajuda', 'Ajuda ao piloto', AJUDAS)}
+      ${temInclinar ? grupo(o, 'manche', 'Manche', [['tela', '🕹️', 'Na tela'], ['inclinar', '📱', 'Inclinar o celular']]) : ''}
+      <button class="botao grande voo-voar" data-voar>✈️ Voar!</button>`;
     inicio.hidden = false;
     inicio.innerHTML = `
       <div class="voo-heroi">${HEROI}</div>
       <div class="voo-carteira"><span>🛬 <b>${p.length}</b> ${p.length === 1 ? 'pouso' : 'pousos'}</span><span>🪙 <b>${fmt(prefs.carteira?.moedas ?? 0)}</b> moedas</span><span>hoje: <b>${hoje}</b> de ${V.LIMITE_MOEDAS_DIA}</span></div>
       ${msg ? `<p class="voo-msg" role="status">${msg}</p>` : ''}
-      <h3 class="voo-titulo">✈️ Voo livre · Arquipélago Azul</h3>
-      ${grupo('aeroporto', 'Aeroporto de partida', [['ilha-azul', '🏝️', 'Ilha Azul', 'pista 09/27, grande'], ['serra', '⛰️', 'Serra', 'pista curta 11/29'], ['fazenda', '🌾', 'Fazenda', 'terra 08/26'], ['hidro', '🌊', 'Hidroavião', 'baía e terra 06/24']])}
-      ${grupo('inicio', 'Onde começar', [['pista', '🛫', 'Na cabeceira', 'pronto para decolar'], ['ar', '🛬', 'No ar', '3 km, 1.000 pés, para pousar']])}
-      ${grupo('hora', 'Hora do dia', [['manha', '🌅', 'Manhã', 'sol baixo, dourado'], ['tarde', '☀️', 'Meio-dia', 'sol alto, céu azul'], ['por', '🌇', 'Pôr do sol']])}
-      ${grupo('tempo', 'Tempo', [['sol', '☀️', 'Sol'], ['nuvens', '☁️', 'Nuvens', 'teto baixo'], ['chuva', '🌧️', 'Chuva'], ['neblina', '🌫️', 'Neblina']])}
-      ${grupo('vento', 'Vento', [['calmo', '🍃', 'Calmo'], ['fraco', '💨', 'Fraco', '8 nós'], ['forte', '🌬️', 'Forte', '18 nós, com rajadas']])}
-      ${grupo('ajuda', 'Ajuda ao piloto', [['facil', '🐣', 'Fácil', 'não deixa estolar'], ['medio', '🧭', 'Médio', 'leme automático'], ['realista', '🎓', 'Realista', 'tudo manual']])}
-      ${temInclinar ? grupo('manche', 'Manche', [['tela', '🕹️', 'Na tela'], ['inclinar', '📱', 'Inclinar o celular']]) : ''}
-      <button class="botao grande voo-voar" data-voar>✈️ Voar!</button>`;
+      ${abas}
+      ${aba === 'escola' ? htmlEscola(o, temInclinar) : livre}`;
     inicio.querySelectorAll('[data-op]').forEach((b) => {
       b.onclick = () => { prefs.voo = { ...opcoes(), [b.dataset.op]: b.dataset.valor }; guardar(); ctl.som('clique'); telaInicial(); };
     });
-    inicio.querySelector('[data-voar]').onclick = () => voar();
-    ctl.status('Escolha como quer voar e toque em Voar!', 'voce');
+    inicio.querySelectorAll('[data-aba]').forEach((b) => {
+      b.onclick = () => { if (aba === b.dataset.aba) return; aba = b.dataset.aba; ctl.som('clique'); telaInicial(); };
+    });
+    inicio.querySelector('[data-voar]')?.addEventListener('click', () => voar());
+    inicio.querySelectorAll('[data-licao]').forEach((b) => {
+      b.onclick = () => {
+        const n = Number(b.dataset.licao);
+        if (!E.liberada(opcoes().licoes, n)) { ctl.som('erro'); ctl.status(`Termine a lição ${n - 1} (pelo menos 1 ⭐) para abrir esta.`, 'voce'); return; }
+        ctl.som('clique'); apresentar(n);
+      };
+    });
+    inicio.querySelector('[data-carteira]')?.addEventListener('click', () => { ctl.som('clique'); telaCarteira(); });
+    ctl.status(aba === 'escola' ? 'Escolha uma lição da Escola de Aviação' : 'Escolha como quer voar e toque em Voar!', 'voce');
+  }
+
+  function htmlEscola(o, temInclinar) {
+    const lic = o.licoes ?? {};
+    const r = E.resumoEscola(lic);
+    const proxima = E.LICOES.find((l) => E.liberada(lic, l.n) && !lic[l.n])?.n;
+    const lista = E.LICOES.map((l) => {
+      const est = lic[l.n] ?? 0;
+      const aberta = E.liberada(lic, l.n);
+      const cls = `voo-li${est ? ' ok' : ''}${aberta ? '' : ' trava'}${l.n === proxima ? ' prox' : ''}`;
+      const rotulo = `Lição ${l.n}: ${l.titulo}${aberta ? (est ? `, ${est} de 3 estrelas` : ', nova') : ', trancada'}`;
+      return `<button class="${cls}" data-licao="${l.n}" aria-label="${rotulo}"${aberta ? '' : ' aria-disabled="true"'}><span class="voo-li-n">${aberta ? l.n : '🔒'}</span><span class="voo-li-ic" aria-hidden="true">${l.icone}</span><span class="voo-li-txt"><b>${l.titulo}</b><small>${l.sub}</small></span>${estrelinhas(est)}</button>`;
+    }).join('');
+    const aviao = (ic, nome, sub, ok) => `<span class="voo-aviao${ok ? ' ok' : ' trava'}"><span aria-hidden="true">${ic}</span><b>${nome}</b><small>${sub}</small></span>`;
+    return `
+      <div class="voo-brev">
+        <div class="voo-brev-topo"><span class="voo-brev-ic" aria-hidden="true">🪪</span><div class="voo-brev-txt"><b>Carteira de Piloto Mirim</b><small>${r.feitas} de ${r.total} lições · ${r.estrelas} ⭐</small></div>${r.completa ? '<button class="botao secundario voo-brev-ver" data-carteira>Ver 🪪</button>' : ''}</div>
+        <div class="voo-barra" role="progressbar" aria-label="Lições feitas" aria-valuemin="0" aria-valuemax="${r.total}" aria-valuenow="${r.feitas}"><i style="width:${(r.feitas / r.total) * 100}%"></i></div>
+      </div>
+      <div class="voo-licoes">${lista}</div>
+      ${grupo(o, 'ajuda', 'Ajuda ao piloto nas lições', AJUDAS)}
+      ${temInclinar ? grupo(o, 'manche', 'Manche', [['tela', '🕹️', 'Na tela'], ['inclinar', '📱', 'Inclinar o celular']]) : ''}
+      <p class="rotulo">Aviões</p>
+      <div class="voo-avioes">${aviao('🛩️', 'Sabiá', 'treinador', true)}${aviao('🔒', 'Gavião', 'acrobático · em breve')}${aviao('🔒', 'Albatroz', 'hidroavião · em breve')}${aviao('🔒', 'Condor', 'bimotor · em breve')}</div>`;
+  }
+
+  // a apresentação da lição: título, objetivo, o que vai aprender e como ganhar as estrelas
+  function apresentar(n) {
+    geracao++;
+    sairDoVoo();
+    escola = null; aba = 'escola';
+    const l = E.licao(n);
+    const o = opcoes();
+    const est = o.licoes?.[n] ?? 0;
+    const nomeAjuda = { facil: 'Fácil', medio: 'Médio', realista: 'Realista' }[o.ajuda];
+    inicio.hidden = false;
+    inicio.innerHTML = `
+      <div class="voo-apres">
+        <div class="voo-apres-cab"><span class="voo-apres-ic" aria-hidden="true">${l.icone}</span><div><p class="voo-apres-n">Lição ${n} de ${E.LICOES.length}</p><h3>${l.titulo}</h3></div></div>
+        <p class="voo-apres-obj">🎯 ${l.objetivo}</p>
+        ${n === 6 ? '<p class="voo-aviso">⚠️ Nesta lição a proteção contra estol fica desligada, mesmo no Fácil: o Sabiá vai estolar de verdade (bem alto, sem perigo).</p>' : ''}
+        ${n === 5 ? '<p class="voo-dica">💡 No Fácil, o leme automático ajuda a deixar a bolinha no meio.</p>' : ''}
+        ${n === 11 ? '<p class="voo-dica">🌙 À noite, as luzes brancas marcam as bordas da pista e as verdes, a cabeceira. O painel fica iluminado.</p>' : ''}
+        <div class="voo-apres-col">
+          <div><p class="rotulo">Você vai aprender</p><ul>${l.aprende.map((a) => `<li>${a}</li>`).join('')}</ul></div>
+          <div><p class="rotulo">Estrelas</p><ul class="voo-apres-est">${l.estrelas.map((a) => `<li>${a}</li>`).join('')}</ul></div>
+        </div>
+        <p class="voo-pequeno">${est ? `Seu melhor: ${estrelinhas(est, 'voo-li-est grande')} · ` : ''}Ajuda ao piloto: ${nomeAjuda}</p>
+        <button class="botao grande voo-voar" data-comecar>${l.icone} Começar a lição</button>
+        <button class="botao secundario" data-voltar>Voltar à Escola</button>
+      </div>`;
+    inicio.querySelector('[data-comecar]').onclick = () => voar(null, n);
+    inicio.querySelector('[data-voltar]').onclick = () => { ctl.som('clique'); telaInicial(); };
+    inicio.querySelector('[data-comecar]').focus({ preventScroll: true });
+    inicio.scrollIntoView?.({ block: 'start' });
+    ctl.status(`Lição ${n}: ${l.titulo}`, 'voce');
+  }
+
+  // a Carteira de Piloto Mirim (depois das 12 lições)
+  const escapar = (t) => String(t ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  function telaCarteira() {
+    geracao++;
+    sairDoVoo();
+    escola = null; aba = 'escola';
+    const lic = opcoes().licoes ?? {};
+    const r = E.resumoEscola(lic);
+    const perfil = perfilAtual();
+    const foto = !perfil.avatar || perfil.avatar === 'menina' ? '👧' : perfil.avatar;
+    inicio.hidden = false;
+    inicio.innerHTML = `
+      <div class="voo-cp" role="img" aria-label="Carteira de Piloto Mirim de ${escapar(perfil.nome)}: ${r.estrelas} de ${r.maximo} estrelas">
+        <div class="voo-cp-topo"><span>🪪 CARTEIRA DE PILOTO MIRIM</span><small>Escola de Aviação da Ilha Azul</small></div>
+        <div class="voo-cp-corpo">
+          <div class="voo-cp-foto" aria-hidden="true">${foto}</div>
+          <dl><dt>Nome</dt><dd>${escapar(perfil.nome || 'Piloto')}</dd><dt>Avião</dt><dd>🛩️ Sabiá (treinador)</dd><dt>Lições</dt><dd>${r.feitas} de ${r.total} · ${r.estrelas} de ${r.maximo} ⭐</dd></dl>
+        </div>
+        <div class="voo-cp-licoes">${E.LICOES.map((l) => `<span title="${l.titulo}"><b aria-hidden="true">${l.icone}</b>${estrelinhas(lic[l.n] ?? 0, 'voo-cp-est')}</span>`).join('')}</div>
+        <div class="voo-cp-asas" aria-hidden="true">✈️</div>
+      </div>
+      ${r.completa ? '' : `<p class="voo-msg">Faltam ${r.total - r.feitas} lições para a carteira ficar completa.</p>`}
+      <button class="botao grande voo-voar" data-voltar>Voltar à Escola</button>`;
+    inicio.querySelector('[data-voltar]').onclick = () => { ctl.som('clique'); telaInicial(); };
+    ctl.status('Parabéns, piloto mirim! 🪪', 'vitoria');
   }
 
   // ---------- Começar o voo ----------
-  async function voar(onde = null) {
+  async function voar(onde = null, licaoN = null) {
     ctl.som('clique');
     const minha = ++geracao;
     const o = opcoes();
+    escola = licaoN ? { n: licaoN } : null;
     comecouEm = onde ?? o.inicio;
     ajuda = o.ajuda;
     mostrarPalco();
@@ -229,23 +341,28 @@ export function montar(area, ctl) {
     if (minha !== geracao) return;
     medir();
     som.ligar();
-    reiniciarVoo();
+    if (escola) reiniciarLicao(); else reiniciarVoo();
     camada.hidden = true;
     rodando = true; pausado = false; anterior = 0;
+    pausaEl.textContent = 'Ⅱ'; pausaEl.setAttribute('aria-label', 'Pausar');
     const id = ++lacoId;
     requestAnimationFrame((t) => laco(t, id));
   }
 
   function reiniciarVoo() {
     const o = opcoes();
-    partida = o.aeroporto; tempoId = o.tempo;
+    partida = o.aeroporto; tempoId = o.tempo; horaId = o.hora;
     vento = V.sortearVento(o.vento);
     amb = V.ambienteDoVoo(vento);
     cena.montar({ hora: o.hora, tempo: o.tempo, semente: vento.semente % 1000 });
+    cena.licao({});
+    palco.classList.remove('em-licao');
+    escolaEl.hidden = true; alvoEl.hidden = true; bolinhaEl.hidden = true;
     const r = V.comecarVoo(comecouEm, partida, amb);
     av = r.av;
     cena.preparar(av.p.x, av.p.y, av.p.z);
     Object.assign(bruto, r.cmd, { manche: { x: 0, y: 0 }, leme: 0, freio: 0 });
+    flapsDir = bruto.flaps >= 3 ? -1 : 1;
     voo = V.novoVoo({ inicio: comecouEm, vento, ap: partida });
     destino = null; tempoMini = 1;
     acumulador = 0; tempoTorre = 0; trajetoria = null;
@@ -256,6 +373,189 @@ export function montar(area, ctl) {
     torreEl.classList.remove('mostra');
     const ap = mundo.aeroporto(partida); const pista = mundo.cabeceiras(ap)[0].nome;
     ctl.status(comecouEm === 'pista' ? `${ap.nome}, cabeceira ${pista}: potência toda e boa decolagem!` : `No ar, a 1.000 pés: pouse na pista ${pista} (${ap.nome})!`, 'voce');
+  }
+
+  // ---------- Começar (ou recomeçar) uma lição da Escola ----------
+  function reiniciarLicao() {
+    const n = escola.n;
+    const prep = E.preparoDaLicao(n);
+    Object.assign(escola, { prep, L: E.novaLicao(n), falas: [], fala: '', historico: [], tFala: 0, falaPausada: false, mini: escola.mini ?? false, vista: -1, terminou: false });
+    partida = 'ilha-azul'; tempoId = prep.tempo; horaId = prep.hora;
+    vento = prep.vento;
+    amb = V.ambienteDoVoo(vento);
+    cena.montar({ hora: prep.hora, tempo: prep.tempo, semente: 7 });
+    cena.licao({ aros: prep.aros, obstaculo: prep.obstaculo });
+    av = prep.av;
+    cena.preparar(av.p.x, av.p.y, av.p.z);
+    Object.assign(bruto, { potencia: prep.cmd.potencia, flaps: prep.cmd.flaps }, { manche: { x: 0, y: 0 }, leme: 0, freio: 0 });
+    flapsDir = bruto.flaps >= 3 ? -1 : 1;
+    voo = V.novoVoo({ inicio: 'ar', vento, ap: partida });
+    if (prep.camera && prep.camera !== camera) { camera = prep.camera; if (camera === 'livre') orbita = { ...ORBITA }; } // sem mudar a câmera preferida
+    destino = null; tempoMini = 1;
+    acumulador = 0; tempoTorre = 0; trajetoria = null; pendentes.length = 0;
+    entrada.kx = 0; entrada.ky = 0;
+    if (entrada.inclinar) entrada.inclinar.zero = null;
+    palco.dataset.ajuda = ajuda;
+    palco.classList.add('em-licao');
+    palco.dataset.licao = String(n);
+    torreEl.classList.remove('mostra');
+    escolaEl.hidden = false;
+    escolaEl.querySelector('.voo-esc-txt').textContent = '';
+    bolinhaEl.hidden = true; alvoEl.hidden = true;
+    desenharBotoes();
+    medir();
+    processar(E.acompanharLicao(escola.L, { av, info: V.leitura(av), eventos: [], dt: 0, cmd: bruto }));
+    desenharEscola();
+    ctl.status(`Lição ${n}: ${E.licao(n).titulo}`, 'voce');
+  }
+
+  // o que a lição devolve: falas do instrutor, metas, torre, aros, a pane do motor e o fim
+  function processar(saida, imediato = false) {
+    if (!escola) return;
+    const falas = [];
+    for (const s of saida) {
+      if (s.fala) falas.push(s.fala);
+      if (s.torre) falarTorre(s.torre);
+      if (s.meta) ctl.som('acerto');
+      if (s.aro !== undefined) { cena?.aroAtual(s.aro + 1); ctl.som(s.bom ? 'item' : 'clique'); }
+      if (s.pane === 'motor') ctl.status('Pane no motor! Planar a 65 nós até a pista', 'derrota');
+      if (s.fim) fimDaLicao(s.fim);
+    }
+    if (falas.length) {
+      // depois de um toque (ou junto de um chamado da torre ou de uma pane), a fala aparece na hora
+      const urgente = imediato || saida.some((x) => x.torre || x.pane);
+      if (urgente) { escola.falas = imediato ? [falas.join(' ')] : falas; mostrarFala(); } else {
+        escola.falas.push(...falas);
+        if (escola.falas.length > 4) escola.falas.splice(0, escola.falas.length - 4); // não deixa o instrutor ficar muito atrasado
+        if (!escola.fala) mostrarFala();
+      }
+    }
+    if (escola.L.versao !== escola.vista) desenharEscola();
+  }
+  function mostrarFala(texto = null) {
+    const t = texto ?? escola.falas.shift();
+    if (t === undefined) return;
+    escola.fala = t;
+    if (!texto) escola.historico.push(t);
+    escola.tFala = Math.max(2.6, t.length * 0.055);
+    escola.idade = 0;
+    const p = escolaEl.querySelector('.voo-esc-txt');
+    p.textContent = t;
+    if (!reduzir) { p.classList.remove('nova'); void p.offsetWidth; p.classList.add('nova'); }
+  }
+  function atualizarFala(dt) {
+    if (!escola?.L) return;
+    // uma fala antiga fica mais fraca (pode não valer mais), mas continua lá para reler
+    escola.idade = (escola.idade ?? 0) + dt;
+    const velha = escola.idade > 9 && !escola.falas.length;
+    const p = escolaEl.querySelector('.voo-esc-txt');
+    if (p.classList.contains('velha') !== velha) p.classList.toggle('velha', velha);
+    if (escola.falaPausada || !escola.falas.length) return;
+    escola.tFala -= dt * (escola.falas.length > 3 ? 2 : 1);
+    if (escola.tFala <= 0) mostrarFala();
+  }
+  function desenharEscola() {
+    if (!escola?.L) return;
+    const L = escola.L;
+    escola.vista = L.versao;
+    const feitas = L.metas.filter((m) => m.feito).length;
+    escolaEl.classList.toggle('mini', !!escola.mini);
+    const conta = escolaEl.querySelector('[data-f="mini"]');
+    conta.textContent = `${escola.mini ? '▸' : '▾'} Metas ${feitas}/${L.metas.length}`;
+    conta.setAttribute('aria-label', `${feitas} de ${L.metas.length} metas. ${escola.mini ? 'Mostrar as metas' : 'Esconder as metas'}`);
+    const pausa = escolaEl.querySelector('[data-f="pausa"]');
+    pausa.textContent = escola.falaPausada ? '▶' : '⏸';
+    pausa.setAttribute('aria-label', escola.falaPausada ? 'Continuar as falas' : 'Pausar as falas');
+    const proxima = L.metas.find((m) => !m.feito);
+    escolaEl.querySelector('.voo-esc-metas').innerHTML = L.metas.map((m) => `<li class="${m.feito ? 'feito' : m === proxima ? 'agora' : ''}"><span aria-hidden="true">${m.feito ? '✓' : m === proxima ? '➜' : '○'}</span>${m.texto}${m.feito ? '<i class="sr"> (feito)</i>' : ''}</li>`).join('');
+  }
+  escolaEl.querySelector('.voo-esc-fala').addEventListener('click', () => { if (escola?.falas.length) { ctl.som('clique'); mostrarFala(); } });
+  escolaEl.querySelector('[data-f="voltar"]').onclick = () => {
+    if (!escola?.L) return;
+    ctl.som('clique');
+    const h = escola.historico;
+    const k = h.lastIndexOf(escola.fala);
+    const anterior = k > 0 ? h[k - 1] : escola.fala;
+    if (anterior !== escola.fala) escola.falas.unshift(escola.fala);
+    mostrarFala(anterior);
+    escola.tFala = Math.max(escola.tFala, 4);
+  };
+  escolaEl.querySelector('[data-f="pausa"]').onclick = () => { if (!escola?.L) return; ctl.som('clique'); escola.falaPausada = !escola.falaPausada; desenharEscola(); };
+  escolaEl.querySelector('[data-f="mini"]').onclick = () => { if (!escola?.L) return; ctl.som('clique'); escola.mini = !escola.mini; desenharEscola(); };
+
+  // lição 1: onde fica cada instrumento (no painel desenhado) e cada comando (nos controles da tela)
+  const INSTRUMENTOS = ['velocimetro', 'horizonte', 'altimetro', 'coordenador', 'bussola', 'variometro'];
+  function retanguloDe(id) {
+    const k = INSTRUMENTOS.indexOf(id);
+    if (k >= 0) {
+      if (camera !== 'cabine' || !layout) return null;
+      const c = layout.centros[k]; const r = layout.d / 2 + 5;
+      return { x: c.x - r, y: c.y - r, w: 2 * r, h: 2 * r, redondo: true };
+    }
+    const alvo = { potencia, manche, flaps: botoes.querySelector('[data-acao="flaps"]'), freio: freioBtn }[id];
+    if (!alvo) return null;
+    const pr = palco.getBoundingClientRect(); const r = alvo.getBoundingClientRect();
+    return { x: r.left - pr.left - 5, y: r.top - pr.top - 5, w: r.width + 10, h: r.height + 10, redondo: id === 'manche' };
+  }
+  function posicionarAlvo() {
+    const L = escola?.L;
+    const r = L && L.destaque && L.alvo && !L.fim ? retanguloDe(L.alvo) : null;
+    if (!r) { if (!alvoEl.hidden) alvoEl.hidden = true; return; }
+    alvoEl.hidden = false;
+    Object.assign(alvoEl.style, { left: `${r.x}px`, top: `${r.y}px`, width: `${r.w}px`, height: `${r.h}px`, borderRadius: r.redondo ? '50%' : '18px' });
+  }
+  function tocarCabine(id) {
+    if (!escola?.L || escola.n !== 1) return;
+    processar(E.tocarNaCabine(escola.L, id), true);
+    posicionarAlvo();
+  }
+  palco.addEventListener('pointerdown', (e) => {
+    if (!escola?.L || escola.n !== 1 || !escola.L.alvo || escola.L.fim || !camada.hidden || pausado) return;
+    let id = null;
+    if (e.target.closest('.voo-potencia')) id = 'potencia';
+    else if (e.target.closest('.voo-manche')) id = 'manche';
+    else if (e.target.closest('[data-acao="flaps"]')) id = 'flaps';
+    else if (e.target.closest('[data-acao="freio"]')) id = 'freio';
+    else if (e.target === tela3d && camera === 'cabine' && layout) {
+      const pr = palco.getBoundingClientRect(); const x = e.clientX - pr.left; const y = e.clientY - pr.top;
+      layout.centros.forEach((c, k) => { if (Math.hypot(x - c.x, y - c.y) <= layout.d / 2 + 6) id = INSTRUMENTOS[k]; });
+    }
+    if (id) tocarCabine(id);
+  }, true);
+
+  // o fim da lição: estrelas, critérios, moedas e os botões
+  function fimDaLicao(fim) {
+    if (!escola || escola.terminou) return;
+    escola.terminou = true;
+    const n = escola.n;
+    let ganho = 0; let completou = false;
+    if (fim.ok) {
+      const antes = opcoes().licoes ?? {};
+      const r = E.registrarLicao(antes, n, fim.estrelas);
+      ganho = r.moedas;
+      completou = !E.resumoEscola(antes).completa && E.resumoEscola(r.licoes).completa;
+      prefs.voo = { ...opcoes(), licoes: r.licoes };
+      if (ganho) prefs.carteira = { ...prefs.carteira, moedas: (prefs.carteira?.moedas ?? 0) + ganho };
+      guardar();
+    }
+    ctl.status(fim.ok ? `Lição ${n}: ${fim.estrelas} ${fim.estrelas === 1 ? 'estrela' : 'estrelas'}!` : 'Quase! Vamos tentar de novo', fim.ok ? 'vitoria' : 'derrota');
+    const minha = geracao;
+    setTimeout(() => {
+      if (minha !== geracao || !rodando || !escola) return;
+      if (fim.ok) ctl.som(fim.estrelas === 3 ? 'premio' : 'acerto'); else ctl.som('erro');
+      const est = `<p class="voo-estrelas" aria-label="${fim.estrelas} de 3 estrelas">${[1, 2, 3].map((k) => `<i class="${k <= fim.estrelas ? 'sim' : ''}">★</i>`).join('')}</p>`;
+      const crit = fim.criterios.length ? `<ul class="voo-criterios">${fim.criterios.map((c) => `<li class="${c.ok ? 'ok' : 'nao'}"><span aria-hidden="true">${c.ok ? '✓' : '✗'}</span><span>${c.texto}${c.detalhe ? ` <small>(${c.detalhe})</small>` : ''}<i class="sr">${c.ok ? ': sim' : ': não'}</i></span></li>`).join('')}</ul>` : '';
+      const titulo = fim.titulo ?? (fim.ok ? (fim.estrelas === 3 ? 'Perfeito! 🎉' : 'Lição concluída! 🎉') : 'Quase lá!');
+      const ganhoH = ganho ? `<p class="voo-ganho">+${ganho} 🪙</p>` : '';
+      const final = completou ? '<p class="voo-dica">🪪 Você completou as 12 lições: ganhou a Carteira de Piloto Mirim!</p>' : '';
+      const bts = [];
+      if (completou) bts.push(['🪪 Ver minha carteira', () => telaCarteira()]);
+      if (fim.ok && n < E.LICOES.length) bts.push(['Próxima lição', () => apresentar(n + 1)]);
+      bts.push(['Tentar de novo', () => { reiniciarLicao(); camada.hidden = true; som.pausar(false); anterior = 0; }]);
+      bts.push(['Voltar', () => { aba = 'escola'; telaInicial(); }]);
+      cartao(`<p class="voo-pequeno">Lição ${n} · ${E.licao(n).titulo}</p><strong>${titulo}</strong>${est}${fim.texto ? `<p>${fim.texto}</p>` : ''}${crit}${ganhoH}${final}`, bts);
+      camada.querySelector('.voo-cartao').classList.add('voo-cartao-licao');
+    }, n === 1 ? 700 : 1500);
   }
 
   function mostrarPalco() {
@@ -275,6 +575,8 @@ export function montar(area, ctl) {
     camada.hidden = true;
     som.desligar();
     soltarTudo();
+    escolaEl.hidden = true; alvoEl.hidden = true; bolinhaEl.hidden = true;
+    palco.classList.remove('em-licao');
   }
 
   // ---------- Laço ----------
@@ -286,28 +588,45 @@ export function montar(area, ctl) {
     anterior = agora;
     const parado = pausado || !camada.hidden || !girar.hidden || !mapaEl.hidden || av.pane;
     lerControles(dt);
-    let cmd = V.aplicarAjuda(av, bruto, ajuda);
+    if (escola?.prep?.parado) { bruto.potencia = 0; bruto.freio = 1; } // lição 1: parado e freado
+    const ajudaOpts = { protecaoEstol: escola?.prep ? escola.prep.protecaoEstol : true };
+    let cmd = V.aplicarAjuda(av, bruto, ajuda, ajudaOpts);
+    const vel = demo?.vel ?? 1; // só nas capturas (?demo) o tempo pode correr mais rápido
     if (!parado) {
-      acumulador += dt;
+      acumulador += dt * vel;
       const amb = cmdAmb();
       let n = 0;
-      while (acumulador >= V.DT && n < 12) {
-        cmd = V.aplicarAjuda(av, bruto, ajuda);
+      while (acumulador >= V.DT && n < 12 * vel) {
+        if (demo?.piloto) { demo.tPiloto += V.DT; if (demo.tPiloto >= 0.05) { demo.piloto({ av, info: V.leitura(av), L: escola?.L, bruto, dt: demo.tPiloto }); demo.tPiloto = 0; } }
+        cmd = V.aplicarAjuda(av, bruto, ajuda, ajudaOpts);
         const eventos = V.passo(av, cmd, amb, V.DT);
         if (eventos.length) tratarEventos(eventos);
         acumulador -= V.DT; n++;
         if (av.pane) break;
       }
-      if (n === 12) acumulador = 0; // aparelho lento: fica em câmera lenta em vez de travar
+      if (n >= 12 * vel) acumulador = 0; // aparelho lento: fica em câmera lenta em vez de travar
     }
     const info = V.leitura(av);
     if (!parado) {
-      tempoTorre += dt;
+      tempoTorre += dt * vel;
       if (tempoTorre >= 0.1) {
-        const saida = V.acompanharVoo(voo, av, info, pendentes.splice(0), tempoTorre);
+        if (escola?.L) {
+          // na Escola quem acompanha é a lição (os pousos dela não entram no placar do voo livre)
+          if (!escola.L.fim) processar(E.acompanharLicao(escola.L, { av, info, eventos: pendentes.splice(0), dt: tempoTorre, cmd: bruto }));
+          else pendentes.length = 0;
+        } else {
+          const saida = V.acompanharVoo(voo, av, info, pendentes.splice(0), tempoTorre);
+          for (const s of saida) { if (s.torre) falarTorre(s.torre, s.quem); if (s.pousou) pousou(s.pousou); }
+        }
         tempoTorre = 0;
-        for (const s of saida) { if (s.torre) falarTorre(s.torre, s.quem); if (s.pousou) pousou(s.pousou); }
       }
+    }
+    if (escola?.L) {
+      if (!pausado) atualizarFala(dt * vel);
+      if (escola.n === 1) posicionarAlvo();
+      const bola = escola.n === 5 && camera !== 'cabine' && !parado;
+      if (bolinhaEl.hidden === bola) bolinhaEl.hidden = !bola;
+      if (bola) bolinhaEl.querySelector('i').style.transform = `translateX(${(Math.max(-1, Math.min(1, info.bola)) * 30).toFixed(1)}px)`;
     }
     // trajetória prevista no fácil
     tempoTraj += dt;
@@ -315,7 +634,7 @@ export function montar(area, ctl) {
     if (ajuda !== 'facil' || av.noChao) trajetoria = null;
     const vw = V.ventoEm(cmdAmb(), av.t);
     saidaCena = cena.quadro(dt, { av, camera, orbita, painel: camera === 'cabine' ? painelFrac : 0, trajetoria, controles: cmd, vento: vw });
-    som.atualizar({ rpm: av.rpm, velocidade: av.ias, estol: av.estol && !parado, motorLigado: av.combustivel > 0, chuva: saidaCena.chovendo ? 1 : 0 });
+    som.atualizar({ rpm: av.rpm, velocidade: av.ias, estol: av.estol && !parado, motorLigado: av.combustivel > 0 && !av.motorParado, chuva: saidaCena.chovendo ? 1 : 0 });
     // dentro da nuvem, tudo branco; chuva no vidro da cabine
     nuvemEl.style.opacity = (saidaCena.nuvem * 0.85).toFixed(3);
     const gotas = saidaCena.chovendo && camera === 'cabine';
@@ -325,7 +644,7 @@ export function montar(area, ctl) {
     if (tempoFita > 1 / 20) { tempoFita = 0; desenharBussolas(info); }
     if (tempoMini > 0.25) { tempoMini = 0; desenharMini(info); }
     // estol na tela (fácil e médio), luzes e painel
-    const alerta = av.estol && ajuda !== 'realista' && !parado;
+    const alerta = av.estol && (ajuda !== 'realista' || escola?.n === 6) && !parado;
     if (alerta !== ultimoAlerta) { alertaEl.hidden = !alerta; ultimoAlerta = alerta; }
     tempoHud += dt;
     if (tempoHud > 0.1) { tempoHud = 0; desenharHud(info); }
@@ -340,7 +659,7 @@ export function montar(area, ctl) {
     for (const ev of eventos) {
       pendentes.push(ev);
       if (ev.tipo === 'toque') som.toque(Math.min(1, Math.max(0.2, ev.vs / 3)));
-      if (ev.tipo === 'pane') pane(ev.motivo);
+      if (ev.tipo === 'pane') { if (escola?.L) paneNaLicao(); else pane(ev.motivo); }
     }
   }
 
@@ -372,6 +691,11 @@ export function montar(area, ctl) {
     }, 1400);
   }
 
+  function paneNaLicao() {
+    som.pausar(true);
+    processar(E.acompanharLicao(escola.L, { av, info: V.leitura(av), eventos: pendentes.splice(0), dt: 0, cmd: bruto }));
+  }
+
   function pane(motivo) {
     som.pausar(true);
     ctl.status('Ops! Vamos tentar de novo', 'derrota');
@@ -401,9 +725,11 @@ export function montar(area, ctl) {
     const ap = destino ? mundo.aeroporto(destino) : mundo.aeroportoMaisPerto(av.p.x, av.p.z).ap;
     return { ap, ...V.rumoEDistancia(av, ap) };
   }
+  const alvoDaLicao = () => (escola?.L ? E.alvoDaLicao(escola.L, av) : null);
   function desenharHud(info) {
     const alvo = alvoAtual();
-    const ondeAp = `<span>📍</span>${alvo.ap.curto} ${V.textoDistancia(alvo.d)}`;
+    const la = alvoDaLicao();
+    const ondeAp = la ? `<span>🎯</span>${la.texto} ${V.textoDistancia(la.d)}` : `<span>📍</span>${alvo.ap.curto} ${V.textoDistancia(alvo.d)}`;
     if (camera === 'cabine') hudEl.innerHTML = ondeAp;
     else hudEl.innerHTML = `<span>⚡</span>${fmt(info.velocidade)} nós · <span>⬆</span>${fmt(Math.max(0, info.altitude))} pés · <span>🧭</span>${String(Math.round(info.rumo) % 360).padStart(3, '0')}°<span class="voo-hud-ap"> · ${ondeAp}</span>${Math.abs(info.vs) > 150 ? `<b class="voo-hud-vs"> · ${info.vs > 0 ? '↗' : '↘'} ${fmt(Math.round(Math.abs(info.vs) / 10) * 10)}</b>` : ''}`;
     potencia.querySelector('.voo-pot-valor').textContent = `${Math.round(bruto.potencia * 100)}%`;
@@ -432,15 +758,22 @@ export function montar(area, ctl) {
     if (rosaEl.hidden === fora) rosaEl.hidden = !fora;
     if (!fora) return;
     const alvo = alvoAtual();
-    if (ajustarCanvas(fitaEl)) desenharFita(de(fitaEl), fitaEl.clientWidth, fitaEl.clientHeight, { proa: info.rumo, alvo: { rumo: alvo.rumo, texto: `${alvo.ap.curto} ${V.textoDistancia(alvo.d)}` } });
+    const la = alvoDaLicao();
+    const fitaAlvo = la ? { rumo: la.rumo, texto: `${la.texto} ${V.textoDistancia(la.d)}` } : { rumo: alvo.rumo, texto: `${alvo.ap.curto} ${V.textoDistancia(alvo.d)}` };
+    if (ajustarCanvas(fitaEl)) desenharFita(de(fitaEl), fitaEl.clientWidth, fitaEl.clientHeight, { proa: info.rumo, alvo: fitaAlvo });
     if (ajustarCanvas(rosaEl)) desenharRosa(de(rosaEl), rosaEl.clientWidth, saidaCena.proaCamera ?? info.rumo);
   }
   function desenharMini(info) {
     const modo = opcoes().minimapa;
     miniEl.hidden = modo === 'oculto';
     if (miniEl.hidden || !ajustarCanvas(miniEl)) return;
-    desenharMinimapa(de(miniEl), miniEl.clientWidth, { x: av.p.x, z: av.p.z, proa: info.rumo, girar: modo === 'proa', mpp: V.escalaMinimapa(info.alturaSolo, info.velocidade), destino });
+    const alcance = alcanceAgora(info);
+    // sem motor, o minimapa se afasta para o círculo de planeio caber
+    const mpp = Math.max(V.escalaMinimapa(info.alturaSolo, info.velocidade), alcance / (miniEl.clientWidth * 0.42));
+    desenharMinimapa(de(miniEl), miniEl.clientWidth, { x: av.p.x, z: av.p.z, proa: info.rumo, girar: modo === 'proa', mpp, destino, alcance });
   }
+  // lição 12: até onde o Sabiá chega planando (o círculo no minimapa e no mapa)
+  const alcanceAgora = (info) => (escola?.L && av.motorParado && !av.noChao ? E.alcanceDePlaneio(info.alturaSolo / V.PES) : 0);
   // gotas de chuva no para-brisa: escorrem e, com velocidade, vão para os lados
   const gotas = [];
   function desenharGotas(dt, info) {
@@ -468,7 +801,7 @@ export function montar(area, ctl) {
   function desenharPainelAgora(info) {
     const ctx = telaPainel.getContext('2d');
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    desenharPainel(ctx, W, H, info, layout, { estolVisivel: true });
+    desenharPainel(ctx, W, H, info, layout, { estolVisivel: true, noite: horaId === 'noite' });
   }
 
   function medir() {
@@ -496,6 +829,7 @@ export function montar(area, ctl) {
 
   // ---------- Controles na tela ----------
   function lerControles(dt) {
+    if (demo?.piloto) return; // o piloto automático das capturas manda nos comandos
     // manche: joystick > teclado > inclinação
     const k = entrada.teclas;
     const tx = (k.has('ArrowRight') || k.has('d') ? 1 : 0) - (k.has('ArrowLeft') || k.has('a') ? 1 : 0);
@@ -527,7 +861,9 @@ export function montar(area, ctl) {
     potencia.querySelector('.voo-pot-valor').textContent = `${Math.round(bruto.potencia * 100)}%`;
   }
   function desenharBotoes() {
-    botoes.querySelector('[data-acao="flaps"] b').textContent = `${V.FLAPS[bruto.flaps]}°`;
+    const prox = bruto.flaps >= 3 ? -1 : bruto.flaps <= 0 ? 1 : flapsDir;
+    botoes.querySelector('[data-acao="flaps"] b').textContent = `${V.FLAPS[bruto.flaps]}°${prox > 0 ? '↓' : '↑'}`;
+    botoes.querySelector('[data-acao="flaps"]').setAttribute('aria-label', `Flaps ${V.FLAPS[bruto.flaps]} graus: toque para ${prox > 0 ? 'baixar' : 'recolher'} 10`);
     const [, nomeCam, icCam] = nomeCamera(camera);
     camEl.textContent = `${icCam} ${nomeCam}`;
     palco.dataset.camera = camera;
@@ -586,7 +922,11 @@ export function montar(area, ctl) {
   freioBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); entrada.freioBotao = true; try { freioBtn.setPointerCapture(e.pointerId); } catch { /* nada */ } });
   freioBtn.addEventListener('pointerup', () => { entrada.freioBotao = false; });
   freioBtn.addEventListener('pointercancel', () => { entrada.freioBotao = false; });
-  botoes.querySelector('[data-acao="flaps"]').onclick = () => mudarFlaps(bruto.flaps >= 3 ? -3 : 1);
+  // flaps: cada toque desce 10° até 30° e depois sobe de 10 em 10 (para recolher aos poucos na arremetida)
+  botoes.querySelector('[data-acao="flaps"]').onclick = () => {
+    if (bruto.flaps >= 3) flapsDir = -1; else if (bruto.flaps <= 0) flapsDir = 1;
+    mudarFlaps(flapsDir);
+  };
   segurar(botoes.querySelector('[data-acao="camera"]'), () => trocarCamera(), abrirMenuCam);
   segurar(camEl, () => trocarCamera(), abrirMenuCam);
   palco.addEventListener('pointerdown', (e) => { if (!menuCam.hidden && !e.target.closest('.voo-menu-cam, [data-acao="camera"], .voo-cam-topo')) menuCam.hidden = true; });
@@ -646,7 +986,7 @@ export function montar(area, ctl) {
     const tela = mapaEl.querySelector('canvas');
     requestAnimationFrame(() => {
       if (!ajustarCanvas(tela)) return;
-      desenharMapa(de(tela), tela.clientWidth, tela.clientHeight, { av: { x: av.p.x, z: av.p.z, proa: info.rumo }, destino });
+      desenharMapa(de(tela), tela.clientWidth, tela.clientHeight, { av: { x: av.p.x, z: av.p.z, proa: info.rumo }, destino, alcance: alcanceAgora(info) });
     });
     mapaEl.querySelectorAll('[data-ap]').forEach((b) => { b.onclick = () => { destino = destino === b.dataset.ap ? null : b.dataset.ap; ctl.som('clique'); tempoMini = 1; desenharMapaGrande(); }; });
     mapaEl.querySelector('[data-fechar]').onclick = () => { ctl.som('clique'); fecharMapa(); };
@@ -760,8 +1100,15 @@ export function montar(area, ctl) {
         prefs.voo = { ...opcoes(), minimapa: ord[(ord.indexOf(opcoes().minimapa) + 1) % 3] }; guardar(); tempoMini = 1; pausar(true);
       }], ['🗺️ Mapa', () => { pausar(false); abrirMapa(); }]];
       if (entrada.inclinar) opcoesCartao.push(['Recentralizar a inclinação', () => { entrada.inclinar.zero = null; pausar(false); }]);
-      opcoesCartao.push(['Recomeçar', () => { reiniciarVoo(); pausar(false); }], ['Sair do voo', () => telaInicial()]);
-      cartao(`<strong>Pausado</strong><p>${mundo.aeroporto(partida).nome} · ${mundo.tempoDe(tempoId).nome} · ${V.textoVento(vento)} · ajuda ${{ facil: 'Fácil', medio: 'Médio', realista: 'Realista' }[o.ajuda]}</p>`, opcoesCartao);
+      const nomeAjuda = { facil: 'Fácil', medio: 'Médio', realista: 'Realista' }[o.ajuda];
+      if (escola?.L) {
+        opcoesCartao.push(['Recomeçar a lição', () => { reiniciarLicao(); pausar(false); }], ['Sair da lição', () => { aba = 'escola'; telaInicial(); }]);
+        const l = E.licao(escola.n);
+        cartao(`<strong>Pausado</strong><p>Lição ${escola.n}: ${l.titulo} · ajuda ${nomeAjuda}</p><p class="voo-pequeno">🎯 ${l.objetivo}</p>`, opcoesCartao);
+      } else {
+        opcoesCartao.push(['Recomeçar', () => { reiniciarVoo(); pausar(false); }], ['Sair do voo', () => telaInicial()]);
+        cartao(`<strong>Pausado</strong><p>${mundo.aeroporto(partida).nome} · ${mundo.tempoDe(tempoId).nome} · ${V.textoVento(vento)} · ajuda ${nomeAjuda}</p>`, opcoesCartao);
+      }
     } else { camada.hidden = true; anterior = 0; }
   }
   pausaEl.onclick = () => { ctl.som('clique'); pausar(!pausado); };
@@ -808,6 +1155,16 @@ export function montar(area, ctl) {
       pausar,
       reiniciar: reiniciarVoo,
       combustivel: (c) => { av.combustivel = c; },
+      // Escola
+      licao: (n) => voar(null, n),
+      apresentar,
+      aba: (a) => { aba = a; telaInicial(); },
+      carteira: telaCarteira,
+      escola: () => (escola?.L ? { n: escola.n, fase: escola.L.fase, t: escola.L.t, alvo: escola.L.alvo, destaque: escola.L.destaque, metas: escola.L.metas.map((m) => ({ ...m })), fim: escola.L.fim, m: JSON.parse(JSON.stringify(escola.L.m)), fala: escola.fala, falas: escola.falas.length, motorParado: !!av.motorParado, rpm: av.rpm, hora: horaId, camera } : null),
+      alvoNaTela: (id) => retanguloDe(id ?? escola?.L?.alvo),
+      piloto: (fn) => { demo.piloto = fn; demo.tPiloto = 0; },
+      velocidade: (k) => { demo.vel = k; },
+      licoes: (l) => { prefs.voo = { ...opcoes(), licoes: l }; guardar(); },
     };
   }
 

@@ -48,7 +48,14 @@ export const AEROPORTOS = [
       { a0: -430, a1: 430, l0: 119.8, l1: 120.2 },
       { a0: -430.2, a1: -429.8, l0: 13.5, l1: 120 }, { a0: -0.2, a1: 0.2, l0: 13.5, l1: 120 }, { a0: 429.8, a1: 430.2, l0: 13.5, l1: 120 },
       { a0: -80.2, a1: -79.8, l0: 160, l1: 222 }, { a0: -50.2, a1: -49.8, l0: 160, l1: 222 }, { a0: -20.2, a1: -19.8, l0: 160, l1: 222 }, { a0: 9.8, a1: 10.2, l0: 160, l1: 222 },
+      // a linha do pátio até o táxi (o caminho da lição de táxi) e o ponto de espera da 09:
+      // duas faixas contínuas do lado do táxi e duas tracejadas do lado da pista
+      { a0: -90, a1: 0.2, l0: 181.8, l1: 182.2 }, { a0: -0.2, a1: 0.2, l0: 120, l1: 182.2 },
+      { a0: -436, a1: -424, l0: 37.3, l1: 37.7 }, { a0: -436, a1: -424, l0: 36.4, l1: 36.8 },
+      ...[-436, -433.4, -430.8, -428.2, -425.6].flatMap((a) => [{ a0: a, a1: a + 1.6, l0: 35.3, l1: 35.7 }, { a0: a, a1: a + 1.6, l0: 34.4, l1: 34.8 }]),
     ],
+    // placa vermelha do ponto de espera, do lado esquerdo de quem chega pelo táxi
+    placas: [{ ao: -444, lado: 38.5, texto: '09-27' }],
     predios: [
       { tipo: 'torre', ao: 175, lado: 205, ma: 4, ml: 4, alto: 24 },
       { tipo: 'terminal', ao: 130, lado: 235, ma: 23, ml: 8, alto: 8 },

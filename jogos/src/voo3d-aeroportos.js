@@ -234,6 +234,50 @@ export function montarAeroporto(ap, { guardar, renderer, criarSabia }) {
     postes.count = k;
     detalhe.add(postes);
   }
+  // luzes de aproximação (acesas à noite): uma fileira branca antes de cada cabeceira, a cada 30 m,
+  // com uma barra a 300 m; ficam no chão de verdade (ou um pouco acima da água)
+  let luzesAprox = null;
+  if (ap.luzes) {
+    const pos = []; const cor = [];
+    const d = mundo.direcao(p.rumo);
+    for (const sa of [-1, 1]) {
+      for (let k = 1; k <= 14; k++) {
+        const a = sa * (m + k * 30);
+        const barra = k === 10 ? [-12, -6, 0, 6, 12] : k % 5 === 0 ? [-4, 0, 4] : [0];
+        for (const b of barra) {
+          const w = mundo.paraMundo(ap, a, b);
+          const h = Math.max(0.3, mundo.alturaDoChao(w.x, w.z)) + 0.8;
+          pos.push(a, h - E, b);
+          tmpC.set(k <= 2 ? '#ffe9a8' : '#fff7dd'); cor.push(tmpC.r, tmpC.g, tmpC.b);
+        }
+      }
+    }
+    void d;
+    const g = guardar(new THREE.BufferGeometry());
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(cor, 3));
+    luzesAprox = new THREE.Points(g, guardar(new THREE.PointsMaterial({ size: 6, sizeAttenuation: false, vertexColors: true, map: texLuz(), transparent: true, depthWrite: false, alphaTest: 0.05 })));
+    luzesAprox.renderOrder = 4;
+    luzesAprox.visible = false;
+    grupo.add(luzesAprox);
+  }
+  // placas (o ponto de espera): poste e tabuleta vermelha com o número da pista em branco
+  for (const pl of ap.placas ?? []) {
+    const tex = guardar(textura(256, 96, (ctx) => {
+      ctx.fillStyle = '#d42a24'; ctx.fillRect(0, 0, 256, 96);
+      ctx.strokeStyle = '#ffffff'; ctx.lineWidth = 6; ctx.strokeRect(6, 6, 244, 84);
+      ctx.fillStyle = '#ffffff'; ctx.font = '900 62px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText(pl.texto, 128, 52);
+    }));
+    const placa = new THREE.Group();
+    const tabua = new THREE.Mesh(guardar(new THREE.PlaneGeometry(3.2, 1.2)), guardar(toon('#ffffff', { map: tex, side: THREE.DoubleSide })));
+    tabua.position.y = 1.5;
+    const pes = new THREE.Mesh(guardar(juntar([{ geo: FORMAS.caixa, matriz: M(-1.2, 0.5, 0, 0, 0, 0, 0.12, 1, 0.12), cor: '#cfd2d6' }, { geo: FORMAS.caixa, matriz: M(1.2, 0.5, 0, 0, 0, 0, 0.12, 1, 0.12), cor: '#cfd2d6' }, { geo: FORMAS.caixa, matriz: M(0, 1.5, -0.06, 0, 0, 0, 3.4, 1.4, 0.1), cor: '#3a3d44' }])), matPredios);
+    placa.add(tabua, pes);
+    placa.position.set(pl.ao, 0, pl.lado);
+    detalhe.add(placa);
+  }
+
   // de longe, a pista fica do tamanho de um risquinho: uma faixa clara por cima, com largura mínima na tela,
   // aparece aos poucos depois de 1,2 km (perto, some e fica só a pista de verdade)
   const realce = new THREE.Mesh(guardar(new THREE.PlaneGeometry(1, 1).rotateX(-Math.PI / 2)),
@@ -331,6 +375,11 @@ export function montarAeroporto(ap, { guardar, renderer, criarSabia }) {
     fora.add(new THREE.Mesh(guardar(juntar(pc)), matPredios));
   }
 
+  let noite = false; let tamLuz = 6;
+  const ajustarLuzes = () => {
+    if (pontosLuz) pontosLuz.material.size = tamLuz * (noite ? 1.5 : 1);
+    if (luzesAprox) luzesAprox.material.size = tamLuz * 1.4;
+  };
   const branco = new THREE.Color('#fffdf2'); const vermelho = new THREE.Color('#ff2a2a');
   const wc = mundo.paraMundo(ap, ap.camera.ao, ap.camera.lado);
   return {
@@ -381,6 +430,8 @@ export function montarAeroporto(ap, { guardar, renderer, criarSabia }) {
       }
       void tmpV;
     },
-    tamanhoLuzes(px) { if (pontosLuz) pontosLuz.material.size = px; },
+    tamanhoLuzes(px) { tamLuz = px; ajustarLuzes(); },
+    // à noite: luzes de aproximação acesas e as da pista maiores
+    noite(sim) { noite = sim; if (luzesAprox) luzesAprox.visible = sim; ajustarLuzes(); },
   };
 }
