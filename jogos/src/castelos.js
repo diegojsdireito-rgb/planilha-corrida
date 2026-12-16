@@ -9,16 +9,19 @@ export const CANHAO_U = 5.4; // o canhão fica à frente do castelo
 export const CANHAO_ALTURA = 1.05; // altura do eixo do cano
 export const CANO = 1.15; // comprimento do cano (a bola sai da boca)
 export const VMIN = 5;
-export const VMAX = 21;
+export const VMAX = 23; // dá para jogar a bola de baixo do vale até a coroa do castelo mais alto lá em cima
 export const ANG_MIN = 5;
 export const ANG_MAX = 85;
-export const TIJOLO = 0.5; // altura de uma fileira
-export const FUNDO = 1.4; // profundidade dos blocos (eixo z)
 export const DENSIDADE = 1.8;
-export const LIMITE_BLOCOS = 125; // por castelo, para rodar liso no celular
+export const LIMITE_BLOCOS = 140; // corpos com física por castelo, para rodar liso no celular
+export const LIMITE_PARTIDA = 280; // ...e somando os dois castelos de uma partida
 export const LIMITE_TURNOS = 40; // 20 tiros para cada lado; depois disso é empate
-export const PARTE_DA_ALTURA = 0.55; // a coroa "caiu" quando fica abaixo disto da altura inicial
-export const SAIDA_LATERAL = 4.2; // ...ou quando sai de cima do castelo para o lado
+export const PARTE_DA_ALTURA = 0.72; // a coroa "caiu" quando fica abaixo disto da altura inicial (contada da base)
+export const SAIDA_LATERAL = 7.2; // ...ou quando sai de cima do castelo para o lado
+
+// Ajustes da física dos blocos (o 3D e os testes usam os mesmos): firme para não desabar sozinho,
+// mas derrubável; cada bloco dorme parado e só acorda perto de uma batida.
+export const FISICA = { atrito: 0.6, quique: 0.04, rigidez: 5e6, relaxa: 3, iteracoes: 10, sonoVel: 0.22, sonoTempo: 0.45, amortece: 0.04, amorteceGiro: 0.1, massaCoroa: 0.8 };
 
 export const LADOS = { voce: -1, robo: 1 };
 export const centroDe = (lado) => LADOS[lado] * CENTRO;
@@ -180,72 +183,312 @@ export function comprarMunicao(carteira, dados, tipo, qtd = 1) {
 }
 
 // ---------- Castelos ----------
+// Cada castelo é uma fortaleza com planta em profundidade (eixo z): portaria com duas torres, portão
+// e passarela na frente, torre de menagem com a coroa lá no alto, muralhas, torres de canto e pontes.
+// As pedras são grandes (fileiras de CURSO) para o número de corpos com física ficar baixo; janelas,
+// ameias, estandartes, trepadeiras, lampiões, escadas e flâmulas são "enfeites" presos ao bloco que
+// os carrega (não têm física: caem junto com ele).
+export const CURSO = 0.9; // altura de uma fileira de pedras
+export const ALMOFADA = 0.8; // a almofada onde a coroa fica: um tiro em cheio derruba quase sempre, um de raspão quase nunca
 export const VARIANTES = {
-  pequeno: { nome: 'Fortinho', torreTras: 8, torre: 0, salao: 6, muralha: 0 },
-  classico: { nome: 'Castelo', torreTras: 12, torre: 10, salao: 8, muralha: 0 },
-  muralha: { nome: 'Castelo com muralha', torreTras: 12, torre: 10, salao: 8, muralha: 4 },
-  alto: { nome: 'Castelo alto', torreTras: 14, torre: 12, salao: 10, muralha: 0 },
-  fortaleza: { nome: 'Fortaleza', torreTras: 14, torre: 12, salao: 10, muralha: 5 },
+  pequeno: { nome: 'Fortinho' },
+  classico: { nome: 'Castelo' },
+  muralha: { nome: 'Castelo com muralha' },
+  alto: { nome: 'Castelo alto' },
+  fortaleza: { nome: 'Fortaleza' },
+  palacio: { nome: 'Palácio' },
+  torres: { nome: 'Três torres' },
 };
 const FOLGA = 0.006; // um fio de espaço entre blocos vizinhos, para a física não começar com eles se empurrando
+// Emblemas dos estandartes (a ordem é a do atlas desenhado no 3D): os 4 primeiros são do seu castelo.
+export const EMBLEMAS = ['estrela', 'coracao', 'lua', 'trevo', 'raio', 'sol', 'flor', 'gota'];
+const meusEmblemas = (lado) => (lado === 'voce' ? [0, 1, 2, 3] : [4, 5, 6, 7]);
 
-// Gera o castelo de um lado como uma lista de blocos (centro x,y,z e medidas w,h,d).
-// forma 'caixa' ou 'cone' (telhado); tipo diz a cor e o enfeite.
-// Com um terreno, o castelo fica em cima do platô do seu lado (tudo sobe "base").
-export function gerarCastelo(lado, variante = 'classico', terreno = null) {
-  const v = VARIANTES[variante] ?? VARIANTES.classico;
-  const base = baseDe(terreno, lado);
+// Um número "aleatório" fixo para cada posição (o castelo sai sempre igual).
+const sorte = (n) => { const s = Math.sin(n * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); };
+
+function construtor(lado) {
+  const S = -LADOS[lado]; // sinal de u no eixo x
   const blocos = [];
-  const add = (tipo, u, y, w, h, extra = {}) => {
-    blocos.push({ id: blocos.length, lado, tipo, forma: 'caixa', x: xDe(lado, u), y, z: 0, w: Math.max(0.05, w - FOLGA), h, d: extra.d ?? FUNDO, ...extra });
+  let coroa = null;
+  const ROT = { 'u+': (S * Math.PI) / 2, 'u-': (-S * Math.PI) / 2, 'z+': 0, 'z-': Math.PI };
+  const emb = meusEmblemas(lado);
+  let nEnfeite = 0;
+  const caixa = (tipo, u, y, z, w, h, d, extra = {}) => {
+    const b = { id: blocos.length, lado, tipo, forma: 'caixa', u, x: xDe(lado, u), y, z, w: Math.max(0.05, w - FOLGA), h, d: Math.max(0.05, d - FOLGA), enfeites: [], ...extra };
+    blocos.push(b);
+    return b;
   };
-  // torre quadrada: fileiras alternando uma pedra inteira e dois tijolos
-  const torre = (u0, fileiras, janelas = []) => {
-    const L = 1.4;
-    for (let f = 0; f < fileiras; f++) {
-      const y = f * TIJOLO + TIJOLO / 2;
-      if (f % 2 === 0) add(janelas.includes(f) ? 'janela' : 'pedra', u0 + L / 2, y, L, TIJOLO);
-      else { add('tijolo', u0 + L / 4, y, L / 2, TIJOLO); add('tijolo', u0 + (3 * L) / 4, y, L / 2, TIJOLO); }
+  // enfeite preso a um bloco; (du, dy, dz) no espaço do castelo, a partir do centro do bloco
+  const enfeite = (b, tipo, du, dy, dz, extra = {}) => { b.enfeites.push({ tipo, dx: S * du, dy, dz, rot: 0, ...extra }); nEnfeite++; };
+  // numa face do bloco: "ao" anda ao longo da face (z nas faces u±, u nas faces z±)
+  const naFace = (b, face, tipo, { ao = 0, dy = 0, fora = 0.03, ...extra } = {}) => {
+    const s = face[1] === '+' ? 1 : -1;
+    if (face[0] === 'u') enfeite(b, tipo, s * (b.w / 2 + fora), dy, ao, { rot: ROT[face], ...extra });
+    else enfeite(b, tipo, ao, dy, s * (b.d / 2 + fora), { rot: ROT[face], ...extra });
+  };
+  // numa face de uma fileira inteira (o bloco certo é o que está naquela face, naquele ponto)
+  const naFileira = (fileira, face, tipo, ao, opcoes = {}) => {
+    const s = face[1] === '+' ? 1 : -1;
+    const borda = (b) => (face[0] === 'u' ? b.u + (s * b.w) / 2 : b.z + (s * b.d) / 2);
+    const lim = s > 0 ? Math.max(...fileira.map(borda)) : Math.min(...fileira.map(borda));
+    const b = fileira.find((q) => Math.abs(borda(q) - lim) < 0.02 && (face[0] === 'u' ? Math.abs(ao - q.z) <= q.d / 2 + 1e-6 : Math.abs(ao - q.u) <= q.w / 2 + 1e-6));
+    if (b) naFace(b, face, tipo, { ...opcoes, ao: face[0] === 'u' ? ao - b.z : ao - b.u });
+  };
+  // ameias em volta do topo de um bloco (só enfeite)
+  const ameias = (b, faces = ['u+', 'u-', 'z+', 'z-']) => {
+    const M = 0.3; const E = 0.24; const H = 0.36;
+    for (const face of faces) {
+      const s = face[1] === '+' ? 1 : -1;
+      const ladoU = face[0] === 'u';
+      const comp = ladoU ? b.d : b.w;
+      const n = Math.max(2, Math.round(comp / 0.62));
+      for (let k = 0; k < n; k++) {
+        // nas faces z± os cantos já têm ameia das faces u±
+        if (!ladoU && (faces.includes('u+') || faces.includes('u-')) && (k === 0 || k === n - 1)) continue;
+        const t = -comp / 2 + M / 2 + (k * (comp - M)) / (n - 1);
+        if (ladoU) enfeite(b, 'merlao', s * (b.w / 2 - E / 2), b.h / 2 + H / 2, t, { w: E, h: H, d: M });
+        else enfeite(b, 'merlao', t, b.h / 2 + H / 2, s * (b.d / 2 - E / 2), { w: M, h: H, d: E });
+      }
     }
-    const topo = fileiras * TIJOLO;
-    blocos.push({ id: blocos.length, lado, tipo: 'telhado', forma: 'cone', x: xDe(lado, u0 + L / 2), y: topo + 0.75, z: 0, w: 1.9, h: 1.5, d: 1.9 });
-    return topo;
   };
-  if (v.torreTras) torre(-3.0, v.torreTras, [Math.round(v.torreTras * 0.6) & ~1]);
-  // salão: parede em amarração (fileiras desencontradas), com porta e janelas
-  const S = 3.2; const u0 = -1.6;
-  for (let f = 0; f < v.salao; f++) {
-    const y = f * TIJOLO + TIJOLO / 2;
-    const pedacos = f % 2 === 0 ? [0.8, 0.8, 0.8, 0.8] : [0.4, 0.8, 0.8, 0.8, 0.4];
-    let u = u0;
-    pedacos.forEach((w, k) => {
-      let tipo = w < 0.8 ? 'meio' : 'tijolo';
-      const meio = u + w / 2;
-      if (f === 1 && Math.abs(meio) < 0.05) tipo = 'porta';
-      if (f === 0 && (k === 1 || k === 2)) tipo = 'porta';
-      if ((f === v.salao - 3 || f === v.salao - 4) && Math.abs(Math.abs(meio) - 0.8) < 0.05) tipo = 'janela';
-      add(tipo, meio, y, w, TIJOLO);
-      u += w;
-    });
+  // uma fileira de uma torre, inteira ou em duas metades que se cruzam de uma fileira para a outra
+  const fileira = (tipo, u, z, L, y, partes, f) => {
+    const yc = y + CURSO / 2;
+    if (partes === 1) return [caixa(tipo, u, yc, z, L, CURSO, L)];
+    if (f % 2 === 0) return [caixa(tipo, u - L / 4, yc, z, L / 2, CURSO, L), caixa(tipo, u + L / 4, yc, z, L / 2, CURSO, L)];
+    return [caixa(tipo, u, yc, z - L / 4, L, CURSO, L / 2), caixa(tipo, u, yc, z + L / 4, L, CURSO, L / 2)];
+  };
+  const telhado = (b, L, cor) => {
+    const w = L * 1.32; const h = L * 1.8;
+    const t = { id: blocos.length, lado, tipo: 'telhado', forma: 'cone', u: b.u, x: b.x, y: b.y + b.h / 2 + h / 2, z: b.z, w, h, d: w, cor, enfeites: [] };
+    blocos.push(t);
+    enfeite(t, 'mastro', 0, h / 2 - 0.12, 0, { h: 0.8 });
+    enfeite(t, 'flamula', 0, h / 2 + 0.5, 0, { w: 0.8, h: 0.42, rot: S > 0 ? 0 : Math.PI, celula: emb[(t.id + 1) % 4] });
+    return t;
+  };
+  // Torre: trecho de baixo (L, n fileiras) e, se houver, um trecho de cima mais fino (L2, n2) que deixa
+  // um patamar em volta (é onde as pontes se apoiam). O topo é um telhado pontudo ou ameias.
+  const torre = ({ u, z = 0, L, n, L2 = 0, n2 = 0, y0 = 0, partes = 1, topo = 'telhado', cor = 0, janelas = true, trepadeira = true }) => {
+    let y = y0; const fileiras = [];
+    for (let f = 0; f < n; f++) { fileiras.push(fileira(f === 0 && y0 === 0 ? 'pedra' : 'tijolo', u, z, L, y, partes, f)); y += CURSO; }
+    const patamar = y;
+    for (let f = 0; f < n2; f++) { fileiras.push(fileira('claro', u, z, L2, y, 1, f)); y += CURSO; }
+    const Lt = n2 ? L2 : L;
+    if (janelas) {
+      fileiras.forEach((fl, f) => {
+        if (f < 1 || (f % 2 === 0 && f !== fileiras.length - 1) || fl[0].w < 1) return;
+        const larg = Math.max(...fl.map((b) => (b.d > b.w ? b.d : b.w)));
+        for (const face of ['u+', 'u-', 'z+']) {
+          if (larg > 2.2) for (const ao of [-larg / 4, larg / 4]) naFileira(fl, face, 'janela', ao + (face[0] === 'u' ? z : u), { w: 0.42, h: 0.62 });
+          else naFileira(fl, face, 'janela', face[0] === 'u' ? z : u, { w: 0.42, h: 0.62 });
+        }
+      });
+    }
+    if (trepadeira) {
+      for (const face of ['z+', 'u-']) {
+        if (sorte(u * 7 + z * 3 + (face === 'z+' ? 1 : 2)) < 0.45) naFileira(fileiras[0], face, 'trepadeira', (face[0] === 'u' ? z : u) + (L / 4) * (sorte(u + z) < 0.5 ? -1 : 1), { w: 0.6, h: 1.5, dy: 0.28 });
+      }
+    }
+    const ultimo = fileiras[fileiras.length - 1][0];
+    if (topo === 'telhado') telhado(ultimo, Lt, cor);
+    else if (topo === 'ameias') ameias(ultimo);
+    return { topo: y, patamar, fileiras, u, z, L, Lt };
+  };
+  // Muralha reta (eixo 'u' ou 'z'), com as pedras desencontradas de uma fileira para a outra.
+  const muro = ({ eixo, a0, a1, fixo, esp = 0.75, n = 3, peca = 1.6, y0 = 0, portao = false, enfeitar = true }) => {
+    const A = a1 - a0; const np = Math.max(1, Math.round(A / peca)); const p = A / np;
+    const fileiras = [];
+    for (let f = 0; f < n; f++) {
+      let pecas = f % 2 === 0 ? Array(np).fill(p) : [p / 2, ...Array(np - 1).fill(p), p / 2];
+      if (portao && f === 0) pecas = [(A - 1.2) / 2, 1.2, (A - 1.2) / 2];
+      const yc = y0 + f * CURSO + CURSO / 2;
+      let a = a0; const fl = [];
+      for (const comp of pecas) {
+        const c = a + comp / 2;
+        fl.push(eixo === 'u' ? caixa(f === 0 && y0 === 0 ? 'pedra' : 'tijolo', c, yc, fixo, comp, CURSO, esp) : caixa(f === 0 && y0 === 0 ? 'pedra' : 'tijolo', fixo, yc, c, esp, CURSO, comp));
+        a += comp;
+      }
+      fileiras.push(fl);
+    }
+    const topo = fileiras[n - 1];
+    for (const b of topo) ameias(b, eixo === 'u' ? ['z+', 'z-'] : ['u+', 'u-']);
+    const meio = (a0 + a1) / 2;
+    if (portao) {
+      const b = fileiras[0][1];
+      for (const face of eixo === 'z' ? ['u+', 'u-'] : ['z+']) naFace(b, face, 'portao', { w: 1.08, h: 1.5, dy: -CURSO / 2 + 0.75 });
+      if (n > 1) for (const ao of [-1.0, 1.0]) naFileira(fileiras[1], eixo === 'z' ? 'u+' : 'z+', 'lampiao', meio + ao, { dy: 0.1, fora: 0.1 });
+    }
+    if (enfeitar) {
+      fileiras.forEach((fl, f) => fl.forEach((b, k) => {
+        const r = sorte(b.u * 13.1 + b.z * 7.7 + f * 3 + k);
+        const face = eixo === 'u' ? 'z+' : 'u-';
+        if (f <= 1 && r < 0.3 && !(portao && f === 0 && k === 1)) naFace(b, face, 'trepadeira', { w: 0.6, h: 1.4, dy: f === 0 ? 0.25 : -0.2 });
+        else if (f === n - 1 && r > 0.82 && (eixo === 'u' ? b.w : b.d) > 1) naFace(b, face, 'estandarte', { w: 0.46, h: 0.95, dy: CURSO / 2 - 0.06, celula: emb[Math.floor(r * 40) % 4] });
+      }));
+    }
+    return { fileiras, topo: y0 + n * CURSO };
+  };
+  // Ponte (passarela) de pedra apoiada nos patamares de duas torres.
+  const ponte = ({ eixo, a0, a1, fixo, y, larg = 1.2 }) => {
+    const A = a1 - a0; const c = (a0 + a1) / 2;
+    const b = eixo === 'z' ? caixa('ponte', fixo, y + 0.15, c, larg, 0.3, A) : caixa('ponte', c, y + 0.15, fixo, A, 0.3, larg);
+    ameias(b, eixo === 'z' ? ['u+', 'u-'] : ['z+', 'z-']);
+    const face = eixo === 'z' ? 'u+' : 'z+';
+    for (const ao of A > 2.6 ? [-A / 4, A / 4] : [0]) naFace(b, face, 'estandarte', { ao, w: 0.5, h: 1.05, dy: 0.1, celula: emb[(b.id + (ao > 0 ? 1 : 0)) % 4] });
+    naFace(b, eixo === 'z' ? 'u-' : 'z-', 'lampiao', { dy: -0.05, fora: 0.1 });
+    return b;
+  };
+  // Torre de menagem: pedestal com escada, trecho largo (pedras em cruz), trecho de cima, laje com ameias e a coroa.
+  const menagem = ({ u, L = 2.8, n = 4, n2 = 3, pedestal = true }) => {
+    let y0 = 0;
+    if (pedestal) {
+      const Lp = L + 0.8;
+      const fl = fileira('pedra', u, 0, Lp, 0, 2, 0);
+      const frente = fl[1];
+      for (let k = 0; k < 3; k++) {
+        const h = 0.3 * (k + 1); const prof = 0.36;
+        enfeite(frente, 'degrau', frente.w / 2 + prof * (2 - k) + prof / 2, -CURSO / 2 + h / 2, 0, { w: prof, h, d: 1.3 });
+      }
+      for (const ao of [-Lp / 2 + 0.3, Lp / 2 - 0.3]) naFace(frente, 'u+', 'lampiao', { ao, dy: 0.05, fora: 0.1 });
+      naFace(fl[0], 'z+', 'trepadeira', { ao: 0.2, w: 0.7, h: 1.2, dy: 0.15 });
+      y0 = CURSO;
+    }
+    const t = torre({ u, z: 0, L, n, L2: L - 0.8, n2, y0, partes: 2, topo: 'nada', trepadeira: !pedestal });
+    // estandartes pendurados no alto do trecho largo
+    const alto = t.fileiras[n - 1];
+    for (const face of ['u+', 'u-', 'z+']) naFileira(alto, face, 'estandarte', (face[0] === 'u' ? 0 : u) + (alto.length > 1 ? 0.01 : 0) + (face === 'z+' ? -L / 4 : 0), { w: 0.6, h: 1.25, dy: CURSO / 2 - 0.05, celula: emb[face === 'u-' ? 1 : 0] });
+    const laje = caixa('laje', u, t.topo + 0.15, 0, t.Lt + 0.4, 0.3, t.Lt + 0.4);
+    ameias(laje);
+    const almofada = caixa('almofada', u, t.topo + 0.3 + 0.15, 0, ALMOFADA, 0.3, ALMOFADA);
+    coroa = { lado, u, x: xDe(lado, u), y: almofada.y + 0.15 + 0.25, z: 0, w: 0.7, h: 0.5, d: 0.7 };
+    return t;
+  };
+  // Portaria: a torre alta da frente fica do lado de trás (z−); do lado da câmera (z+) fica uma guarita
+  // baixa, para a câmera enxergar o canhão por cima. Entre as duas, a muralha com o portão.
+  const portaria = ({ u, z, L = 1.8, n = 4, n2 = 2, muroN = 2 }) => {
+    const alta = torre({ u, z: -z, L, n, L2: L - 0.5, n2, cor: 0 });
+    torre({ u, z, L: 1.6, n: 2, topo: 'ameias', janelas: false });
+    muro({ eixo: 'z', a0: -(z - L / 2), a1: z - 0.8, fixo: u, esp: 0.8, n: muroN, peca: 1.5, portao: true, enfeitar: false });
+    return alta;
+  };
+  // Fundos: duas torres atrás, a muralha de trás e uma ponte entre elas.
+  const fundos = ({ u, z, L = 1.8, n = 4, n2 = 3 }) => {
+    const L2 = L - 0.5;
+    const ts = [-1, 1].map((s, k) => torre({ u, z: s * z, L, n, L2, n2, cor: 2 + k }));
+    muro({ eixo: 'z', a0: -(z - L / 2), a1: z - L / 2, fixo: u, esp: 0.8, n: Math.min(3, n - 1), peca: 1.5 });
+    ponte({ eixo: 'z', a0: -(z - L2 / 2), a1: z - L2 / 2, fixo: u, y: ts[0].patamar });
+    return ts;
+  };
+  // Muralhas dos lados: a de trás (z−) mais alta, a da frente (z+) baixa.
+  const laterais = ({ de, ate, z, n = 3, nMais = 2 }) => {
+    muro({ eixo: 'u', a0: ate, a1: de, fixo: -z, esp: 0.7, n, peca: 2.2 });
+    muro({ eixo: 'u', a0: ate, a1: de + 0.1, fixo: z, esp: 0.7, n: nMais, peca: 2.2 });
+  };
+  return { blocos, torre, muro, ponte, menagem, portaria, fundos, laterais, caixa, ameias, naFace, naFileira, enfeite, telhado, emblema: (k) => emb[k % 4], coroa: () => coroa, enfeites: () => nEnfeite };
+}
+
+const PLANTAS = {
+  pequeno(k) {
+    k.portaria({ u: 2.7, z: 1.9, L: 1.6, n: 3, n2: 1, muroN: 2 });
+    k.menagem({ u: -1.0, L: 2.4, n: 3, n2: 2, pedestal: false });
+  },
+  classico(k) {
+    k.portaria({ u: 3.2, z: 2.35 });
+    k.menagem({ u: -1.4 });
+    k.fundos({ u: -5.0, z: 2.35 });
+    k.laterais({ de: 2.3, ate: -4.1, z: 2.35 });
+  },
+  muralha(k) {
+    k.portaria({ u: 3.2, z: 2.35, n2: 3 });
+    k.muro({ eixo: 'z', a0: -1.3, a1: 1.3, fixo: 1.95, esp: 0.6, n: 2, peca: 1.3 });
+    k.menagem({ u: -1.4 });
+    k.fundos({ u: -5.0, z: 2.35 });
+    k.laterais({ de: 2.3, ate: -4.1, z: 2.35, n: 4 });
+  },
+  alto(k) {
+    k.portaria({ u: 3.2, z: 2.35 });
+    k.menagem({ u: -1.4, n: 5, n2: 4 });
+    const lateral = k.torre({ u: -1.4, z: -3.75, L: 1.8, n: 6, L2: 1.3, n2: 2, cor: 2 });
+    k.ponte({ eixo: 'z', a0: -3.75 + 0.65, a1: -1.0, fixo: -1.4, y: lateral.patamar });
+    k.laterais({ de: 2.3, ate: -5.6, z: 2.35 });
+    k.torre({ u: -6.4, z: -2.35, L: 1.6, n: 4, L2: 1.1, n2: 1, cor: 3 });
+    k.torre({ u: -6.4, z: 2.35, L: 1.6, n: 3, cor: 1 });
+  },
+  fortaleza(k) {
+    k.portaria({ u: 3.2, z: 2.35, n2: 3 });
+    k.muro({ eixo: 'z', a0: -1.3, a1: 1.3, fixo: 1.95, esp: 0.6, n: 2, peca: 1.3 });
+    k.menagem({ u: -1.4, n: 4, n2: 4 });
+    const lateral = k.torre({ u: -1.4, z: -3.75, L: 1.8, n: 5, L2: 1.3, n2: 3, cor: 2 });
+    k.ponte({ eixo: 'z', a0: -3.75 + 0.65, a1: -1.0, fixo: -1.4, y: lateral.patamar });
+    k.fundos({ u: -5.0, z: 2.35, n: 5, n2: 3 });
+    k.laterais({ de: 2.3, ate: -4.1, z: 2.35, n: 4 });
+  },
+  palacio(k) {
+    k.portaria({ u: 3.2, z: 2.35 });
+    // o salão: quatro paredes, o telhado-varanda e a torrinha da coroa em cima
+    const frente = k.muro({ eixo: 'z', a0: -2.0, a1: 2.0, fixo: -0.6, esp: 0.6, n: 4, peca: 1.4, portao: true, enfeitar: false });
+    k.muro({ eixo: 'z', a0: -2.0, a1: 2.0, fixo: -3.4, esp: 0.6, n: 4, peca: 1.4, enfeitar: false });
+    for (const s of [-1, 1]) k.muro({ eixo: 'u', a0: -3.1, a1: -0.9, fixo: s * 1.7, esp: 0.6, n: 4, peca: 2.2, enfeitar: false });
+    for (const f of [1, 3]) for (const ao of [-1.3, 1.3]) k.naFileira(frente.fileiras[f], 'u+', 'janela', ao, { w: 0.42, h: 0.62 });
+    for (const ao of [-0.75, 0.75]) k.naFileira(frente.fileiras[3], 'u-', 'janela', ao, { w: 0.42, h: 0.62 });
+    const y = 4 * CURSO;
+    const varanda = k.caixa('laje', -2.0, y + 0.15, 0, 3.6, 0.3, 4.2);
+    k.ameias(varanda);
+    k.naFace(varanda, 'u+', 'estandarte', { ao: -1.2, w: 0.55, h: 1.15, dy: 0.1, celula: k.emblema(0) });
+    k.naFace(varanda, 'u+', 'estandarte', { ao: 1.2, w: 0.55, h: 1.15, dy: 0.1, celula: k.emblema(1) });
+    k.naFace(varanda, 'z+', 'estandarte', { ao: 0, w: 0.55, h: 1.15, dy: 0.1, celula: k.emblema(2) });
+    const t = k.torre({ u: -2.0, z: 0, L: 1.6, n: 3, y0: y + 0.3, topo: 'nada' });
+    const laje = k.caixa('laje', -2.0, t.topo + 0.15, 0, 2.0, 0.3, 2.0);
+    k.ameias(laje);
+    k.menagemCoroa = laje;
+    k.torre({ u: -2.0, z: -2.95, L: 1.6, n: 5, L2: 1.1, n2: 2, cor: 3 });
+    k.torre({ u: -2.4, z: 2.95, L: 1.6, n: 3, cor: 2 });
+  },
+  torres(k) {
+    k.portaria({ u: 3.2, z: 2.35 });
+    k.menagem({ u: -1.8, L: 2.4, n: 5, n2: 3, pedestal: false });
+    const t = k.torre({ u: -1.8, z: -3.1, L: 1.6, n: 5, L2: 1.1, n2: 2, cor: 3 });
+    k.ponte({ eixo: 'z', a0: -(3.1 - 0.55), a1: -0.8, fixo: -1.8, y: t.patamar, larg: 1.0 });
+    k.torre({ u: -1.8, z: 3.1, L: 1.6, n: 3, cor: 2 });
+    k.fundos({ u: -5.4, z: 2.35, n: 3, n2: 2 });
+  },
+};
+
+// Gera o castelo de um lado como uma lista de blocos (centro x,y,z e medidas w,h,d; u é a posição no eixo
+// do castelo, crescendo para a frente). forma 'caixa' ou 'cone' (telhado); tipo diz a cor; enfeites são os
+// detalhes sem física presos ao bloco. Com um terreno, o castelo fica em cima do platô do seu lado.
+export function gerarCastelo(lado, variante = 'classico', terreno = null) {
+  if (!VARIANTES[variante]) variante = 'classico';
+  const base = baseDe(terreno, lado);
+  const k = construtor(lado);
+  PLANTAS[variante](k);
+  let coroa = k.coroa();
+  if (k.menagemCoroa) {
+    const l = k.menagemCoroa;
+    const almofada = k.caixa('almofada', l.u, l.y + 0.3, 0, ALMOFADA, 0.3, ALMOFADA);
+    coroa = { lado, u: l.u, x: l.x, y: almofada.y + 0.15 + 0.25, z: 0, w: 0.7, h: 0.5, d: 0.7 };
   }
-  const alturaSalao = v.salao * TIJOLO;
-  add('laje', 0, alturaSalao + 0.15, S, 0.3);
-  add('ameia', -1.3, alturaSalao + 0.3 + 0.25, 0.5, 0.5, { d: 0.9 });
-  add('ameia', 1.3, alturaSalao + 0.3 + 0.25, 0.5, 0.5, { d: 0.9 });
-  add('almofada', 0, alturaSalao + 0.3 + 0.15, 0.9, 0.3, { d: 0.9 });
-  if (v.torre) torre(1.6, v.torre, [Math.round(v.torre * 0.5) & ~1]);
-  if (v.muralha) {
-    for (let f = 0; f < v.muralha; f++) add(f % 2 ? 'tijolo' : 'pedra', 3.8, f * TIJOLO + TIJOLO / 2, 0.8, TIJOLO);
-    add('ameia', 3.8, v.muralha * TIJOLO + 0.25, 0.5, 0.5, { d: 0.9 });
-  }
+  const blocos = k.blocos;
   for (const b of blocos) { b.massa = massaDe(b); b.y += base; }
-  const coroa = { lado, x: xDe(lado, 0), y: base + alturaSalao + 0.6 + 0.25, z: 0, w: 0.7, h: 0.5, d: 0.7, base };
-  return { lado, variante, blocos, coroa, base };
+  return { lado, variante, blocos, coroa: { ...coroa, y: coroa.y + base, base }, base, enfeites: k.enfeites() };
 }
 
 export function massaDe(b) {
   const vol = b.forma === 'cone' ? (Math.PI * (b.w / 2) ** 2 * b.h) / 3 : b.w * b.h * b.d;
   return Math.max(0.15, vol * DENSIDADE);
+}
+
+// As medidas de um castelo (para a câmera e para os testes): de onde a onde ele vai em u e em z e a altura.
+export function medidasDoCastelo(k) {
+  const S = -LADOS[k.lado];
+  let u0 = Infinity; let u1 = -Infinity; let z0 = Infinity; let z1 = -Infinity; let topo = 0;
+  for (const b of k.blocos) {
+    u0 = Math.min(u0, b.u - b.w / 2); u1 = Math.max(u1, b.u + b.w / 2);
+    z0 = Math.min(z0, b.z - b.d / 2); z1 = Math.max(z1, b.z + b.d / 2);
+    topo = Math.max(topo, b.y + b.h / 2 - k.base);
+  }
+  return { u0, u1, z0, z1, altura: Math.max(topo, k.coroa.y + k.coroa.h / 2 - k.base), S };
 }
 
 // ---------- A coroa ----------
@@ -361,28 +604,45 @@ export const MIRA = {
   dificil: { angulo: [52, 66], ruidoAng: 1.3, ruidoV: 0.022, vento: 1 },
 };
 
+// Os blocos que a bola pode encontrar no caminho: só os da faixa do tiro (z perto de 0), já com o raio
+// da bola somado (caixas x0..x1, y0..y1 no plano do tiro).
+export function obstaculosDoCastelo(k, raio = MUNICOES.normal.raio) {
+  return k.blocos.filter((b) => Math.abs(b.z) < b.d / 2 + raio)
+    .map((b) => ({ x0: b.x - b.w / 2 - raio, x1: b.x + b.w / 2 + raio, y0: b.y - b.h / 2 - raio, y1: b.y + b.h / 2 + raio }));
+}
+
 // O voo passa por cima dos morros até chegar perto do castelo do alvo? (bater no castelo vale)
-export function caminhoLivre(lado, angulo, v, alvo, ax, terreno = null) {
-  if (!terreno) return true;
+// Com obstáculos, também não pode bater num bloco antes de chegar ao alvo (a coroa lá no alto).
+export function caminhoLivre(lado, angulo, v, alvo, ax, terreno = null, obstaculos = null) {
+  if (!terreno && !obstaculos?.length) return true;
   const o = origemDoTiro(lado, angulo, terreno); const vel = velocidadeDe(lado, angulo, v);
   let { x, y } = o; let { vx, vy } = vel;
   const sentido = Math.sign(alvo.x - x) || 1;
+  let morros = !!terreno;
   for (let k = 0; k < 900; k++) {
     vx += ax * DT; vy -= G * DT;
     x += vx * DT; y += vy * DT;
-    if ((alvo.x - x) * sentido < 3.2) return true;
-    if (y < alturaDoChao(terreno, x) + 0.3) return false;
+    if (morros && (alvo.x - x) * sentido < 3.2) { morros = false; if (!obstaculos?.length) return true; }
+    if (morros && y < alturaDoChao(terreno, x) + 0.3) return false;
+    if (obstaculos?.length) {
+      if (Math.hypot(alvo.x - x, alvo.y - y) < 0.95) return true;
+      if (obstaculos.some((q) => x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1)) return false;
+      if ((x - alvo.x) * sentido > 2 || y < -40) return false;
+    }
   }
   return false;
 }
 
 // O robô calcula o tiro que acerta o alvo (por cima dos morros) e depois "treme a mão" conforme o nível.
-export function mirarRobo({ alvo, ax = 0, nivel = 'medio', rng = Math.random, lado = 'robo', terreno = null }) {
+// Com obstáculos (os blocos do castelo do alvo na faixa do tiro), ele procura um voo que chegue na coroa
+// por cima das torres da frente; se não houver, mira mesmo assim.
+export function mirarRobo({ alvo, ax = 0, nivel = 'medio', rng = Math.random, lado = 'robo', terreno = null, obstaculos = null }) {
   const cfg = MIRA[nivel] ?? MIRA.medio;
   const axVisto = ax * cfg.vento;
+  let obs = obstaculos;
   const tentar = (ang) => {
     const vv = velocidadePara(lado, ang, alvo, axVisto, terreno);
-    return vv !== null && caminhoLivre(lado, ang, vv, alvo, axVisto, terreno) ? vv : null;
+    return vv !== null && caminhoLivre(lado, ang, vv, alvo, axVisto, terreno, obs) ? vv : null;
   };
   let angulo; let v = null;
   for (let tent = 0; tent < 12 && v === null; tent++) {
@@ -390,9 +650,13 @@ export function mirarRobo({ alvo, ax = 0, nivel = 'medio', rng = Math.random, la
     v = tentar(angulo);
   }
   if (v === null) {
-    // nenhum ângulo do jeito dele serve (morro alto, vento contra): procura o tiro mais fraco que passa
+    // nenhum ângulo do jeito dele serve (morro alto, vento contra, torre na frente): procura o tiro mais fraco que passa
     let melhor = null;
-    for (let a = 15; a <= 80; a += 2.5) { const vv = tentar(a); if (vv !== null && (!melhor || vv < melhor.v)) melhor = { a, v: vv }; }
+    for (const comObs of obs ? [true, false] : [false]) {
+      if (!comObs) obs = null;
+      for (let a = 15; a <= 80; a += 2.5) { const vv = tentar(a); if (vv !== null && (!melhor || vv < melhor.v)) melhor = { a, v: vv }; }
+      if (melhor) break;
+    }
     if (melhor) { angulo = melhor.a; v = melhor.v; } else { angulo = 45; v = velocidadePara(lado, 45, alvo, axVisto, terreno) ?? VMAX * 0.8; }
   }
   const exato = { angulo, v };
@@ -445,7 +709,7 @@ export function novaPartida({ nivel = 'medio', modo = 'robo', fase = null, roboC
 }
 
 export function sortearVariante(rng = Math.random) {
-  const ops = ['classico', 'classico', 'muralha', 'alto'];
+  const ops = ['classico', 'muralha', 'alto', 'fortaleza', 'palacio', 'torres'];
   return ops[Math.floor(rng() * ops.length) % ops.length];
 }
 
