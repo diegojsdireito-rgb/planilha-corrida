@@ -21,6 +21,7 @@ import * as telaDomino from './telas/domino.js';
 import * as telaMancala from './telas/mancala.js';
 import * as telaBatalha from './telas/batalha.js';
 import * as telaCastelos from './telas/castelos.js';
+import * as telaVoo from './telas/voo.js';
 import * as telaCores from './telas/cores.js';
 import * as telaLabirinto from './telas/labirinto.js';
 import * as telaPescaria from './telas/pescaria.js';
@@ -182,7 +183,7 @@ const JOGOS = [
 // Os jogos mais novos trazem a descrição e o ícone no próprio módulo da tela.
 const deTela = (tela) => ({ ...tela.INFO, tela, icone: tela.ICONE, ...(tela.resumo ? { resumo: tela.resumo } : {}) });
 JOGOS.splice(JOGOS.findIndex((j) => j.id === 'velha') + 1, 0, ...[telaDomino, telaMancala, telaBatalha, telaCastelos, telaCores].map(deTela));
-JOGOS.push(...[telaMemoria, telaQuebra, telaCacapalavras, telaForca, telaNumeros, telaLabirinto, telaPescaria, telaBichinho, telaDetetive].map(deTela));
+JOGOS.push(...[telaMemoria, telaQuebra, telaCacapalavras, telaForca, telaNumeros, telaLabirinto, telaPescaria, telaBichinho, telaDetetive, telaVoo].map(deTela));
 for (const j of JOGOS) j.icone ??= ICONES[j.id];
 
 let sairDaTela = null;

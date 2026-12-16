@@ -53,6 +53,9 @@ export function destravar() {
   liberado = c.state === 'running';
 }
 
+// Para os jogos que montam o próprio som contínuo (o motor do Céu Aberto): o contexto já destravado.
+export const contextoDeAudio = () => contexto();
+
 // Para conferir em testes e no aparelho.
 export const estadoDoAudio = () => ({ ligado: prefs.som, contexto: ctx?.state ?? 'nenhum', sessao: navigator.audioSession?.type ?? 'sem suporte' });
 
