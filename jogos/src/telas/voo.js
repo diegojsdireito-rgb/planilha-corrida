@@ -1,0 +1,610 @@
+// Tela do Céu Aberto: o voo livre com o Sabiá na Ilha Azul. A física fica em voo.js, o 3D em voo3d.js,
+// o painel em voo-painel.js e os sons em voo-som.js; aqui ficam a escolha do voo, os controles na tela
+// (manche, potência, flaps, freio, leme, câmera), o teclado, a inclinação do celular e o laço do jogo.
+import { el } from '../comum.js';
+import { prefs, guardar } from '../dados.js';
+import * as V from '../voo.js';
+import { layoutPainel, desenharPainel } from '../voo-painel.js';
+import { criarSomDoVoo } from '../voo-som.js';
+
+export const INFO = {
+  id: 'voo',
+  nome: 'Céu Aberto',
+  descricao: 'Simulador de voo: decole, voe e pouse o Sabiá',
+  solo: true,
+  semNivel: true,
+  rotuloNovo: 'Opções do voo',
+  regras: [
+    'Você pilota o Sabiá, um monomotor de treinamento, na Ilha Azul. Ele voa de verdade: precisa de velocidade para sustentar, perde velocidade quando sobe e estola se o nariz ficar alto demais e devagar.',
+    'Comece na cabeceira da pista 09 (motor ligado, pronto para decolar) ou no ar, a 1.500 pés, alinhado para pousar. Escolha também a hora do dia (manhã, tarde ou pôr do sol) e o vento (calmo, fraco ou forte).',
+    'Para decolar: potência toda para cima, deixe correr até uns 55 nós e puxe o manche de leve. Suba a uns 65 a 75 nós. Para curvar, incline o manche para o lado; para nivelar, solte.',
+    'Para pousar: alinhe com a pista, reduza a potência, baixe os flaps e desça a uns 60 a 65 nós. As quatro luzes do PAPI, do lado esquerdo da pista, mostram a rampa: duas brancas e duas vermelhas é o certo; tudo branco é alto demais; tudo vermelho, baixo demais. Pouco antes de encostar, puxe de leve para tocar suave, e use o freio no chão.',
+    'No celular, deitado: o manche fica à esquerda (arraste a bolinha; puxar para baixo levanta o nariz) ou, se você escolher, é só inclinar o celular. A potência fica à direita, com os botões de flaps (0°, 10°, 20° e 30°), freio (segure), leme e câmera.',
+    'No computador: setas ou W A S D no manche (seta para baixo ou S puxa o nariz para cima), Q e E no leme, Shift ou + para mais potência, Ctrl ou − para menos, F baixa os flaps e V recolhe, B segura o freio, C troca a câmera e P ou Esc pausa.',
+    'Ajuda ao piloto: no Fácil o avião não deixa estolar nem inclinar demais, nivela as asas quando você solta o manche, mexe o leme sozinho e mostra a trajetória prevista; no Médio só o leme é automático e há o aviso de estol na tela; no Realista é tudo com você.',
+    'A torre fala com você por mensagens no alto da tela. Cada pouso ganha uma nota (suave, firme ou duro, e se foi no centro da pista) e, se for na pista, de 5 a 15 moedas 🪙, até 45 por dia. Se o avião encostar no chão ou na água fora da hora, é só tentar de novo.',
+  ],
+};
+
+export const ICONE = '<svg viewBox="0 0 12 12"><defs><linearGradient id="voo-ic" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f9be8"/><stop offset="1" stop-color="#cdeaff"/></linearGradient></defs><rect width="12" height="12" rx="2" fill="url(#voo-ic)"/><ellipse cx="3" cy="3" rx="1.6" ry=".5" fill="#fff" opacity=".9"/><ellipse cx="9.4" cy="2.2" rx="1.3" ry=".4" fill="#fff" opacity=".8"/><path d="M0 9.4q2.5-1 5 0t7-.4V10a2 2 0 0 1-2 2H2a2 2 0 0 1-2-2Z" fill="#2f86d6"/><path d="M2.4 9.6q1.6-1.1 3.4-.3l-.6.5Z" fill="#7cc05a"/><g transform="rotate(-14 6 6)"><path d="M1.6 5.6h8.8l-.2.6H1.8Z" fill="#f6f3ec"/><path d="M1.6 5.6h1.1l-.1.6h-1Z M10.4 5.6H9.3l.1.6h1Z" fill="#e8453c"/><ellipse cx="6" cy="6.6" rx="1.5" ry=".75" fill="#f6f3ec"/><path d="M5.7 4.6h.6l.1 1.4h-.8Z" fill="#e8453c"/><ellipse cx="6" cy="6.3" rx=".6" ry=".35" fill="#6fb7ef"/><circle cx="5.2" cy="7.6" r=".28" fill="#333"/><circle cx="6.8" cy="7.6" r=".28" fill="#333"/></g></svg>';
+
+const fmt = (n) => Math.round(n).toLocaleString('pt-BR');
+const opcoes = () => (prefs.voo = V.normalizarOpcoes(prefs.voo));
+
+function pousos() { return prefs.historico.filter((h) => h.j === 'voo' && h.r === 'vitoria'); }
+
+export function resumo() {
+  const p = pousos();
+  const melhor = p.reduce((m, h) => Math.max(m, h.estrelas ?? 0), 0);
+  const est = melhor ? ` · melhor ${'★'.repeat(melhor)}` : '';
+  return {
+    cartao: p.length ? `<b>${p.length}</b> ${p.length === 1 ? 'pouso' : 'pousos'}${est}` : 'Nenhum pouso ainda',
+    placar: `<span class="lado"><span class="avatar voce">🛬</span>Pousos <span class="num">${p.length}</span></span><span class="x">·</span><span class="lado">Melhor nota <span class="num">${melhor ? '★'.repeat(melhor) : '—'}</span></span>`,
+    painel: { valor: String(p.length), rotulo: p.length === 1 ? 'pouso' : 'pousos', sub: melhor ? `melhor nota: ${melhor} ${melhor === 1 ? 'estrela' : 'estrelas'}` : 'decole e pouse o Sabiá' },
+  };
+}
+
+const HEROI = `<svg viewBox="0 0 320 150" aria-hidden="true">
+  <defs><linearGradient id="voo-ceu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f9be8"/><stop offset=".7" stop-color="#bfe3ff"/><stop offset="1" stop-color="#e9f6ff"/></linearGradient>
+  <linearGradient id="voo-mar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3d8fd0"/><stop offset="1" stop-color="#1f5d99"/></linearGradient></defs>
+  <rect width="320" height="150" fill="url(#voo-ceu)"/>
+  <circle cx="272" cy="34" r="14" fill="#fff6c9"/>
+  <g fill="#fff" opacity=".92"><ellipse cx="64" cy="34" rx="26" ry="8"/><ellipse cx="82" cy="28" rx="16" ry="9"/><ellipse cx="208" cy="22" rx="20" ry="6"/><ellipse cx="220" cy="18" rx="11" ry="6"/></g>
+  <rect y="104" width="320" height="46" fill="url(#voo-mar)"/>
+  <path d="M30 108 L80 84 L104 92 L140 70 L176 90 L210 98 L250 108Z" fill="#6aa35c"/>
+  <path d="M140 70 L150 77 L131 76Z" fill="#fff"/>
+  <path d="M20 109 Q130 96 262 109Z" fill="#e9d6a5"/>
+  <path d="M60 106 L190 102 L192 105 L62 109Z" fill="#4a4d55"/>
+  <g transform="translate(206 100)"><rect width="4" height="9" fill="#fff"/><rect y="2.5" width="4" height="2" fill="#e33"/><circle cx="2" cy="-1" r="2" fill="#ffd84a"/></g>
+  <path d="M70 92 Q150 60 214 56" fill="none" stroke="#fff" stroke-width="2.4" stroke-dasharray="4 7" stroke-linecap="round" opacity=".85"/>
+  <g transform="translate(226 54) rotate(-10)">
+    <path d="M-44 -4 H44 L43 0 H-43Z" fill="#f6f3ec"/>
+    <path d="M-44 -4 H-36 L-36.5 0 H-43Z M44 -4 H36 L36.5 0 H43Z" fill="#e8453c"/>
+    <ellipse cx="0" cy="4" rx="13" ry="7" fill="#f6f3ec"/>
+    <ellipse cx="0" cy="1.5" rx="7" ry="3.6" fill="#7fc7ff"/>
+    <path d="M-2.5 -17 H2.5 L3 -3 H-3Z" fill="#e8453c"/>
+    <path d="M-16 8 H16 L15 10.5 H-15Z" fill="#f6f3ec"/>
+    <line x1="-12" y1="-2" x2="-6" y2="7" stroke="#cfcac0" stroke-width="1.2"/><line x1="12" y1="-2" x2="6" y2="7" stroke="#cfcac0" stroke-width="1.2"/>
+    <g fill="#333"><circle cx="-8" cy="14" r="2.6"/><circle cx="8" cy="14" r="2.6"/></g>
+    <circle cx="0" cy="5" r="1.6" fill="#e8453c"/>
+  </g>
+</svg>`;
+
+const TEXTO_PANE = {
+  agua: 'O Sabiá encostou na água. Avião de rodas não pousa no mar!',
+  terreno: 'O Sabiá encostou no chão (ou num morro) fora da hora. Perto das montanhas, voe mais alto; perto do chão, asas niveladas.',
+  'pouso-duro': 'O pouso foi forte demais para o trem de pouso. Na próxima, desça mais devagar e puxe de leve pouco antes de encostar.',
+  predio: 'O Sabiá chegou perto demais de um prédio do aeroporto.',
+};
+
+export function montar(area, ctl) {
+  const raiz = el('div', 'voo');
+  const inicio = el('div', 'voo-inicio');
+  const palco = el('div', 'voo-palco');
+  palco.hidden = true;
+  const tela3d = el('canvas', 'voo-3d');
+  tela3d.setAttribute('role', 'img');
+  tela3d.setAttribute('aria-label', 'Vista do voo: o Sabiá sobre a Ilha Azul');
+  const telaPainel = el('canvas', 'voo-painel');
+  telaPainel.setAttribute('aria-hidden', 'true');
+  const topo = el('div', 'voo-topo');
+  const sairEl = el('button', 'botao-icone voo-sair', '‹');
+  sairEl.setAttribute('aria-label', 'Sair do voo');
+  const hudEl = el('div', 'voo-pilula voo-hud');
+  hudEl.setAttribute('aria-live', 'off');
+  const camEl = el('button', 'voo-pilula voo-cam-topo', '🎥 Fora');
+  camEl.setAttribute('aria-label', 'Trocar a câmera');
+  const pausaEl = el('button', 'botao-icone voo-pausa', 'Ⅱ');
+  pausaEl.setAttribute('aria-label', 'Pausar');
+  topo.append(sairEl, hudEl, camEl, pausaEl);
+  const torreEl = el('div', 'voo-torre');
+  torreEl.setAttribute('role', 'status');
+  torreEl.setAttribute('aria-live', 'polite');
+  const alertaEl = el('div', 'voo-alerta', '⚠️ ESTOL! Baixe o nariz e dê potência');
+  alertaEl.hidden = true;
+  const papiEl = el('div', 'voo-papi');
+  papiEl.hidden = true;
+  // controles
+  const manche = el('div', 'voo-manche', '<span class="voo-manche-rotulo">MANCHE</span><span class="voo-bola"></span>');
+  manche.setAttribute('role', 'slider');
+  manche.setAttribute('aria-label', 'Manche: arraste para os lados para inclinar, para baixo para subir o nariz');
+  const bolaEl = manche.querySelector('.voo-bola');
+  const lemes = el('div', 'voo-lemes', '<button data-leme="-1" aria-label="Leme para a esquerda">◀ LEME</button><button data-leme="1" aria-label="Leme para a direita">LEME ▶</button>');
+  const potencia = el('div', 'voo-potencia', '<span class="voo-pot-rotulo">POTÊNCIA</span><span class="voo-pot-trilho"><span class="voo-pot-cheio"></span><span class="voo-alavanca"></span></span><span class="voo-pot-valor">0%</span>');
+  potencia.setAttribute('role', 'slider');
+  potencia.setAttribute('aria-label', 'Potência do motor');
+  const botoes = el('div', 'voo-botoes', '<button data-acao="flaps" class="voo-btn">FLAPS<b>0°</b></button><button data-acao="freio" class="voo-btn">FREIO</button><button data-acao="camera" class="voo-btn" aria-label="Trocar a câmera">🎥<b>CÂMERA</b></button>');
+  const camada = el('div', 'voo-camada');
+  camada.hidden = true;
+  const girar = el('div', 'voo-girar', '<div class="voo-girar-cartao"><div class="voo-celular" aria-hidden="true">📱</div><strong>Vire o celular</strong><p>O Céu Aberto fica melhor com o celular deitado: o manche fica de um lado e a potência do outro.</p><button class="botao secundario">Jogar em pé mesmo</button></div>');
+  girar.hidden = true;
+  palco.append(tela3d, telaPainel, topo, torreEl, alertaEl, papiEl, manche, lemes, potencia, botoes, camada, girar);
+  raiz.append(inicio, palco);
+  area.append(raiz);
+
+  const reduzir = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const som = criarSomDoVoo();
+  let cena = null;
+  let av = null; let voo = null; let vento = null; let ajuda = 'facil';
+  let camera = 'cabine';
+  let pausado = false; let rodando = false; let geracao = 0; let lacoId = 0;
+  let acumulador = 0; let anterior = 0; let tempoTorre = 0; let tempoHud = 0; let tempoTraj = 0; let tempoPainel = 0;
+  let trajetoria = null;
+  let W = 1; let H = 1; let dpr = 1;
+  let comecouEm = 'pista';
+  let girarDispensado = false;
+  let ultimoAlerta = false;
+  const demo = new URLSearchParams(location.search).has('demo') ? { quadros: [] } : null;
+  // comandos do piloto (o que os controles pedem)
+  const bruto = V.comandoNeutro();
+  const entrada = { joy: null, teclas: new Set(), kx: 0, ky: 0, leme: 0, lemeBotao: 0, freioBotao: false, inclinar: null };
+
+  // ---------- Tela inicial ----------
+  function telaInicial(msg = '') {
+    geracao++;
+    sairDoVoo();
+    const o = opcoes();
+    const p = pousos();
+    const hoje = V.moedasHoje(prefs.historico);
+    const grupo = (chave, rotulo, itens) => `<p class="rotulo">${rotulo}</p><div class="voo-opcoes voo-op-${chave}" role="radiogroup" aria-label="${rotulo}">${itens.map(([id, em, nome, sub]) => `<button role="radio" data-op="${chave}" data-valor="${id}" aria-checked="${o[chave] === id}"><span class="em">${em}</span><b>${nome}</b>${sub ? `<small>${sub}</small>` : ''}</button>`).join('')}</div>`;
+    const temInclinar = typeof window.DeviceOrientationEvent !== 'undefined' && ('ontouchstart' in window || navigator.maxTouchPoints > 0);
+    inicio.hidden = false;
+    inicio.innerHTML = `
+      <div class="voo-heroi">${HEROI}</div>
+      <div class="voo-carteira"><span>🛬 <b>${p.length}</b> ${p.length === 1 ? 'pouso' : 'pousos'}</span><span>🪙 <b>${fmt(prefs.carteira?.moedas ?? 0)}</b> moedas</span><span>hoje: <b>${hoje}</b> de ${V.LIMITE_MOEDAS_DIA}</span></div>
+      ${msg ? `<p class="voo-msg" role="status">${msg}</p>` : ''}
+      <h3 class="voo-titulo">✈️ Voo livre · Ilha Azul</h3>
+      ${grupo('inicio', 'Onde começar', [['pista', '🛫', 'Na cabeceira', 'pista 09, pronto para decolar'], ['ar', '🛬', 'No ar', '1.500 pés, na aproximação']])}
+      ${grupo('hora', 'Hora do dia', [['manha', '🌅', 'Manhã'], ['tarde', '☀️', 'Tarde'], ['por', '🌇', 'Pôr do sol']])}
+      ${grupo('vento', 'Vento', [['calmo', '🍃', 'Calmo'], ['fraco', '💨', 'Fraco', '8 nós'], ['forte', '🌬️', 'Forte', '18 nós, com rajadas']])}
+      ${grupo('ajuda', 'Ajuda ao piloto', [['facil', '🐣', 'Fácil', 'não deixa estolar'], ['medio', '🧭', 'Médio', 'leme automático'], ['realista', '🎓', 'Realista', 'tudo manual']])}
+      ${temInclinar ? grupo('manche', 'Manche', [['tela', '🕹️', 'Na tela'], ['inclinar', '📱', 'Inclinar o celular']]) : ''}
+      <button class="botao grande voo-voar" data-voar>✈️ Voar!</button>`;
+    inicio.querySelectorAll('[data-op]').forEach((b) => {
+      b.onclick = () => { prefs.voo = { ...opcoes(), [b.dataset.op]: b.dataset.valor }; guardar(); ctl.som('clique'); telaInicial(); };
+    });
+    inicio.querySelector('[data-voar]').onclick = () => voar();
+    ctl.status('Escolha como quer voar e toque em Voar!', 'voce');
+  }
+
+  // ---------- Começar o voo ----------
+  async function voar(onde = null) {
+    ctl.som('clique');
+    const minha = ++geracao;
+    const o = opcoes();
+    comecouEm = onde ?? o.inicio;
+    ajuda = o.ajuda;
+    mostrarPalco();
+    cartao('<strong>Preparando o Sabiá…</strong><p class="voo-carregando">✈️ ☁️ 🏝️</p>', []);
+    if (o.manche === 'inclinar' && !entrada.inclinar) await ligarInclinacao();
+    if (minha !== geracao) return;
+    if (!cena) {
+      try {
+        const m = await import('../voo3d.js');
+        if (minha !== geracao) return;
+        cena = m.criarCena(tela3d, { reduzirMovimento: reduzir });
+      } catch (e) { console.error(e); cena = null; }
+    }
+    if (minha !== geracao) return;
+    if (!cena) {
+      cartao('<strong>Ops! Este aparelho não conseguiu abrir o 3D</strong><p>O Céu Aberto precisa de gráficos 3D (WebGL). Tente atualizar o navegador ou jogar em outro aparelho.</p>', [['Voltar', () => telaInicial()]]);
+      return;
+    }
+    cena.montar({ hora: o.hora });
+    medir();
+    som.ligar();
+    reiniciarVoo();
+    camada.hidden = true;
+    rodando = true; pausado = false; anterior = 0;
+    const id = ++lacoId;
+    requestAnimationFrame((t) => laco(t, id));
+  }
+
+  function reiniciarVoo() {
+    const o = opcoes();
+    vento = V.sortearVento(o.vento);
+    const r = V.comecarVoo(comecouEm);
+    av = r.av;
+    Object.assign(bruto, r.cmd, { manche: { x: 0, y: 0 }, leme: 0, freio: 0 });
+    voo = V.novoVoo({ inicio: comecouEm, vento });
+    acumulador = 0; tempoTorre = 0; trajetoria = null;
+    entrada.kx = 0; entrada.ky = 0;
+    if (entrada.inclinar) entrada.inclinar.zero = null; // recalibra
+    palco.dataset.ajuda = ajuda;
+    desenharBotoes();
+    torreEl.classList.remove('mostra');
+    ctl.status(comecouEm === 'pista' ? 'Na cabeceira da pista 09: potência toda e boa decolagem!' : 'No ar, a 1.500 pés: alinhe com a pista 09 e pouse!', 'voce');
+  }
+
+  function mostrarPalco() {
+    inicio.hidden = true;
+    palco.hidden = false;
+    palco.classList.add('tela-cheia');
+    document.documentElement.classList.add('jogo-tela-cheia');
+    palco.dataset.camera = camera;
+    medir();
+  }
+
+  function sairDoVoo() {
+    rodando = false; pausado = false;
+    palco.hidden = true;
+    palco.classList.remove('tela-cheia');
+    document.documentElement.classList.remove('jogo-tela-cheia');
+    camada.hidden = true;
+    som.desligar();
+    soltarTudo();
+  }
+
+  // ---------- Laço ----------
+  const cmdAmb = () => ({ vento: vento?.nos ? { direcao: vento.direcao, velocidade: vento.velocidade, rajadas: vento.rajadas } : null });
+  function laco(agora, id) {
+    if (id !== lacoId) return;
+    if (!rodando || !raiz.isConnected || palco.hidden) { rodando = false; return; }
+    const dt = anterior ? Math.min(0.25, (agora - anterior) / 1000) : 0;
+    anterior = agora;
+    const parado = pausado || !camada.hidden || !girar.hidden || av.pane;
+    lerControles(dt);
+    let cmd = V.aplicarAjuda(av, bruto, ajuda);
+    if (!parado) {
+      acumulador += dt;
+      const amb = cmdAmb();
+      let n = 0;
+      while (acumulador >= V.DT && n < 12) {
+        cmd = V.aplicarAjuda(av, bruto, ajuda);
+        const eventos = V.passo(av, cmd, amb, V.DT);
+        if (eventos.length) tratarEventos(eventos);
+        acumulador -= V.DT; n++;
+        if (av.pane) break;
+      }
+      if (n === 12) acumulador = 0; // aparelho lento: fica em câmera lenta em vez de travar
+    }
+    const info = V.leitura(av);
+    if (!parado) {
+      tempoTorre += dt;
+      if (tempoTorre >= 0.1) {
+        const saida = V.acompanharVoo(voo, av, info, pendentes.splice(0), tempoTorre);
+        tempoTorre = 0;
+        for (const s of saida) { if (s.torre) falarTorre(s.torre); if (s.pousou) pousou(s.pousou); }
+      }
+    }
+    // trajetória prevista no fácil
+    tempoTraj += dt;
+    if (ajuda === 'facil' && !av.noChao && !parado && tempoTraj > 0.35) { tempoTraj = 0; trajetoria = V.preverTrajetoria(av, cmd, cmdAmb(), 9, 0.45); }
+    if (ajuda !== 'facil' || av.noChao) trajetoria = null;
+    const vw = V.ventoEm(cmdAmb(), av.t);
+    cena.quadro(dt, { av, camera, painel: camera === 'cabine' ? painelFrac : 0, trajetoria, controles: cmd, vento: vw });
+    som.atualizar({ rpm: av.rpm, velocidade: av.ias, estol: av.estol && !parado, motorLigado: av.combustivel > 0 });
+    // estol na tela (fácil e médio), luzes e painel
+    const alerta = av.estol && ajuda !== 'realista' && !parado;
+    if (alerta !== ultimoAlerta) { alertaEl.hidden = !alerta; ultimoAlerta = alerta; }
+    tempoHud += dt;
+    if (tempoHud > 0.1) { tempoHud = 0; desenharHud(info); }
+    tempoPainel += dt;
+    if (camera === 'cabine' && (tempoPainel > 1 / 30 || dt === 0)) { tempoPainel = 0; desenharPainelAgora(info); }
+    if (demo) demo.quadros.push(dt);
+    requestAnimationFrame((t) => laco(t, id));
+  }
+
+  const pendentes = [];
+  function tratarEventos(eventos) {
+    for (const ev of eventos) {
+      pendentes.push(ev);
+      if (ev.tipo === 'toque') som.toque(Math.min(1, Math.max(0.2, ev.vs / 3)));
+      if (ev.tipo === 'pane') pane(ev.motivo);
+    }
+  }
+
+  // ---------- Torre ----------
+  let torreRelogio = null;
+  function falarTorre(texto) {
+    torreEl.innerHTML = `<span class="ic">🗼</span><span><b>Torre Ilha Azul:</b> “${texto}”</span>`;
+    torreEl.classList.remove('mostra'); void torreEl.offsetWidth; torreEl.classList.add('mostra');
+    som.radio();
+    clearTimeout(torreRelogio);
+    torreRelogio = setTimeout(() => torreEl.classList.remove('mostra'), 7000);
+  }
+
+  // ---------- Pouso e pane ----------
+  function pousou(nota) {
+    const jaHoje = V.moedasHoje(prefs.historico);
+    const moedas = V.moedasDoPouso(nota, jaHoje);
+    if (moedas) { prefs.carteira = { ...prefs.carteira, moedas: (prefs.carteira?.moedas ?? 0) + moedas }; guardar(); }
+    const como = { suave: 'suave', firme: 'firme', duro: 'duro' }[nota.toque];
+    const onde = !nota.naPista ? 'fora da pista' : nota.centralizado ? 'bem no centro da pista' : `${Math.abs(nota.desvio).toFixed(0)} m fora do centro`;
+    if (nota.naPista) ctl.fim('vitoria', `Pouso ${como}, ${onde}${moedas ? ` · +${moedas} moedas` : ''}`, null, { moedas, estrelas: nota.estrelas, toque: nota.toque, fpm: nota.fpm });
+    else ctl.status(`Pouso ${como} ${onde}`, 'voce');
+    setTimeout(() => {
+      if (!rodando || av.pane) return;
+      const est = `<p class="voo-estrelas" aria-label="${nota.estrelas} de 3 estrelas">${[1, 2, 3].map((k) => `<i class="${k <= nota.estrelas ? 'sim' : ''}">★</i>`).join('')}</p>`;
+      const ganho = moedas ? `<p class="voo-ganho">+${moedas} 🪙</p>` : nota.naPista && jaHoje >= V.LIMITE_MOEDAS_DIA ? '<p class="voo-pequeno">Você já ganhou as moedas de hoje. Amanhã tem mais!</p>' : '';
+      cartao(`<strong>${nota.naPista ? 'Pouso feito! 🎉' : 'Pousou na grama!'}</strong>${est}<p>Toque ${como} (${fmt(nota.fpm)} pés/min), ${onde}.</p>${ganho}`,
+        [['Continuar voando', () => { camada.hidden = true; anterior = 0; }], ['Voltar ao começo', () => { reiniciarVoo(); camada.hidden = true; anterior = 0; }], ['Voo livre', () => telaInicial()]]);
+    }, 1400);
+  }
+
+  function pane(motivo) {
+    som.pausar(true);
+    ctl.status('Ops! Vamos tentar de novo', 'derrota');
+    setTimeout(() => {
+      if (!rodando) return;
+      cartao(`<strong>Ops! Vamos tentar de novo</strong><p>${TEXTO_PANE[motivo] ?? TEXTO_PANE.terreno}</p><p class="voo-pequeno">O Sabiá volta inteirinho para o começo. 🛠️</p>`,
+        [['Tentar de novo', () => { reiniciarVoo(); camada.hidden = true; som.pausar(false); anterior = 0; }], ['Começar no ar', () => { comecouEm = 'ar'; reiniciarVoo(); camada.hidden = true; som.pausar(false); anterior = 0; }], ['Voo livre', () => telaInicial()]]);
+    }, 700);
+  }
+
+  function cartao(html, botoesCartao) {
+    camada.hidden = false;
+    camada.innerHTML = `<div class="voo-cartao">${html}<div class="voo-cartao-botoes"></div></div>`;
+    const caixa = camada.querySelector('.voo-cartao-botoes');
+    botoesCartao.forEach(([txt, fn], k) => {
+      const b = el('button', `botao${k ? ' secundario' : ''}`, txt);
+      b.onclick = () => { ctl.som('clique'); fn(); };
+      caixa.append(b);
+    });
+    camada.querySelector('button')?.focus({ preventScroll: true });
+    soltarTudo();
+  }
+
+  // ---------- HUD e painel ----------
+  function desenharHud(info) {
+    if (camera === 'cabine') hudEl.innerHTML = '<span>✈️</span>Sabiá · Treinador';
+    else hudEl.innerHTML = `<span>⚡</span>${fmt(info.velocidade)} nós · <span>⬆</span>${fmt(Math.max(0, info.altitude))} pés · <span>🧭</span>${String(Math.round(info.rumo) % 360).padStart(3, '0')}°${Math.abs(info.vs) > 150 ? `<b class="voo-hud-vs"> · ${info.vs > 0 ? '↗' : '↘'} ${fmt(Math.round(Math.abs(info.vs) / 10) * 10)}</b>` : ''}`;
+    potencia.querySelector('.voo-pot-valor').textContent = `${Math.round(bruto.potencia * 100)}%`;
+    const pct = `${bruto.potencia * 100}%`;
+    potencia.style.setProperty('--pot', pct);
+    // PAPI na vista de fora, quando perto da pista (na cabine dá para ver as luzes de verdade)
+    const luzes = !av.noChao && info.alturaSolo < 1500 ? V.papiParaAviao(av) : null;
+    const perto = luzes && Math.hypot(av.p.x, av.p.z) < 6000;
+    papiEl.hidden = !perto || camera === 'cabine';
+    if (perto) papiEl.innerHTML = `<span>PAPI</span>${luzes.map((b) => `<i class="${b ? 'branca' : 'vermelha'}"></i>`).join('')}`;
+  }
+
+  let painelFrac = 0;
+  let layout = null;
+  function desenharPainelAgora(info) {
+    const ctx = telaPainel.getContext('2d');
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    desenharPainel(ctx, W, H, info, layout, { estolVisivel: true });
+  }
+
+  function medir() {
+    const r = palco.getBoundingClientRect();
+    W = r.width || window.innerWidth; H = r.height || window.innerHeight;
+    dpr = Math.min(2, window.devicePixelRatio || 1);
+    cena?.redimensionar(W, H, window.devicePixelRatio || 1);
+    telaPainel.width = Math.round(W * dpr); telaPainel.height = Math.round(H * dpr);
+    const m = manche.getBoundingClientRect(); const pt = potencia.getBoundingClientRect();
+    const deitado = W >= H;
+    palco.classList.toggle('deitado', deitado);
+    palco.classList.toggle('em-pe', !deitado);
+    const baixo = deitado ? 0 : Math.max(0, H - Math.min(m.top, pt.top, botoes.getBoundingClientRect().top, lemes.getBoundingClientRect().top)) + 6;
+    const bt = botoes.getBoundingClientRect();
+    layout = layoutPainel(W, H, { mE: m.right - r.left + 10, mD: r.right - Math.min(pt.left, bt.left) + 10, baixo });
+    painelFrac = layout.altura / H;
+    palco.style.setProperty('--painel', `${layout.altura}px`);
+    const pequeno = Math.min(W, H) < 700 && H > W;
+    girar.hidden = !pequeno || girarDispensado || palco.hidden;
+    if (!telaPainel.hidden && av && camera === 'cabine') desenharPainelAgora(V.leitura(av));
+  }
+  const observador = new ResizeObserver(() => { if (!palco.hidden) medir(); });
+  observador.observe(palco);
+  girar.querySelector('button').onclick = () => { girarDispensado = true; girar.hidden = true; ctl.som('clique'); anterior = 0; };
+
+  // ---------- Controles na tela ----------
+  function lerControles(dt) {
+    // manche: joystick > teclado > inclinação
+    const k = entrada.teclas;
+    const tx = (k.has('ArrowRight') || k.has('d') ? 1 : 0) - (k.has('ArrowLeft') || k.has('a') ? 1 : 0);
+    const ty = (k.has('ArrowDown') || k.has('s') ? 1 : 0) - (k.has('ArrowUp') || k.has('w') ? 1 : 0);
+    const f = Math.min(1, dt * 3.5);
+    entrada.kx += (tx * 0.8 - entrada.kx) * f; entrada.ky += (ty * 0.7 - entrada.ky) * f;
+    if (entrada.joy) { bruto.manche.x = entrada.joy.x; bruto.manche.y = entrada.joy.y; }
+    else if (tx || ty || Math.abs(entrada.kx) > 0.02 || Math.abs(entrada.ky) > 0.02) { bruto.manche.x = entrada.kx; bruto.manche.y = entrada.ky; }
+    else if (entrada.inclinar?.valor) { bruto.manche.x = entrada.inclinar.valor.x; bruto.manche.y = entrada.inclinar.valor.y; }
+    else { bruto.manche.x *= 1 - f * 2; bruto.manche.y *= 1 - f * 2; if (Math.abs(bruto.manche.x) < 0.01) bruto.manche.x = 0; if (Math.abs(bruto.manche.y) < 0.01) bruto.manche.y = 0; }
+    if (!entrada.joy) desenharBola();
+    // leme
+    const tl = (k.has('e') ? 1 : 0) - (k.has('q') ? 1 : 0) + entrada.lemeBotao;
+    entrada.leme += (Math.max(-1, Math.min(1, tl)) - entrada.leme) * Math.min(1, dt * 5);
+    bruto.leme = Math.abs(entrada.leme) < 0.02 ? 0 : entrada.leme;
+    // potência pelo teclado
+    const tp = (k.has('Shift') || k.has('+') || k.has('=') || k.has('PageUp') ? 1 : 0) - (k.has('Control') || k.has('-') || k.has('PageDown') ? 1 : 0);
+    if (tp) { bruto.potencia = Math.max(0, Math.min(1, bruto.potencia + tp * dt * 0.6)); desenharPotencia(); }
+    bruto.freio = entrada.freioBotao || k.has('b') ? 1 : 0;
+    botoes.querySelector('[data-acao="freio"]').classList.toggle('ativo', !!bruto.freio);
+  }
+
+  function desenharBola() {
+    const r = manche.clientWidth / 2 - bolaEl.clientWidth / 2;
+    bolaEl.style.transform = `translate(${bruto.manche.x * r}px, ${bruto.manche.y * r}px)`;
+  }
+  function desenharPotencia() {
+    potencia.style.setProperty('--pot', `${bruto.potencia * 100}%`);
+    potencia.querySelector('.voo-pot-valor').textContent = `${Math.round(bruto.potencia * 100)}%`;
+  }
+  function desenharBotoes() {
+    botoes.querySelector('[data-acao="flaps"] b').textContent = `${V.FLAPS[bruto.flaps]}°`;
+    camEl.textContent = camera === 'cabine' ? '🎥 Cabine' : '🎥 Fora';
+    palco.dataset.camera = camera;
+    telaPainel.hidden = camera !== 'cabine';
+    desenharPotencia();
+  }
+
+  manche.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    entrada.joy = { id: e.pointerId, x: 0, y: 0 };
+    try { manche.setPointerCapture(e.pointerId); } catch { /* nada */ }
+    moverManche(e);
+    manche.classList.add('ativo');
+  });
+  function moverManche(e) {
+    if (!entrada.joy || e.pointerId !== entrada.joy.id) return;
+    const r = manche.getBoundingClientRect();
+    const raio = r.width / 2 - bolaEl.clientWidth / 2;
+    let x = (e.clientX - (r.left + r.width / 2)) / raio; let y = (e.clientY - (r.top + r.height / 2)) / raio;
+    const l = Math.hypot(x, y);
+    if (l > 1) { x /= l; y /= l; }
+    entrada.joy.x = x; entrada.joy.y = y;
+    bolaEl.style.transform = `translate(${x * raio}px, ${y * raio}px)`;
+  }
+  manche.addEventListener('pointermove', moverManche);
+  const soltarManche = (e) => { if (entrada.joy && e.pointerId === entrada.joy.id) { entrada.joy = null; manche.classList.remove('ativo'); } };
+  manche.addEventListener('pointerup', soltarManche);
+  manche.addEventListener('pointercancel', soltarManche);
+
+  let arrastoPot = null;
+  potencia.addEventListener('pointerdown', (e) => {
+    e.preventDefault();
+    arrastoPot = e.pointerId;
+    try { potencia.setPointerCapture(e.pointerId); } catch { /* nada */ }
+    moverPotencia(e);
+  });
+  function moverPotencia(e) {
+    if (arrastoPot !== e.pointerId) return;
+    const t = potencia.querySelector('.voo-pot-trilho').getBoundingClientRect();
+    bruto.potencia = Math.max(0, Math.min(1, 1 - (e.clientY - t.top) / t.height));
+    if (bruto.potencia < 0.03) bruto.potencia = 0;
+    if (bruto.potencia > 0.97) bruto.potencia = 1;
+    desenharPotencia();
+  }
+  potencia.addEventListener('pointermove', moverPotencia);
+  potencia.addEventListener('pointerup', () => { arrastoPot = null; });
+  potencia.addEventListener('pointercancel', () => { arrastoPot = null; });
+
+  lemes.querySelectorAll('[data-leme]').forEach((b) => {
+    const v = Number(b.dataset.leme);
+    b.addEventListener('pointerdown', (e) => { e.preventDefault(); entrada.lemeBotao = v; b.classList.add('ativo'); try { b.setPointerCapture(e.pointerId); } catch { /* nada */ } });
+    const solta = () => { if (entrada.lemeBotao === v) entrada.lemeBotao = 0; b.classList.remove('ativo'); };
+    b.addEventListener('pointerup', solta); b.addEventListener('pointercancel', solta);
+  });
+  const freioBtn = botoes.querySelector('[data-acao="freio"]');
+  freioBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); entrada.freioBotao = true; try { freioBtn.setPointerCapture(e.pointerId); } catch { /* nada */ } });
+  freioBtn.addEventListener('pointerup', () => { entrada.freioBotao = false; });
+  freioBtn.addEventListener('pointercancel', () => { entrada.freioBotao = false; });
+  botoes.querySelector('[data-acao="flaps"]').onclick = () => mudarFlaps(bruto.flaps >= 3 ? -3 : 1);
+  botoes.querySelector('[data-acao="camera"]').onclick = () => trocarCamera();
+  camEl.onclick = () => trocarCamera();
+
+  function mudarFlaps(d) {
+    bruto.flaps = Math.max(0, Math.min(3, bruto.flaps + d));
+    ctl.som('clique');
+    desenharBotoes();
+  }
+  function trocarCamera() {
+    camera = camera === 'cabine' ? 'fora' : 'cabine';
+    ctl.som('clique');
+    desenharBotoes();
+    medir();
+  }
+  function soltarTudo() {
+    entrada.joy = null; entrada.teclas.clear(); entrada.lemeBotao = 0; entrada.freioBotao = false; arrastoPot = null;
+    manche.classList.remove('ativo');
+  }
+  palco.addEventListener('touchmove', (e) => { if (!e.target.closest('.voo-cartao')) e.preventDefault(); }, { passive: false });
+  palco.addEventListener('contextmenu', (e) => e.preventDefault());
+
+  // ---------- Teclado ----------
+  const normal = (e) => (e.key.length === 1 ? e.key.toLowerCase() : e.key);
+  const teclaDesce = (e) => {
+    if (!raiz.isConnected) { limparOuvintes(); return; }
+    if (palco.hidden) return;
+    const k = normal(e);
+    if (k === 'Escape' || k === 'p') { e.preventDefault(); pausar(!pausado); return; }
+    if (!camada.hidden) return;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', ' ', 'PageUp', 'PageDown'].includes(k)) e.preventDefault();
+    if (e.repeat) return;
+    if (k === 'f') { mudarFlaps(e.shiftKey ? -1 : 1); return; }
+    if (k === 'v') { mudarFlaps(-1); return; }
+    if (k === 'c') { trocarCamera(); return; }
+    entrada.teclas.add(k);
+  };
+  const teclaSobe = (e) => { entrada.teclas.delete(normal(e)); if (e.key === 'Shift') entrada.teclas.delete('Shift'); };
+  document.addEventListener('keydown', teclaDesce);
+  document.addEventListener('keyup', teclaSobe);
+  const perdeuFoco = () => soltarTudo();
+  window.addEventListener('blur', perdeuFoco);
+
+  // ---------- Inclinar o celular ----------
+  async function ligarInclinacao() {
+    try {
+      if (typeof DeviceOrientationEvent !== 'undefined' && typeof DeviceOrientationEvent.requestPermission === 'function') {
+        const r = await DeviceOrientationEvent.requestPermission();
+        if (r !== 'granted') throw new Error('negado');
+      }
+    } catch {
+      prefs.voo = { ...opcoes(), manche: 'tela' }; guardar();
+      cartao('<strong>Sem inclinar, tudo bem!</strong><p>O celular não deixou usar a inclinação. O manche fica na tela: arraste a bolinha do lado esquerdo.</p>', [['Entendi', () => { camada.hidden = true; anterior = 0; }]]);
+      return;
+    }
+    entrada.inclinar = { zero: null, valor: null };
+    window.addEventListener('deviceorientation', aoInclinar);
+  }
+  function aoInclinar(e) {
+    const inc = entrada.inclinar;
+    if (!inc || e.beta == null || e.gamma == null) return;
+    const s = V.inclinacaoDaTela(e.beta, e.gamma, anguloDaTela());
+    if (!inc.zero) inc.zero = s;
+    const zona = (v, z = 3, max = 24) => { const a = Math.abs(v) - z; return a <= 0 ? 0 : Math.sign(v) * Math.min(1, a / (max - z)); };
+    inc.valor = { x: zona(s.rolagem), y: zona(s.arfagem - inc.zero.arfagem) };
+  }
+  const anguloDaTela = () => (screen.orientation?.angle ?? window.orientation ?? 0);
+
+  // ---------- Pausa e saída ----------
+  function pausar(sim) {
+    if (!rodando || palco.hidden || (av?.pane && sim)) return;
+    pausado = sim;
+    pausaEl.textContent = sim ? '▶' : 'Ⅱ';
+    pausaEl.setAttribute('aria-label', sim ? 'Continuar' : 'Pausar');
+    som.pausar(sim);
+    if (sim) {
+      const o = opcoes();
+      const opcoesCartao = [['Continuar', () => pausar(false)], [`Câmera: ${camera === 'cabine' ? 'cabine' : 'de fora'}`, () => { trocarCamera(); pausar(true); }]];
+      if (entrada.inclinar) opcoesCartao.push(['Recentralizar a inclinação', () => { entrada.inclinar.zero = null; pausar(false); }]);
+      opcoesCartao.push(['Recomeçar', () => { reiniciarVoo(); pausar(false); }], ['Sair do voo', () => telaInicial()]);
+      cartao(`<strong>Pausado</strong><p>Ajuda: ${{ facil: 'Fácil', medio: 'Médio', realista: 'Realista' }[o.ajuda]} · ${V.textoVento(vento)}</p>`, opcoesCartao);
+    } else { camada.hidden = true; anterior = 0; }
+  }
+  pausaEl.onclick = () => { ctl.som('clique'); pausar(!pausado); };
+  sairEl.onclick = () => { ctl.som('clique'); telaInicial(); };
+  const aoEsconder = () => {
+    if (document.hidden && rodando && !pausado && camada.hidden) pausar(true);
+    if (document.hidden) som.pausar(true);
+    else if (!pausado && camada.hidden) som.pausar(false);
+  };
+  document.addEventListener('visibilitychange', aoEsconder);
+
+  function limparOuvintes() {
+    document.removeEventListener('keydown', teclaDesce);
+    document.removeEventListener('keyup', teclaSobe);
+    document.removeEventListener('visibilitychange', aoEsconder);
+    window.removeEventListener('blur', perdeuFoco);
+    window.removeEventListener('deviceorientation', aoInclinar);
+  }
+
+  // Ao sair do jogo, libera o 3D, desliga os sons e devolve a rolagem ao app.
+  const vigia = setInterval(() => {
+    if (raiz.isConnected) return;
+    clearInterval(vigia);
+    geracao++;
+    sairDoVoo();
+    observador.disconnect();
+    limparOuvintes();
+    cena?.destruir();
+    cena = null;
+  }, 1000);
+
+  // Só para capturas e testes (?demo no endereço): ver o estado do voo.
+  if (demo) {
+    window.vooDemo = {
+      estado: () => (av ? { info: V.leitura(av), p: { ...av.p }, pane: av.pane, voo: { fase: voo.fase, pousos: voo.pousos, autorizado: voo.autorizado }, camera, pausado, cartao: !camada.hidden, potencia: bruto.potencia, flaps: bruto.flaps, manche: { ...bruto.manche }, ajuda, cena: cena?.info(), torre: torreEl.textContent, papi: V.papiParaAviao(av), moedas: prefs.carteira?.moedas } : null),
+      quadros: () => demo.quadros.splice(0),
+      voar,
+      pausar,
+      reiniciar: reiniciarVoo,
+      combustivel: (c) => { av.combustivel = c; },
+    };
+  }
+
+  telaInicial();
+  return { reiniciar: () => telaInicial() };
+}
