@@ -1,7 +1,8 @@
 /* ---------- Céu Aberto (simulador de voo) ---------- */
 .voo { max-width: 520px; margin: 0 auto; }
 .voo-inicio[hidden], .voo-palco[hidden], .voo-camada[hidden], .voo-girar[hidden], .voo-alerta[hidden], .voo-papi[hidden], .voo-painel[hidden],
-.voo-fita[hidden], .voo-rosa[hidden], .voo-mini[hidden], .voo-menu-cam[hidden], .voo-gotas[hidden], .voo-mapa[hidden] { display: none; }
+.voo-fita[hidden], .voo-rosa[hidden], .voo-mini[hidden], .voo-menu-cam[hidden], .voo-gotas[hidden], .voo-mapa[hidden],
+.voo-escola[hidden], .voo-alvo[hidden], .voo-bolinha[hidden] { display: none; }
 
 /* tela inicial (segue o tema claro/escuro do app) */
 .voo-heroi { border-radius: 20px; overflow: hidden; box-shadow: var(--sombra); line-height: 0; margin-bottom: 12px; }
@@ -12,8 +13,8 @@
 .voo-titulo { font-family: var(--titulos); font-size: 20px; margin: 4px 2px 8px; }
 .voo-msg { background: var(--cartao); border: 1px solid var(--borda); border-left: 4px solid var(--marca); border-radius: 12px; padding: 8px 12px; margin: 0 0 12px; font-weight: 600; }
 .voo-opcoes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 14px; }
-.voo-op-inicio, .voo-op-manche, .voo-op-aeroporto, .voo-op-tempo { grid-template-columns: repeat(2, 1fr); }
-@media (min-width: 440px) { .voo-op-aeroporto, .voo-op-tempo { grid-template-columns: repeat(4, 1fr); } }
+.voo-op-inicio, .voo-op-manche, .voo-op-aeroporto, .voo-op-tempo, .voo-op-hora { grid-template-columns: repeat(2, 1fr); }
+@media (min-width: 440px) { .voo-op-aeroporto, .voo-op-tempo, .voo-op-hora { grid-template-columns: repeat(4, 1fr); } }
 .voo-opcoes button {
   border: 2px solid var(--borda); background: var(--cartao); border-radius: 14px; padding: 8px 4px; font-size: 13px;
   display: flex; flex-direction: column; align-items: center; gap: 1px; color: var(--texto); line-height: 1.15; text-align: center;
@@ -27,7 +28,7 @@
 .voo-palco {
   position: relative; height: min(70vh, 640px); border-radius: 20px; overflow: hidden; background: #bfe3ff;
   touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
-  --seg-e: max(env(safe-area-inset-left), 12px); --seg-d: max(env(safe-area-inset-right), 12px); --seg-b: max(env(safe-area-inset-bottom), 10px);
+  --esc-l: min(320px, 38%); --seg-e: max(env(safe-area-inset-left), 12px); --seg-d: max(env(safe-area-inset-right), 12px); --seg-b: max(env(safe-area-inset-bottom), 10px);
 }
 .voo-palco.tela-cheia { position: fixed; inset: 0; z-index: 50; width: 100vw; height: 100vh; height: 100dvh; margin: 0; border-radius: 0; }
 .voo-3d, .voo-painel { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
@@ -144,9 +145,9 @@
 .voo-palco.deitado .voo-cartao { width: min(520px, 100%); }
 .voo-palco.deitado .voo-cartao-botoes { flex-direction: row; flex-wrap: wrap; justify-content: center; }
 .voo-palco.deitado .voo-cartao-botoes .botao { flex: 1 1 140px; }
-.voo-estrelas { font-size: 38px; letter-spacing: 6px; color: var(--borda); line-height: 1.1; }
+.voo-estrelas, .voo-cartao .voo-estrelas { font-size: 38px; letter-spacing: 6px; color: var(--borda); line-height: 1.1; }
 .voo-estrelas i { font-style: normal; }
-.voo-estrelas .sim { color: #f2b100; }
+.voo-estrelas .sim, .voo-cartao .voo-estrelas .sim { color: #f2b100; }
 .voo-ganho { font-family: var(--titulos); font-size: 26px; font-weight: 900; color: #e0a000 !important; }
 .voo-pequeno { font-size: 13px; }
 .voo-carregando { font-size: 26px; letter-spacing: 6px; }
@@ -220,3 +221,163 @@
 @media (max-height: 520px) { .voo-mapa-lado { gap: 4px; } .voo-mapa-lado p { font-size: 13px; } .voo-mapa-ap { padding: 3px 8px; } .voo-mapa-lado strong { font-size: 17px; } }
 .voo-palco.em-pe .voo-mapa-caixa { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
 .voo-palco.em-pe .voo-mapa-lado { max-height: 46vh; }
+
+/* ---------- Escola de Aviação ---------- */
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; font-style: normal; }
+.voo-abas { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: var(--preenchido); border-radius: 16px; padding: 4px; margin: 0 0 14px; }
+.voo-abas button { border: 0; background: none; color: var(--suave); font-weight: 800; font-size: 15px; padding: 10px 6px; border-radius: 12px; }
+.voo-abas button[aria-selected="true"] { background: var(--cartao); color: var(--texto); box-shadow: 0 1px 4px rgba(0, 0, 0, .12); }
+
+.voo-brev { background: linear-gradient(135deg, #2f86d6, #4fb0e8); color: #fff; border-radius: 18px; padding: 12px 14px; margin-bottom: 12px; box-shadow: var(--sombra); }
+.voo-brev-topo { display: flex; align-items: center; gap: 10px; }
+.voo-brev-ic { font-size: 30px; line-height: 1; }
+.voo-brev-txt { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+.voo-brev-txt b { font-family: var(--titulos); font-size: 17px; }
+.voo-brev-txt small { font-size: 14px; opacity: .92; font-variant-numeric: tabular-nums; }
+.voo-brev-ver { flex: none; padding: 6px 12px; font-size: 14px; }
+.voo-barra { height: 9px; border-radius: 999px; background: rgba(255, 255, 255, .3); margin-top: 9px; overflow: hidden; }
+.voo-barra i { display: block; height: 100%; border-radius: inherit; background: #ffd84a; }
+@media (prefers-color-scheme: dark) { .voo-brev { background: linear-gradient(135deg, #1d4f80, #24689a); } }
+
+.voo-licoes { display: grid; gap: 6px; margin-bottom: 14px; }
+@media (min-width: 440px) { .voo-licoes { grid-template-columns: 1fr 1fr; } }
+.voo-li {
+  display: flex; align-items: center; gap: 8px; text-align: left; background: var(--cartao); color: var(--texto); border: 2px solid var(--borda);
+  border-radius: 14px; padding: 7px 9px; font-size: 13px; min-height: 52px;
+}
+.voo-li-n { width: 28px; height: 28px; border-radius: 50%; background: #2f86d6; color: #fff; display: grid; place-items: center; font-weight: 900; flex: none; font-size: 14px; }
+.voo-li.ok .voo-li-n { background: #2fa35a; }
+.voo-li.trava { opacity: .5; }
+.voo-li.trava .voo-li-n { background: var(--neutro); font-size: 12px; }
+.voo-li.prox { border-color: #2f86d6; box-shadow: 0 0 0 2px rgba(47, 134, 214, .35); }
+.voo-li-ic { font-size: 20px; flex: none; }
+.voo-li-txt { display: flex; flex-direction: column; min-width: 0; flex: 1; line-height: 1.2; }
+.voo-li-txt b { font-size: 13.5px; }
+.voo-li-txt small { color: var(--suave); font-size: 11.5px; }
+.voo-li-est { color: var(--borda); font-size: 14px; white-space: nowrap; flex: none; letter-spacing: 1px; }
+.voo-li-est i { font-style: normal; }
+.voo-li-est .sim, .voo-cp-est .sim { color: #f2b100; }
+.voo-li-est.grande { font-size: 16px; }
+.voo-avioes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; }
+.voo-aviao { background: var(--cartao); border: 2px solid var(--borda); border-radius: 14px; padding: 7px 4px; display: flex; flex-direction: column; align-items: center; text-align: center; font-size: 12px; line-height: 1.2; }
+.voo-aviao > span { font-size: 20px; }
+.voo-aviao small { color: var(--suave); font-size: 10.5px; }
+.voo-aviao.ok { border-color: #2fa35a; }
+.voo-aviao.trava { opacity: .55; }
+
+/* apresentação da lição */
+.voo-apres { background: var(--cartao); border: 1px solid var(--borda); border-radius: 22px; padding: 16px; box-shadow: var(--sombra); display: flex; flex-direction: column; gap: 10px; }
+.voo-apres-cab { display: flex; align-items: center; gap: 12px; }
+.voo-apres-ic { font-size: 44px; line-height: 1; width: 64px; height: 64px; display: grid; place-items: center; background: linear-gradient(160deg, #4f9be8, #bfe3ff); border-radius: 18px; flex: none; }
+.voo-apres-n { margin: 0; color: var(--suave); font-weight: 800; font-size: 13px; text-transform: uppercase; letter-spacing: .05em; }
+.voo-apres h3 { margin: 0; font-family: var(--titulos); font-size: 24px; }
+.voo-apres-obj { margin: 0; font-size: 16px; font-weight: 600; }
+.voo-apres-col { display: grid; gap: 8px; }
+@media (min-width: 440px) { .voo-apres-col { grid-template-columns: 1fr 1fr; } }
+.voo-apres ul { margin: 0; padding-left: 18px; font-size: 14px; display: grid; gap: 3px; }
+.voo-apres-est { list-style: "⭐ "; }
+.voo-apres .voo-voar { margin: 4px 0 0; }
+.voo-apres .voo-pequeno { margin: 0; color: var(--suave); }
+.voo-aviso, .voo-dica { margin: 0; border-radius: 12px; padding: 8px 12px; font-size: 14px; font-weight: 600; }
+.voo-aviso { background: #fff1d6; color: #7a4b00; border: 1px solid #f2c46d; }
+.voo-dica { background: #e3f1ff; color: #174a7a; border: 1px solid #a9d1f5; }
+@media (prefers-color-scheme: dark) {
+  .voo-aviso { background: #3a2a10; color: #ffd98a; border-color: #6a4b16; }
+  .voo-dica { background: #13283d; color: #b5dbff; border-color: #24496d; }
+}
+
+/* a Carteira de Piloto Mirim */
+.voo-cp { border-radius: 20px; overflow: hidden; box-shadow: 0 8px 28px rgba(0, 0, 0, .2); margin-bottom: 12px; background: linear-gradient(160deg, #fffaf0, #f3e7c9); color: #2a2135; position: relative; }
+.voo-cp-topo { background: linear-gradient(90deg, #1f5d99, #2f86d6); color: #fff; padding: 10px 14px; display: flex; flex-direction: column; }
+.voo-cp-topo span { font-family: var(--titulos); font-weight: 900; font-size: 17px; letter-spacing: .04em; }
+.voo-cp-topo small { opacity: .85; font-size: 12px; }
+.voo-cp-corpo { display: flex; gap: 14px; padding: 14px; align-items: center; }
+.voo-cp-foto { width: 84px; height: 100px; border-radius: 12px; background: #d9ecff; border: 3px solid #fff; box-shadow: 0 2px 8px rgba(0, 0, 0, .15); display: grid; place-items: center; font-size: 54px; flex: none; }
+.voo-cp dl { margin: 0; display: grid; gap: 0; font-size: 15px; }
+.voo-cp dt { font-size: 11px; text-transform: uppercase; color: #8a7a5a; font-weight: 800; letter-spacing: .05em; margin-top: 4px; }
+.voo-cp dd { margin: 0; font-weight: 800; }
+.voo-cp-licoes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 4px; padding: 0 14px 14px; }
+.voo-cp-licoes > span { background: rgba(255, 255, 255, .7); border-radius: 10px; display: flex; flex-direction: column; align-items: center; padding: 4px 0; }
+.voo-cp-licoes b { font-size: 20px; line-height: 1.1; }
+.voo-cp-est { color: #d8cdb4; font-size: 10px; letter-spacing: 0; }
+.voo-cp-est i { font-style: normal; }
+.voo-cp-asas { position: absolute; right: 12px; top: 54px; font-size: 30px; opacity: .25; transform: rotate(-20deg); }
+
+/* o instrutor no voo: balão, botões e as metas */
+.voo-escola {
+  position: absolute; z-index: 3; left: var(--seg-e); top: calc(env(safe-area-inset-top) + 56px); width: var(--esc-l);
+  max-height: calc(100% - env(safe-area-inset-top) - 56px - var(--seg-b) - 152px); overflow: auto; overscroll-behavior: contain;
+  background: rgba(255, 253, 248, .94); color: #1d1b18; border-radius: 16px; box-shadow: 0 4px 16px rgba(0, 0, 0, .25); padding: 8px 8px 7px 9px; font-size: 13px;
+}
+.voo-esc-cab { display: flex; gap: 6px; align-items: flex-start; }
+.voo-esc-fala { display: flex; gap: 7px; align-items: flex-start; cursor: pointer; flex: 1; min-width: 0; }
+.voo-esc-ic { font-size: 22px; line-height: 1; flex: none; }
+.voo-esc-txt { margin: 0; font-weight: 700; line-height: 1.3; min-height: 2.6em; }
+.voo-esc-txt.nova { animation: voo-fala .35s ease-out; }
+.voo-esc-txt.velha { opacity: .55; transition: opacity .6s; }
+@keyframes voo-fala { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.voo-esc-ctl { display: flex; flex-direction: column; gap: 4px; flex: none; }
+.voo-esc-ctl button, .voo-esc-conta { border: 0; background: #ece6da; color: #1d1b18; border-radius: 9px; font-weight: 900; font-size: 13px; min-width: 30px; min-height: 26px; padding: 2px 6px; }
+.voo-esc-conta { display: block; min-height: 0; padding: 1px 8px; margin: 4px 0 3px; font-size: 11.5px; font-variant-numeric: tabular-nums; background: none; color: #6b665d; text-transform: uppercase; letter-spacing: .04em; }
+.voo-esc-metas { list-style: none; margin: 0; padding: 0; display: grid; gap: 1px; font-size: 12px; line-height: 1.25; }
+.voo-esc-metas li { display: flex; gap: 5px; color: #6b665d; }
+.voo-esc-metas li span { width: 13px; flex: none; text-align: center; font-weight: 900; }
+.voo-esc-metas li.agora { color: #1d1b18; font-weight: 800; }
+.voo-esc-metas li.agora span { color: #2f86d6; }
+.voo-esc-metas li.feito { color: #2a8a4e; }
+.voo-esc-metas li.feito span { color: #2fa35a; }
+.voo-escola.mini .voo-esc-metas { display: none; }
+@media (prefers-color-scheme: dark) {
+  .voo-escola { background: rgba(26, 29, 37, .94); color: #f2efe8; }
+  .voo-esc-ctl button { background: #2b2f39; color: #f2efe8; }
+  .voo-esc-conta { color: #a19d94; }
+  .voo-esc-metas li { color: #a19d94; }
+  .voo-esc-metas li.agora { color: #f2efe8; }
+  .voo-esc-metas li.feito { color: #7fd8a0; }
+}
+/* nas lições a rosa dá lugar ao instrutor (a fita já mostra os pontos cardeais) */
+.voo-palco.em-licao .voo-rosa { display: none; }
+/* deitado: o instrutor à esquerda; a fita, a torre e o PAPI entre ele e o minimapa */
+.voo-palco.deitado.em-licao .voo-fita { left: calc(var(--seg-e) + var(--esc-l) + 10px); width: calc(100% - var(--seg-e) - var(--esc-l) - 10px - var(--seg-d) - 118px); transform: none; }
+.voo-palco.deitado.em-licao .voo-torre { left: calc(var(--seg-e) + var(--esc-l) + 10px); right: calc(var(--seg-d) + 118px); max-width: none; transform: translateY(-8px); }
+.voo-palco.deitado.em-licao .voo-torre.mostra { transform: none; }
+.voo-palco.deitado.em-licao .voo-papi { left: auto; right: calc(var(--seg-d) + 118px); top: calc(env(safe-area-inset-top) + 150px); }
+.voo-palco.deitado.em-licao[data-camera="cabine"] .voo-torre { top: calc(env(safe-area-inset-top) + 56px); }
+.voo-palco.deitado.em-licao[data-camera="cabine"] .voo-papi { right: var(--seg-d); top: calc(env(safe-area-inset-top) + 172px); }
+/* em pé: o instrutor embaixo do minimapa, na largura toda */
+.voo-palco.em-pe .voo-escola { top: calc(env(safe-area-inset-top) + 146px); width: auto; right: var(--seg-d); max-height: 28%; }
+.voo-palco.em-pe.em-licao .voo-torre { max-width: calc(100% - 110px - var(--seg-e) - var(--seg-d)); left: calc(var(--seg-e) + 6px); transform: translateY(-8px); }
+.voo-palco.em-pe.em-licao .voo-torre.mostra { transform: none; }
+@media (max-height: 340px) { .voo-escola { max-height: calc(100% - 56px - 132px); } }
+
+/* lição 1: o que tocar pisca */
+.voo-alvo { position: absolute; z-index: 4; pointer-events: none; border: 4px solid #ffd84a; box-shadow: 0 0 0 3px rgba(0, 0, 0, .25), 0 0 18px #ffd84a; animation: voo-alvo .8s ease-in-out infinite alternate; }
+@keyframes voo-alvo { from { opacity: 1; transform: scale(1); } to { opacity: .35; transform: scale(1.06); } }
+
+/* lição 5: a bolinha do coordenador nas vistas de fora */
+.voo-bolinha { position: absolute; z-index: 3; left: 50%; bottom: calc(var(--seg-b) + 8px); transform: translateX(-50%); display: flex; flex-direction: column; align-items: center; gap: 2px; pointer-events: none; }
+.voo-bolinha-tubo { position: relative; width: 96px; height: 22px; border-radius: 999px; background: rgba(235, 245, 255, .88); border: 2px solid rgba(20, 24, 40, .55); box-shadow: 0 2px 6px rgba(0, 0, 0, .3); }
+.voo-bolinha-tubo::before, .voo-bolinha-tubo::after { content: ""; position: absolute; top: 2px; bottom: 2px; width: 2px; background: #1d1b18; }
+.voo-bolinha-tubo::before { left: calc(50% - 12px); }
+.voo-bolinha-tubo::after { left: calc(50% + 10px); }
+.voo-bolinha-tubo i { position: absolute; left: calc(50% - 8px); top: 1px; width: 16px; height: 16px; border-radius: 50%; background: #111; box-shadow: inset -2px -2px 3px rgba(255, 255, 255, .3); }
+.voo-bolinha small { font-size: 10px; font-weight: 900; color: #fff; text-shadow: 0 1px 3px rgba(0, 0, 0, .7); }
+.voo-palco.em-pe .voo-bolinha { bottom: calc(var(--seg-b) + 64px); }
+
+/* a nota da lição */
+.voo-criterios { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; text-align: left; }
+.voo-criterios li { display: flex; gap: 8px; align-items: baseline; font-size: 15px; font-weight: 600; }
+.voo-criterios li > span:first-child { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; flex: none; font-weight: 900; color: #fff; font-size: 13px; }
+.voo-criterios li.ok > span:first-child { background: #2fa35a; }
+.voo-criterios li.nao > span:first-child { background: #e5484d; }
+.voo-criterios small { color: var(--suave); font-weight: 500; }
+.voo-cartao-licao .voo-pequeno { font-weight: 800; text-transform: uppercase; letter-spacing: .04em; font-size: 12px; }
+.voo-cartao-licao .voo-dica { text-align: left; }
+.voo-palco.deitado .voo-cartao-licao { width: min(560px, 100%); }
+
+@media (prefers-reduced-motion: reduce) {
+  .voo-alvo { animation: none; border-width: 5px; }
+  .voo-esc-txt.nova { animation: none; }
+}
+/* na cabine deitado, o instrutor não cobre o leme nem o painel */
+.voo-palco.deitado.em-licao[data-camera="cabine"] .voo-escola { max-height: calc(100% - env(safe-area-inset-top) - 56px - var(--painel, 140px) - 58px); }

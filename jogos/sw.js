@@ -119,6 +119,7 @@ const ARQUIVOS = [
   'src/telas/voo.js',
   'src/telas/xadrez.js',
   'src/velha.js',
+  'src/voo-escola.js',
   'src/voo-mapa.js',
   'src/voo-mundo.js',
   'src/voo-painel.js',
