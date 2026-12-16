@@ -117,6 +117,7 @@ export function novoAviao({ x = 0, z = 0, altitude = null, rumo = 90, velocidade
     rodas: SABIA.rodas.map(() => false),
     decolou: !noChao,
     pane: null,
+    motorParado: false,
     t: 0,
     // para os instrumentos
     alfa: 0, beta: 0, ias: velocidade, forcaLateral: 0, estol: false,
@@ -175,8 +176,9 @@ export const comandoNeutro = () => ({ manche: { x: 0, y: 0 }, leme: 0, potencia:
 const expo = (v, e = 1.5) => Math.sign(v) * Math.abs(v) ** e;
 
 // Ajudas por nível. fácil: proteção de estol, inclinação limitada, asas niveladas ao soltar e leme
-// automático; médio: só leme automático; realista: tudo manual.
-export function aplicarAjuda(av, bruto, nivel = 'medio') {
+// automático; médio: só leme automático; realista: tudo manual. A Escola de Aviação desliga a
+// proteção de estol na lição do estol (protecaoEstol: false).
+export function aplicarAjuda(av, bruto, nivel = 'medio', { protecaoEstol = true } = {}) {
   const info = leitura(av);
   const facil = nivel === 'facil';
   const autoLeme = nivel !== 'realista';
@@ -194,16 +196,21 @@ export function aplicarAjuda(av, bruto, nivel = 'medio') {
       profundor += 0.22 * (1 / Math.cos(Math.min(Math.abs(fi), 60) * RAD) - 1);
       // proteção de estol: não deixa o ângulo de ataque passar perto do estol
       // (conta o trim junto e não deixa o nariz subir demais, para não chegar devagar no estol)
-      const lim2 = alfaDeEstol() - 4.5 * RAD;
-      const exc = av.alfa - lim2 + Math.max(0, info.taxaArfagem) * 0.25 * RAD;
-      if (exc > 0) profundor = Math.min(profundor, -av.trim + 0.15 - exc * 22);
-      if (info.arfagem > 18) profundor -= (info.arfagem - 18) * 0.06;
+      if (protecaoEstol) {
+        const lim2 = alfaDeEstol() - 4.5 * RAD;
+        const exc = av.alfa - lim2 + Math.max(0, info.taxaArfagem) * 0.25 * RAD;
+        if (exc > 0) profundor = Math.min(profundor, -av.trim + 0.15 - exc * 22);
+        if (info.arfagem > 18) profundor -= (info.arfagem - 18) * 0.06;
+      }
       profundor = Math.min(profundor, 1);
     }
     if (autoLeme && Math.abs(bruto.leme) < 0.1) {
       // leme coordenado: zera a derrapagem e compensa a guinada adversa
       leme = limitar(leme + av.beta * 9 - (SABIA.cnAileron / SABIA.cnLeme) * aileron, -1, 1);
     }
+  } else if (Math.abs(bruto.leme) < 0.1 && info.velocidade < 25 && Math.abs(bruto.manche.x) > 0.05) {
+    // taxiando devagar, o manche para os lados também vira a roda do nariz (mais fácil no celular)
+    leme = limitar(bruto.manche.x, -1, 1);
   } else if (autoLeme && Math.abs(bruto.leme) < 0.1 && info.velocidade > 20) {
     // no chão, mantém a proa enquanto corre
     leme = limitar(-info.taxaCurva * 0.25, -0.6, 0.6);
@@ -212,7 +219,7 @@ export function aplicarAjuda(av, bruto, nivel = 'medio') {
     aileron: limitar(aileron, -1, 1), profundor: limitar(profundor, -1, 1), leme: limitar(leme, -1, 1),
     potencia: limitar(bruto.potencia, 0, 1), flaps: limitar(Math.round(bruto.flaps), 0, 3), freio: bruto.freio ? 1 : 0,
     // o trim acompanha o manche, menos quando a proteção de estol está segurando o nariz
-    pilotoArfagem: facil && av.alfa > alfaDeEstol() - 6 * RAD ? Math.min(0, bruto.manche.y) : bruto.manche.y,
+    pilotoArfagem: facil && protecaoEstol && av.alfa > alfaDeEstol() - 6 * RAD ? Math.min(0, bruto.manche.y) : bruto.manche.y,
   };
 }
 
@@ -233,8 +240,8 @@ export function passo(av, cmd, amb = {}, dt = DT) {
   av.flapsGraus += limitar(alvoFlaps - av.flapsGraus, -5 * dt, 5 * dt);
   if (!av.noChao && Math.abs(cmd.pilotoArfagem ?? 0) > 0.05) av.trim = limitar(av.trim + cmd.pilotoArfagem * 0.06 * dt, -0.6, 0.6);
 
-  // motor
-  const temCombustivel = av.combustivel > 0;
+  // motor (parado por pane na lição 12 ou sem combustível: a hélice só gira com o vento, ou para)
+  const temCombustivel = av.combustivel > 0 && !av.motorParado;
   const thr = temCombustivel ? cmd.potencia : 0;
   const vento = ventoEm(amb, av.t);
   // turbulência: perto das montanhas e no vento forte (amb.turbulencia = { semente, forca })
@@ -244,11 +251,11 @@ export function passo(av, cmd, amb = {}, dt = DT) {
   const vb = desgirar(av.q, va);
   const V = Math.hypot(vb.x, vb.y, vb.z);
   const vFrente = -vb.z;
-  const rpmAlvo = temCombustivel ? S.rpmMarcha + (S.rpmMax - S.rpmMarcha) * thr + Math.max(0, vFrente) * 4 : Math.max(0, vFrente) * 24;
-  av.rpm += (rpmAlvo - av.rpm) * Math.min(1, dt * 2.5);
+  const rpmAlvo = temCombustivel ? S.rpmMarcha + (S.rpmMax - S.rpmMarcha) * thr + Math.max(0, vFrente) * 4 : av.motorParado ? 0 : Math.max(0, vFrente) * 24;
+  av.rpm += (rpmAlvo - av.rpm) * Math.min(1, dt * (av.motorParado ? 1.2 : 2.5));
   if (temCombustivel) av.combustivel = Math.max(0, av.combustivel - ((0.12 + 0.88 * thr) * dt) / (S.minutosDeCombustivel * 60));
-  // com o motor reduzido, a hélice girando ao vento freia um pouco
-  const freioHelice = 0.2 * (1 - thr) ** 2 * vFrente * Math.abs(vFrente);
+  // com o motor reduzido, a hélice girando ao vento freia um pouco (parada, freia menos)
+  const freioHelice = (av.motorParado ? 0.08 : 0.2) * (1 - thr) ** 2 * vFrente * Math.abs(vFrente);
   const tracao = (temCombustivel ? S.tracao0 * (0.04 + 0.96 * thr) * Math.max(0, 1 - Math.max(0, vFrente) / S.vHelice) : 0) - freioHelice;
 
   // forças e momentos no corpo do avião
@@ -318,7 +325,9 @@ export function passo(av, cmd, amb = {}, dt = DT) {
     const fr = horizontal(girar(av.q, v3(0, 0, -1)));
     let dir = fr;
     if (roda.direcao) {
-      const ang = cmd.leme * limitar(24 - av.ias * 0.5, 6, 24) * RAD;
+      // quanto mais rápido, menos a roda vira: a curva nunca passa de ~0,9 g (senão o Sabiá tomba)
+      const vs2 = Math.max(1, av.v.x * av.v.x + av.v.z * av.v.z);
+      const ang = cmd.leme * limitar(Math.atan(9 / vs2), 3 * RAD, 24 * RAD);
       const di = v3(-fr.z, 0, fr.x);
       dir = v3(fr.x * Math.cos(ang) + di.x * Math.sin(ang), 0, fr.z * Math.cos(ang) + di.z * Math.sin(ang));
     }
@@ -371,7 +380,9 @@ export function passo(av, cmd, amb = {}, dt = DT) {
   if (tocando > 0) {
     if (estavaNoAr && av.tempoNoAr > 1) {
       const vs = -av.v.y;
-      const ev = { tipo: 'toque', vs, x: av.p.x, z: av.p.z, velocidade: av.ias, inclinacao: inclinacaoDe(av.q) / RAD, superficie: superficie(av.p.x, av.p.z), nariz: av.rodas[0] && !av.rodas[1] && !av.rodas[2] };
+      const fr = girar(av.q, v3(0, 0, -1));
+      const rumo = ((Math.atan2(fr.x, -fr.z) / RAD) + 360) % 360;
+      const ev = { tipo: 'toque', vs, x: av.p.x, z: av.p.z, velocidade: av.ias, inclinacao: inclinacaoDe(av.q) / RAD, rumo, superficie: superficie(av.p.x, av.p.z), nariz: av.rodas[0] && !av.rodas[1] && !av.rodas[2] };
       eventos.push(ev);
       if (vs > S.vsDuro) { const motivo = batida(av, altura); av.pane = { motivo }; eventos.push({ tipo: 'pane', motivo }); return eventos; }
     }
@@ -670,7 +681,7 @@ export function papiParaAviao(av) {
 export const OPCOES = {
   aeroporto: ['ilha-azul', 'serra', 'fazenda', 'hidro'],
   inicio: ['pista', 'ar'],
-  hora: ['manha', 'tarde', 'por'],
+  hora: ['manha', 'tarde', 'por', 'noite'],
   tempo: ['sol', 'nuvens', 'chuva', 'neblina'],
   vento: ['calmo', 'fraco', 'forte'],
   ajuda: ['facil', 'medio', 'realista'],
@@ -678,10 +689,22 @@ export const OPCOES = {
   camera: ['cabine', 'fora', 'longe', 'lateral', 'frente', 'cauda', 'torre', 'cima', 'livre'],
   minimapa: ['proa', 'norte', 'oculto'],
 };
-export const OPCOES_PADRAO = { aeroporto: 'ilha-azul', inicio: 'pista', hora: 'manha', tempo: 'sol', vento: 'fraco', ajuda: 'facil', manche: 'tela', camera: 'cabine', minimapa: 'proa' };
+export const OPCOES_PADRAO = { aeroporto: 'ilha-azul', inicio: 'pista', hora: 'manha', tempo: 'sol', vento: 'fraco', ajuda: 'facil', manche: 'tela', camera: 'cabine', minimapa: 'proa', licoes: {} };
+// Além das opções, prefs.voo guarda as estrelas das lições da Escola de Aviação ({ 1: 3, 2: 1, ... }).
+export function normalizarLicoes(x) {
+  const r = {};
+  if (x && typeof x === 'object') {
+    for (const [k, v] of Object.entries(x)) {
+      const n = Number(k); const e = Math.round(Number(v));
+      if (Number.isInteger(n) && n >= 1 && n <= 12 && e >= 1) r[n] = Math.min(3, e);
+    }
+  }
+  return r;
+}
 export function normalizarOpcoes(o) {
   const r = { ...OPCOES_PADRAO };
   if (o && typeof o === 'object') for (const k of Object.keys(OPCOES)) if (OPCOES[k].includes(o[k])) r[k] = o[k];
+  r.licoes = normalizarLicoes(o?.licoes);
   return r;
 }
 

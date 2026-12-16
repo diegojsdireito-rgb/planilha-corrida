@@ -137,7 +137,7 @@ const ICONE_AP = { 'ilha-azul': '✈', serra: '⛰', fazenda: '🌾', hidro: '�
 
 // ---------- Mapa grande ----------
 // av: { x, z, proa }; destino: id do aeroporto escolhido (rota tracejada até ele)
-export function desenharMapa(ctx, W, H, { av, destino = null }) {
+export function desenharMapa(ctx, W, H, { av, destino = null, alcance = 0 }) {
   ctx.clearRect(0, 0, W, H);
   ctx.fillStyle = `rgb(${COR.mar})`; ctx.fillRect(0, 0, W, H);
   const escala = Math.min(W / LW, H / LH);
@@ -164,6 +164,7 @@ export function desenharMapa(ctx, W, H, { av, destino = null }) {
     const x = px(ap.pista.x) * escala; const y = pz(ap.pista.z) * escala;
     rotulo(ctx, `${ICONE_AP[ap.id]} ${ap.nome} · ${mundo.nomePista(ap)}`, x + 10, y + 16, { tam: t, fundo: ap.id === destino ? 'rgba(200,140,0,.9)' : 'rgba(20,30,60,.7)' });
   }
+  if (av && alcance > 0) circuloAlcance(ctx, px(av.x) * escala, pz(av.z) * escala, (alcance / M_POR_PX) * escala);
   if (av) setinha(ctx, px(av.x) * escala, pz(av.z) * escala, av.proa * RAD, 26);
   ctx.restore();
   // norte e escala
@@ -177,7 +178,15 @@ export function desenharMapa(ctx, W, H, { av, destino = null }) {
 
 // ---------- Minimapa ----------
 // Redondo, com o avião no meio. girar: a proa fica para cima (senão, o norte). mpp: metros por pixel.
-export function desenharMinimapa(ctx, S, { x, z, proa, girar = true, mpp = 40, destino = null }) {
+// Sem motor: até onde dá para chegar planando (um círculo tracejado em volta do avião).
+function circuloAlcance(ctx, x, y, raio) {
+  ctx.save();
+  ctx.fillStyle = 'rgba(255,216,74,.13)'; ctx.strokeStyle = '#ffd84a'; ctx.lineWidth = 2.5; ctx.setLineDash([7, 5]);
+  ctx.beginPath(); ctx.arc(x, y, raio, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+  ctx.restore();
+}
+
+export function desenharMinimapa(ctx, S, { x, z, proa, girar = true, mpp = 40, destino = null, alcance = 0 }) {
   const r = S / 2;
   ctx.clearRect(0, 0, S, S);
   ctx.save();
@@ -206,6 +215,7 @@ export function desenharMinimapa(ctx, S, { x, z, proa, girar = true, mpp = 40, d
     } else rotulo(ctx, `${ICONE_AP[ap.id]} ${ap.curto}`, sx, sy - 11, { tam: 10, alinhar: 'center', fundo: ap.id === destino ? 'rgba(200,140,0,.9)' : 'rgba(20,30,60,.7)' });
     ctx.restore();
   }
+  if (alcance > 0) circuloAlcance(ctx, 0, 0, alcance / mpp);
   ctx.restore();
   // o avião no meio
   setinha(ctx, r, r, girar ? 0 : proa * RAD, 18);

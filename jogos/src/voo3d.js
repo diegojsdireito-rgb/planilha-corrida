@@ -5,7 +5,7 @@
 // o nariz para -z.
 import { THREE, textura, toon, texBrilho, descartar } from './3d/base.js';
 import * as mundo from './voo-mundo.js';
-import { juntar, M, UP } from './voo3d-pecas.js';
+import { juntar, M, UP, FORMAS, texLuz } from './voo3d-pecas.js';
 import { criarTerreno, montarAguaDoce, montarEstradas, criarArvores, montarEnfeites } from './voo3d-terreno.js';
 import { montarAeroporto } from './voo3d-aeroportos.js';
 
@@ -162,12 +162,26 @@ function texPonto() {
 
 
 
+// A lua: um disco claro com manchas.
+function texLua() {
+  return textura(128, 128, (ctx) => {
+    const g = ctx.createRadialGradient(64, 64, 10, 64, 64, 64);
+    g.addColorStop(0, 'rgba(235,240,255,.55)'); g.addColorStop(0.3, 'rgba(200,215,255,.18)'); g.addColorStop(1, 'rgba(200,215,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+    ctx.fillStyle = '#f4f2e6'; ctx.beginPath(); ctx.arc(64, 64, 20, 0, 7); ctx.fill();
+    ctx.fillStyle = 'rgba(150,150,140,.35)';
+    for (const [x, y, r] of [[58, 58, 5], [71, 66, 4], [62, 73, 3], [70, 55, 2.5]]) { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
+  });
+}
+
 // ---------- Horas do dia ----------
 // manhã: sol baixo e luz dourada; meio-dia: sol alto, luz branca e céu bem azul; pôr do sol: laranja.
 const HORAS = {
   manha: { ceu: ['#4a8fd8', '#a9cdf0', '#ffd9a8'], nevoa: '#e8dcc8', sol: { az: 78, el: 14 }, luz: 0xffd29a, luzI: 2.25, hemi: [0xffe9cf, 0x6d7a50, 0.95], mar: '#3184cc', fundo: '#1a5c95', halo: '#ffe2a8' },
   tarde: { ceu: ['#1f6fe0', '#6fb2f5', '#cfe8ff'], nevoa: '#d3e7fa', sol: { az: 200, el: 72 }, luz: 0xffffff, luzI: 2.75, hemi: [0xeaf6ff, 0x6f8a55, 1.2], mar: '#1f86de', fundo: '#14609e', halo: '#ffffff' },
   por: { ceu: ['#3b4f9e', '#ff9a6a', '#ffd6a6'], nevoa: '#f0b996', sol: { az: 272, el: 5 }, luz: 0xffb27a, luzI: 2.0, hemi: [0xffcaa6, 0x5c4a5e, 1.0], mar: '#3d6fb8', fundo: '#22406e', halo: '#ffcf8a' },
+  // noite: o "sol" é a lua (luz azulada e fraca), céu escuro com estrelas e as luzes acesas
+  noite: { ceu: ['#03060f', '#0a1430', '#1a2a52'], nevoa: '#0e1832', sol: { az: 135, el: 34 }, luz: 0xa9bcff, luzI: 0.3, hemi: [0x4a5a88, 0x05080e, 0.3], mar: '#0c2242', fundo: '#061327', halo: '#e8eeff', noite: true },
 };
 // o tempo puxa as cores para o cinza, escurece a luz e fecha a neblina
 const CLIMA = {
@@ -221,6 +235,54 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   astro.renderOrder = -9;
   cena.add(astro);
   const dirAstro = new THREE.Vector3(0, 1, 0);
+  const matSol = astro.material; const mapaSol = matSol.map; const mapaLua = guardar(texLua());
+
+  // estrelas (só à noite): pontinhos numa esfera que acompanha a câmera
+  const estrelas = (() => {
+    const rnd = mundo.semente(31); const pos = []; const cor = [];
+    for (let k = 0; k < 900; k++) {
+      const y = 0.06 + rnd() * 0.94; const a = rnd() * Math.PI * 2; const r = Math.sqrt(1 - y * y);
+      pos.push(Math.cos(a) * r * 15000, y * 15000, Math.sin(a) * r * 15000);
+      const b = 0.55 + rnd() * 0.45; tmpC.setRGB(b, b, Math.min(1, b + 0.08)); cor.push(tmpC.r, tmpC.g, tmpC.b);
+    }
+    const g = guardar(new THREE.BufferGeometry());
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(cor, 3));
+    const p = new THREE.Points(g, guardar(new THREE.PointsMaterial({ size: 2.2, sizeAttenuation: false, vertexColors: true, fog: false, depthWrite: false, transparent: true })));
+    p.renderOrder = -9; p.frustumCulled = false; p.visible = false;
+    return p;
+  })();
+  cena.add(estrelas);
+  // luzinhas da vila, do vilarejo, do farol e dos prédios dos aeroportos (só à noite)
+  const luzesVila = (() => {
+    const pos = []; const cor = []; const rnd = mundo.semente(17);
+    const quentes = ['#ffd27a', '#ffe3a3', '#ffc46b', '#fff0c8'];
+    for (const c of mundo.casas()) {
+      if (rnd() < 0.15) continue; // algumas casas já dormiram
+      pos.push(c.x, c.y + c.alto * 0.55, c.z); tmpC.set(quentes[Math.floor(rnd() * 4)]); cor.push(tmpC.r, tmpC.g, tmpC.b);
+    }
+    // postes ao longo da Estrada do Porto
+    const e = mundo.ESTRADAS[0].pontos;
+    for (let i = 0; i < e.length - 1; i++) {
+      const n = Math.round(Math.hypot(e[i + 1][0] - e[i][0], e[i + 1][1] - e[i][1]) / 160);
+      for (let k = 0; k < n; k++) {
+        const x = e[i][0] + (e[i + 1][0] - e[i][0]) * (k / n); const z = e[i][1] + (e[i + 1][1] - e[i][1]) * (k / n);
+        pos.push(x, Math.max(0, mundo.altura(x, z)) + 6, z); tmpC.set('#ffcf8a'); cor.push(tmpC.r, tmpC.g, tmpC.b);
+      }
+    }
+    const F = mundo.FAROL; pos.push(F.x, Math.max(2, mundo.altura(F.x, F.z)) + 22, F.z); tmpC.set('#fff4c0'); cor.push(tmpC.r, tmpC.g, tmpC.b);
+    for (const ap of mundo.AEROPORTOS) for (const pr of ap.predios) {
+      const w = mundo.paraMundo(ap, pr.ao, pr.lado);
+      for (const d of [-0.5, 0, 0.5]) { pos.push(w.x + d * pr.ma, ap.elevacao + pr.alto * 0.6, w.z + d * pr.ml); tmpC.set('#ffe7b0'); cor.push(tmpC.r, tmpC.g, tmpC.b); }
+    }
+    const g = guardar(new THREE.BufferGeometry());
+    g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    g.setAttribute('color', new THREE.Float32BufferAttribute(cor, 3));
+    const p = new THREE.Points(g, guardar(new THREE.PointsMaterial({ size: 5, sizeAttenuation: false, vertexColors: true, map: texLuz(), transparent: true, depthWrite: false, alphaTest: 0.05 })));
+    p.renderOrder = 4; p.visible = false;
+    return p;
+  })();
+  cena.add(luzesVila);
 
   // mar: uma superfície quase transparente sobre um fundo azul, para as praias rasas aparecerem.
   // Os dois acompanham a câmera (o mundo é grande).
@@ -257,6 +319,13 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   // o avião e a sombra embaixo dele
   const aviao = criarSabia();
   cena.add(aviao);
+  // luzes de navegação do Sabiá à noite: vermelha na asa esquerda, verde na direita e o pisca branco na cauda
+  const luzesAviao = [['#ff3b3b', -5.1, 1.06, -0.1], ['#34d058', 5.1, 1.06, -0.1], ['#ffffff', 0, 1.85, 4.6]].map(([cor, x, y, z]) => {
+    const sp = new THREE.Sprite(guardar(new THREE.SpriteMaterial({ map: texLuz(), color: cor, transparent: true, depthWrite: false, fog: false })));
+    sp.position.set(x, y, z); sp.scale.setScalar(1.6); sp.visible = false; sp.renderOrder = 6;
+    aviao.add(sp);
+    return sp;
+  });
   const sombra = new THREE.Mesh(guardar(new THREE.PlaneGeometry(10, 8)), guardar(new THREE.MeshBasicMaterial({ map: guardar(texSombra()), transparent: true, depthWrite: false })));
   sombra.rotation.x = -Math.PI / 2;
   sombra.renderOrder = 2;
@@ -272,11 +341,70 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   pontos.renderOrder = 5;
   cena.add(pontos);
 
+  // coisas das lições: os aros do circuito (com um caminho tracejado discreto entre eles) e o caminhão na pista
+  const licao = { grupo: new THREE.Group(), aros: [], linha: null, caminhao: null, giroflex: null, atual: -1 };
+  cena.add(licao.grupo);
+  const geoAro = guardar(new THREE.TorusGeometry(1, 0.09, 8, 48));
+  function montarLicao({ aros = null, obstaculo = null } = {}) {
+    for (const o of [...licao.grupo.children]) { licao.grupo.remove(o); o.traverse?.((x) => { if (x.isMesh || x.isLine || x.isSprite) { if (x.geometry !== geoAro) x.geometry?.dispose?.(); x.material?.dispose?.(); } }); }
+    licao.aros = []; licao.linha = null; licao.caminhao = null; licao.giroflex = null; licao.atual = -1;
+    if (aros) {
+      for (const a of aros) {
+        const m = new THREE.Mesh(geoAro, new THREE.MeshBasicMaterial({ color: '#ffd84a', transparent: true, opacity: 0.5, depthWrite: false, fog: false }));
+        m.position.set(a.x, a.y, a.z);
+        m.rotation.y = (-a.dir * Math.PI) / 180; // o furo do aro fica de frente para quem passa
+        m.scale.setScalar(a.raio ?? 32);
+        m.renderOrder = 5;
+        licao.grupo.add(m);
+        licao.aros.push(m);
+      }
+      const g = new THREE.BufferGeometry().setFromPoints(aros.map((a) => new THREE.Vector3(a.x, a.y, a.z)));
+      licao.linha = new THREE.Line(g, new THREE.LineDashedMaterial({ color: '#ffe680', dashSize: 40, gapSize: 30, transparent: true, opacity: 0.45, depthWrite: false }));
+      licao.linha.computeLineDistances();
+      licao.linha.frustumCulled = false;
+      licao.grupo.add(licao.linha);
+      aroAtual(0);
+    }
+    if (obstaculo) {
+      const { caixa, cilindro } = FORMAS;
+      const c = new THREE.Group();
+      const pecas = [
+        { geo: caixa, matriz: M(0, 1.0, 0, 0, 0, 0, 2.5, 0.5, 9), cor: '#3a3d44' },
+        { geo: caixa, matriz: M(0, 1.9, -3.4, 0, 0, 0, 2.5, 2.1, 2.2), cor: '#e8453c' },
+        { geo: caixa, matriz: M(0, 2.35, -4.52, 0, 0, 0, 2.2, 0.8, 0.05), cor: '#2f4f73' },
+        { geo: cilindro, matriz: M(0, 2.2, 1.1, Math.PI / 2, 0, 0, 1.2, 6.2, 1.2), cor: '#ffd84a' },
+        { geo: caixa, matriz: M(0, 2.2, 1.1, 0, 0, 0, 2.46, 0.3, 6.2), cor: '#ffffff' },
+      ];
+      for (const [x, z] of [[-1.2, -3.4], [1.2, -3.4], [-1.2, 2.2], [1.2, 2.2], [-1.2, 3.6], [1.2, 3.6]]) pecas.push({ geo: cilindro, matriz: M(x, 0.55, z, 0, 0, Math.PI / 2, 0.55, 0.4, 0.55), cor: '#1d1f24' });
+      const corpo = new THREE.Mesh(juntar(pecas), toon('#ffffff', { vertexColors: true }));
+      c.add(corpo);
+      const gf = new THREE.Sprite(new THREE.SpriteMaterial({ map: texLuz(), color: '#ffa020', transparent: true, depthWrite: false, fog: false }));
+      gf.position.set(0, 3.3, -3.4); gf.renderOrder = 6;
+      c.add(gf);
+      const h = mundo.altura(obstaculo.x, obstaculo.z);
+      c.position.set(obstaculo.x, Math.max(h, mundo.ILHA_AZUL.elevacao) + 0.08, obstaculo.z);
+      c.rotation.y = (-obstaculo.rumo * Math.PI) / 180;
+      c.scale.setScalar(obstaculo.escala ?? 1); // um caminhão-tanque grande, para ver de longe
+      licao.grupo.add(c);
+      licao.caminhao = c; licao.giroflex = gf;
+    }
+  }
+  // o próximo aro brilha amarelo; os seguintes ficam claros e fracos; os já passados somem
+  function aroAtual(k) {
+    licao.atual = k;
+    licao.aros.forEach((m, j) => {
+      m.visible = j >= k;
+      m.material.color.set(j === k ? '#ffd84a' : '#ffffff');
+      m.material.opacity = j === k ? 0.95 : 0.6;
+    });
+  }
+
   let hora = HORAS.manha; let clima = CLIMA.sol; let tempoId = 'sol'; let semente = 1;
   const corNevoa = new THREE.Color(); const branco = new THREE.Color('#eef2f6');
   let largura = 1; let altura = 1; let razaoPixel = 1; let dprMax = 1;
   let somaQuadros = 0; let nQuadros = 0; let ultimoAjuste = 0; let tempo = 0; let qualidade = 1;
   let dentroNuvem = 0;
+  let ehNoite = false;
 
   function montar({ hora: h = 'manha', tempo: tp = 'sol', semente: s = 1 } = {}) {
     hora = HORAS[h] ?? HORAS.manha; tempoId = CLIMA[tp] ? tp : 'sol'; clima = CLIMA[tempoId]; semente = s;
@@ -308,9 +436,18 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     dirAstro.copy(dirSol);
     astro.material.color.set(hora.halo);
     astro.visible = clima.sol;
+    // à noite: lua no lugar do sol, estrelas, luzes da vila, da pista e do avião
+    const noite = !!hora.noite;
+    matSol.map = noite ? mapaLua : mapaSol; matSol.needsUpdate = true;
+    astro.scale.setScalar(noite ? 1300 : 1600);
+    estrelas.visible = noite && clima.sol;
+    luzesVila.visible = noite;
+    for (const l of luzesAviao) l.visible = noite;
+    for (const a of aeroportos) a.noite(noite);
+    ehNoite = noite;
     matMar.color.set(hora.mar); matFundo.color.set(hora.fundo);
     if (cinza) { matMar.color.lerp(cinza, clima.mistura * 0.35); matFundo.color.lerp(cinza, clima.mistura * 0.3); }
-    nuvens.montar(tempoId, semente, cinza);
+    nuvens.montar(tempoId, semente, cinza, hora.noite);
     chuva.linhas.visible = false;
     cam.iniciada = false;
   }
@@ -366,6 +503,13 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     for (const a of aeroportos) a.papi(cp, pixel, cena.fog.far);
     ceu.position.copy(cp);
     astro.position.copy(dirAstro).multiplyScalar(9000).add(cp);
+    if (estrelas.visible) estrelas.position.copy(cp);
+    if (ehNoite) luzesAviao[2].visible = (tempo % 1.2) < 0.12; // o pisca da cauda
+    if (licao.giroflex) {
+      // o giroflex do caminhão pisca e, de longe, fica com uns pixels de tamanho
+      const d = licao.caminhao.position.distanceTo(cp);
+      licao.giroflex.scale.setScalar((Math.max(3, d * pixel * 16) / licao.caminhao.scale.x) * (0.55 + 0.45 * Math.abs(Math.sin(tempo * 5))));
+    }
     mar.position.set(Math.round(cp.x / 2000) * 2000, 0, Math.round(cp.z / 2000) * 2000);
     fundoMar.position.set(mar.position.x, -60, mar.position.z);
 
@@ -570,10 +714,12 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   return {
     montar,
     preparar,
+    licao: montarLicao,
+    aroAtual,
     quadro,
     redimensionar,
     destruir,
-    info: () => ({ pixel: renderer.getPixelRatio(), desenhos: renderer.info.render.calls, triangulos: renderer.info.render.triangles, qualidade, arvores: arvores.quantas(), ...terreno.info() }),
+    info: () => ({ pixel: renderer.getPixelRatio(), desenhos: renderer.info.render.calls, triangulos: renderer.info.render.triangles, qualidade, arvores: arvores.quantas(), aros: licao.aros.filter((m) => m.visible).length, caminhao: !!licao.caminhao, ...terreno.info() }),
     naTela(x, y, z) { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * largura, y: (1 - v.y) / 2 * altura, frente: v.z < 1 }; },
   };
 }
@@ -591,7 +737,7 @@ function criarNuvens(guardar) {
   grupo.add(im);
   let todas = new Float32Array(0); let n = 0; let ultimo = null;
   const RAIO = 14000;
-  function montar(tempoId, s, cinza) {
+  function montar(tempoId, s, cinza, noite = false) {
     const T = mundo.tempoDe(tempoId);
     const rnd = mundo.semente(21 + s);
     const lista = [];
@@ -611,6 +757,7 @@ function criarNuvens(guardar) {
     }
     todas = new Float32Array(lista); n = lista.length / 7; ultimo = null;
     if (cinza) { mat.color.set('#ffffff').lerp(cinza, 0.45); mat.emissive.set(0x8899aa).lerp(cinza, 0.5); } else { mat.color.set('#ffffff'); mat.emissive.set(0x8899aa); }
+    if (noite) { mat.color.multiplyScalar(0.35); mat.emissive.set('#141c30'); }
   }
   function atualizar(cam, forcar = false) {
     const chave = `${Math.round(cam.x / 1500)},${Math.round(cam.z / 1500)}`;

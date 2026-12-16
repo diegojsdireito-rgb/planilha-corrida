@@ -28,7 +28,7 @@ export function layoutPainel(W, H, { mE = 160, mD = 90, baixo = 0 } = {}) {
   return { topo: H - ph, altura: ph, d, centros, faixaY: H - ph + 15, faixaX: W / 2, deitado: false };
 }
 
-export function desenharPainel(ctx, W, H, info, L, { estolVisivel = true } = {}) {
+export function desenharPainel(ctx, W, H, info, L, { estolVisivel = true, noite = false } = {}) {
   ctx.clearRect(0, 0, W, H);
   // moldura da cabine: o teto curvo e os montantes
   ctx.fillStyle = '#23272f';
@@ -40,7 +40,7 @@ export function desenharPainel(ctx, W, H, info, L, { estolVisivel = true } = {})
   ctx.beginPath(); ctx.moveTo(W, 0); ctx.lineTo(W * 0.965, 0); ctx.lineTo(W * 0.988, L.topo); ctx.lineTo(W, L.topo); ctx.fill();
   // painel
   const g = ctx.createLinearGradient(0, L.topo, 0, H);
-  g.addColorStop(0, '#3a3f4a'); g.addColorStop(1, '#1d2027');
+  g.addColorStop(0, noite ? '#1c1f27' : '#3a3f4a'); g.addColorStop(1, noite ? '#0c0e12' : '#1d2027');
   ctx.fillStyle = g;
   ctx.beginPath();
   ctx.moveTo(0, L.topo + 16); ctx.quadraticCurveTo(W / 2, L.topo - 14, W, L.topo + 16); ctx.lineTo(W, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
@@ -56,6 +56,17 @@ export function desenharPainel(ctx, W, H, info, L, { estolVisivel = true } = {})
   bussola(ctx, c5.x, c5.y, r, info.rumo);
   variometro(ctx, c6.x, c6.y, r, info.vs);
   faixa(ctx, L, info, estolVisivel);
+  // à noite, a luz do painel: um brilho quente em cada instrumento
+  if (noite) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    for (const c of L.centros) {
+      const gl = ctx.createRadialGradient(c.x, c.y - r * 0.3, r * 0.1, c.x, c.y, r * 1.05);
+      gl.addColorStop(0, 'rgba(255,170,90,.16)'); gl.addColorStop(1, 'rgba(255,170,90,0)');
+      ctx.fillStyle = gl; ctx.beginPath(); ctx.arc(c.x, c.y, r * 1.05, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.restore();
+  }
 }
 
 function aro(ctx, x, y, r) {
