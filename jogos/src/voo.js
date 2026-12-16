@@ -5,12 +5,13 @@
 // Unidades internas no SI (metros, segundos, newtons, radianos); a tela mostra nós, pés e graus.
 // Eixos do mundo: x leste, y para cima, z sul. Eixos do avião: x asa direita, y para cima, z para trás
 // (o nariz aponta para -z), como um objeto do three.js.
-import { altura as alturaMundo, superficie as superficieMundo, nivelAgua as nivelMundo, ILHA_AZUL, AEROPORTOS, MAPA, aeroporto, aeroportoMaisPerto, cabeceiras, inicioDoVoo, papis, luzesPapi, naPista, bateu, turbulenciaEm, paraLocal } from './voo-mundo.js';
+import { altura as alturaMundo, superficie as superficieMundo, nivelAgua as nivelMundo, ILHA_AZUL, AEROPORTOS, MAPA, LAGOS, RAIA, naRaia, aeroporto, aeroportoMaisPerto, cabeceiras, inicioDoVoo, inicioNaAgua, papis, luzesPapi, naPista, bateu, turbulenciaEm, paraLocal } from './voo-mundo.js';
 
 export const KT = 1.943844; // m/s → nós
 export const PES = 3.28084; // m → pés
 export const PES_MIN = 196.8504; // m/s → pés por minuto
 export const DT = 1 / 120; // passo fixo da física
+export const TEMPO_MANIVELA = 4; // segundos segurando a manivela para o trem travado descer
 const G = 9.81;
 const RAD = Math.PI / 180;
 const limitar = (v, a, b) => (v < a ? a : v > b ? b : v);
@@ -55,17 +56,127 @@ export const SABIA = {
   minutosDeCombustivel: 40, // com potência máxima o tempo todo
   rpmMarcha: 750, rpmMax: 2700,
   vsDuro: 5.1, // m/s (~1.000 pés/min): acima disso o trem não aguenta
+  // o que muda de um avião para outro (os outros três copiam o Sabiá e trocam estes números)
+  id: 'sabia', motores: [{ x: 0, z: -2.4 }], freioHelice: 0.2, alturaRodas: 1.2,
+  tremRetratil: false, cdTrem: 0, flutuadores: false, acrobatico: false, dorsoMax: 0,
+  // velocidades de referência (nós) para os instrumentos, as dicas e os pilotos automáticos
+  nos: { estol: 45, estolFlaps: 40, rotacao: 55, subida: 70, aprox: 63, cruzeiro: 100, maxima: 149 },
 };
 
+// Gavião: acrobático de asa baixa, leve e muito ágil. Rola rápido, sobe forte e aguenta voar de
+// dorso por uns 15 segundos (depois o motor engasga, sem combustível chegando). Estol ~50, cruzeiro ~130.
+export const GAVIAO = {
+  ...SABIA, id: 'gaviao', nome: 'Gavião',
+  massa: 680, area: 11.2, envergadura: 8, corda: 1.4,
+  inercia: { x: 900, y: 1300, z: 560 },
+  cl0: 0.1, clAlfa: 5.0, clMax: 1.47, alfaNegativo: -0.27,
+  flapsCl: [0, 0.1, 0.2, 0.28], flapsCd: [0, 0.008, 0.02, 0.04],
+  cd0: 0.026, k: 0.07,
+  tracao0: 3600, vHelice: 124,
+  cm0: 0.02, cmAlfa: -1.0, cmProfundor: 0.45, cmQ: -10, cmFlaps: -0.01, cmEstol: -0.12, cmGama: 0.04,
+  clAileron: 0.085, clP: -0.4, clBeta: -0.03, nivelamento: 0.004,
+  cnBeta: 0.08, cnR: -0.1, cnLeme: 0.055, cnAileron: -0.004, cyBeta: -0.6, cyLeme: 0.13,
+  rodas: [
+    { id: 'nariz', p: { x: 0, y: -1.1, z: -1.5 }, k: 36000, c: 2400, direcao: true },
+    { id: 'esquerda', p: { x: -0.95, y: -1.1, z: 0.25 }, k: 56000, c: 4600, freio: true },
+    { id: 'direita', p: { x: 0.95, y: -1.1, z: 0.25 }, k: 56000, c: 4600, freio: true },
+  ],
+  pontos: [
+    { id: 'helice', p: { x: 0, y: -0.05, z: -2.3 } },
+    { id: 'asa-esquerda', p: { x: -4, y: -0.22, z: 0.15 } },
+    { id: 'asa-direita', p: { x: 4, y: -0.22, z: 0.15 } },
+    { id: 'leme', p: { x: 0, y: 1.35, z: 3.75 } },
+    { id: 'cabine', p: { x: 0, y: 0.95, z: -0.1 } },
+    { id: 'cauda', p: { x: 0, y: -0.2, z: 3.55 }, raspa: true },
+    { id: 'barriga', p: { x: 0, y: -0.55, z: -0.4 }, raspa: true },
+  ],
+  minutosDeCombustivel: 30, rpmMarcha: 800, rpmMax: 2800, vsDuro: 5.4,
+  motores: [{ x: 0, z: -2.3 }], alturaRodas: 1.06, acrobatico: true, dorsoMax: 15,
+  nos: { estol: 50, estolFlaps: 46, rotacao: 60, subida: 85, aprox: 70, cruzeiro: 130, maxima: 175 },
+};
+
+// Albatroz: hidroavião de asa alta com flutuadores. Decola e pousa só na água; na água flutua e taxia
+// com o leme d'água e a potência. Estol ~45, cruzeiro ~95.
+export const ALBATROZ = {
+  ...SABIA, id: 'albatroz', nome: 'Albatroz',
+  massa: 1150, area: 20, envergadura: 13, corda: 1.55,
+  inercia: { x: 2300, y: 3400, z: 2500 },
+  cl0: 0.28, clAlfa: 5.0, clMax: 1.62, alfaNegativo: -0.22,
+  flapsCl: [0, 0.15, 0.3, 0.44], flapsCd: [0, 0.008, 0.02, 0.045],
+  cd0: 0.055, k: 0.05,
+  tracao0: 4400, vHelice: 120,
+  cm0: 0.04, cmAlfa: -1.2, cmProfundor: 0.4, cmQ: -12, cmFlaps: -0.012, cmEstol: -0.15, cmGama: 0.06,
+  clAileron: 0.05, clP: -0.5, clBeta: -0.08, nivelamento: 0.012,
+  cnBeta: 0.07, cnR: -0.11, cnLeme: 0.05, cnAileron: -0.006, cyBeta: -0.7, cyLeme: 0.12,
+  // os flutuadores encostam na água em quatro pontos: na frente (com o leme d'água, que vira como a
+  // roda do nariz) e no "degrau", logo atrás do centro, onde o hidroavião gira para decolar
+  rodas: [
+    { id: 'flut-ee', p: { x: -1.55, y: -2.0, z: -1.7 }, k: 30000, c: 6000, flutuador: true, direcao: true },
+    { id: 'flut-de', p: { x: 1.55, y: -2.0, z: -1.7 }, k: 30000, c: 6000, flutuador: true, direcao: true },
+    { id: 'flut-et', p: { x: -1.55, y: -2.0, z: 0.35 }, k: 30000, c: 6000, flutuador: true },
+    { id: 'flut-dt', p: { x: 1.55, y: -2.0, z: 0.35 }, k: 30000, c: 6000, flutuador: true },
+  ],
+  pontos: [
+    { id: 'helice', p: { x: 0, y: -0.75, z: -2.9 } },
+    { id: 'asa-esquerda', p: { x: -6.5, y: 1.3, z: 0.2 } },
+    { id: 'asa-direita', p: { x: 6.5, y: 1.3, z: 0.2 } },
+    { id: 'leme', p: { x: 0, y: 1.9, z: 5.2 } },
+    { id: 'cabine', p: { x: 0, y: 1.2, z: -0.6 } },
+    { id: 'cauda', p: { x: 0, y: -0.3, z: 5.0 } },
+    { id: 'barriga', p: { x: 0, y: -0.95, z: -0.5 } },
+  ],
+  minutosDeCombustivel: 50, rpmMarcha: 700, rpmMax: 2400, vsDuro: 3.8,
+  motores: [{ x: 0, z: -2.8 }], alturaRodas: 1.95, flutuadores: true,
+  nos: { estol: 46, estolFlaps: 41, rotacao: 52, subida: 65, aprox: 58, cruzeiro: 95, maxima: 125 },
+};
+
+// Condor: bimotor maior, mais pesado e mais lento para reagir, com trem de pouso retrátil. Cruzeiro
+// ~160 nós; precisa de pista longa. Com um motor parado ele voa, mas puxa para o lado do motor parado.
+export const CONDOR = {
+  ...SABIA, id: 'condor', nome: 'Condor',
+  massa: 2200, area: 20.5, envergadura: 11.6, corda: 1.75,
+  inercia: { x: 6000, y: 10000, z: 7000 },
+  cl0: 0.22, clAlfa: 5.0, clMax: 1.55, alfaNegativo: -0.22,
+  flapsCl: [0, 0.14, 0.28, 0.4], flapsCd: [0, 0.008, 0.02, 0.045],
+  cd0: 0.026, k: 0.0607,
+  tracao0: 7600, vHelice: 175,
+  cm0: 0.04, cmAlfa: -1.25, cmProfundor: 0.36, cmQ: -14, cmFlaps: -0.012, cmEstol: -0.15, cmGama: 0.06,
+  clAileron: 0.045, clP: -0.5, clBeta: -0.08, nivelamento: 0.01,
+  cnBeta: 0.08, cnR: -0.12, cnLeme: 0.05, cnAileron: -0.005, cyBeta: -0.7, cyLeme: 0.13,
+  rodas: [
+    { id: 'nariz', p: { x: 0, y: -1.45, z: -2.6 }, k: 100000, c: 8000, direcao: true },
+    { id: 'esquerda', p: { x: -1.7, y: -1.45, z: 0.25 }, k: 170000, c: 14000, freio: true },
+    { id: 'direita', p: { x: 1.7, y: -1.45, z: 0.25 }, k: 170000, c: 14000, freio: true },
+  ],
+  // com o trem recolhido, a barriga e as hélices são o que encosta primeiro (pouso de barriga)
+  pontos: [
+    { id: 'helice-esquerda', p: { x: -2.5, y: -0.95, z: -2.25 }, barriga: true },
+    { id: 'helice-direita', p: { x: 2.5, y: -0.95, z: -2.25 }, barriga: true },
+    { id: 'asa-esquerda', p: { x: -5.8, y: -0.25, z: 0.4 } },
+    { id: 'asa-direita', p: { x: 5.8, y: -0.25, z: 0.4 } },
+    { id: 'leme', p: { x: 0, y: 1.95, z: 5.3 } },
+    { id: 'cabine', p: { x: 0, y: 0.95, z: -1.0 } },
+    { id: 'cauda', p: { x: 0, y: -0.25, z: 5.0 }, raspa: true },
+    { id: 'barriga', p: { x: 0, y: -0.8, z: -0.3 }, barriga: true },
+  ],
+  minutosDeCombustivel: 60, rpmMarcha: 700, rpmMax: 2600, vsDuro: 4.6,
+  motores: [{ x: -2.5, z: -2.3 }, { x: 2.5, z: -2.3 }], freioHelice: 0.2, alturaRodas: 1.4,
+  tremRetratil: true, cdTrem: 0.018,
+  nos: { estol: 66, estolFlaps: 58, rotacao: 78, subida: 100, aprox: 82, cruzeiro: 160, maxima: 195 },
+};
+
+export const TIPOS = { sabia: SABIA, gaviao: GAVIAO, albatroz: ALBATROZ, condor: CONDOR };
+export const tipoDe = (av) => TIPOS[av?.tipo] ?? SABIA;
+
 export const FLAPS = SABIA.flapsGraus;
-export const alfaDeEstol = () => (SABIA.clMax - SABIA.cl0) / SABIA.clAlfa;
+export const alfaDeEstol = (S = SABIA) => (S.clMax - S.cl0) / S.clAlfa;
 
 export function densidade(h) { return 1.225 * Math.pow(Math.max(0.2, 1 - 2.25577e-5 * h), 4.2559); }
 
 // Velocidade de estol em voo nivelado (m/s), ao nível do mar.
-export function velocidadeDeEstol(flapsIdx = 0, massa = SABIA.massa) {
-  const clMax = SABIA.clMax + SABIA.flapsCl[flapsIdx];
-  return Math.sqrt((2 * massa * G) / (1.225 * SABIA.area * clMax));
+export function velocidadeDeEstol(flapsIdx = 0, massa = null, S = SABIA) {
+  const clMax = S.clMax + S.flapsCl[flapsIdx];
+  return Math.sqrt((2 * (massa ?? S.massa) * G) / (1.225 * S.area * clMax));
 }
 
 // ---------- Vetores e quatérnios (objetos simples, para ficar leve) ----------
@@ -95,40 +206,52 @@ export function orientacao(rumo, arfagem = 0, inclinacao = 0) {
 }
 
 // ---------- Estado ----------
-export function novoAviao({ x = 0, z = 0, altitude = null, rumo = 90, velocidade = 0, noChao = false, potencia = 0, flaps = 0, arfagem = null, trim = 0, combustivel = 1, altura = alturaMundo } = {}) {
+// tipo: 'sabia', 'gaviao', 'albatroz' ou 'condor'; trem: 1 = embaixo, 0 = recolhido (só o Condor recolhe)
+export function novoAviao({ x = 0, z = 0, altitude = null, rumo = 90, velocidade = 0, noChao = false, potencia = 0, flaps = 0, arfagem = null, trim = 0, combustivel = 1, altura = alturaMundo, tipo = 'sabia', trem = 1 } = {}) {
+  const S = TIPOS[tipo] ?? SABIA;
   const chao = Math.max(altura === alturaMundo ? nivelMundo(x, z) : 0, altura(x, z));
-  // no chão: as rodas encostando, já com as molas um pouco apertadas
-  const y = noChao ? chao + 1.25 - 0.045 : Math.max(altitude ?? chao + 300, chao + 20);
-  const q = orientacao(rumo, arfagem ?? (noChao ? 0.6 : 2), 0);
+  // no chão (ou na água): as rodas (ou os flutuadores) encostando, já com as molas um pouco apertadas
+  const baixo = -S.rodas[0].p.y;
+  const y = noChao ? chao + baixo + 0.05 - (S.flutuadores ? 0.16 : 0.095) : Math.max(altitude ?? chao + 300, chao + 20);
+  const q = orientacao(rumo, arfagem ?? (noChao ? (S.flutuadores ? 0 : 0.6) : 2), 0);
   const frente = girar(q, v3(0, 0, -1));
   const horiz = Math.hypot(frente.x, frente.z) || 1;
+  const rpm = potencia > 0 || noChao ? S.rpmMarcha + (S.rpmMax - S.rpmMarcha) * potencia : 1200;
   return {
+    tipo: S.id,
     p: v3(x, y, z),
     v: v3((frente.x / horiz) * velocidade, 0, (frente.z / horiz) * velocidade),
     q,
     w: v3(),
-    rpm: potencia > 0 || noChao ? SABIA.rpmMarcha + (SABIA.rpmMax - SABIA.rpmMarcha) * potencia : 1200,
+    rpm,
+    rpms: S.motores.map(() => rpm),
     combustivel,
-    flapsGraus: FLAPS[flaps] ?? 0,
+    flapsGraus: S.flapsGraus[flaps] ?? 0,
     trim,
     noChao,
     tempoNoAr: noChao ? 0 : 30,
     tempoNoChao: noChao ? 30 : 0,
-    rodas: SABIA.rodas.map(() => false),
+    rodas: S.rodas.map(() => false),
+    naAgua: noChao && S.flutuadores,
     decolou: !noChao,
     pane: null,
     motorParado: false,
+    // panes do voo livre e das missões: um motor parado (o do Condor: 0 esquerdo, 1 direito),
+    // vazamento de combustível, flaps travados, trem que não baixa e o velocímetro travado
+    motorFalho: null, vazamento: 0, flapsTravados: false, tremTravado: false, manivela: 0, velocimetroTravado: null,
+    trem: S.tremRetratil ? trem : 1,
+    dorso: 0, engasgou: false,
     t: 0,
     // para os instrumentos
     alfa: 0, beta: 0, ias: velocidade, forcaLateral: 0, estol: false,
   };
 }
 
-export const copiar = (av) => ({ ...av, p: { ...av.p }, v: { ...av.v }, q: { ...av.q }, w: { ...av.w }, rodas: [...av.rodas] });
+export const copiar = (av) => ({ ...av, p: { ...av.p }, v: { ...av.v }, q: { ...av.q }, w: { ...av.w }, rodas: [...av.rodas], rpms: [...(av.rpms ?? [av.rpm])] });
 
 // ---------- Aerodinâmica ----------
-export function coefSustentacao(a, dCl = 0) {
-  const S = SABIA; const as = alfaDeEstol(); const an = S.alfaNegativo;
+export function coefSustentacao(a, dCl = 0, S = SABIA) {
+  const as = alfaDeEstol(S); const an = S.alfaNegativo;
   let cl;
   if (a > as) { const pico = S.cl0 + dCl + S.clAlfa * as; cl = Math.max(pico * 0.62, pico - 2.4 * (a - as)); }
   else if (a < an) { const pico = S.cl0 + dCl + S.clAlfa * an; cl = Math.min(pico * 0.62, pico + 2.4 * (an - a)); }
@@ -138,23 +261,30 @@ export function coefSustentacao(a, dCl = 0) {
   return cl * (1 - t) + Math.sin(2 * a) * t;
 }
 
-export function coefArrasto(a, cl, flapsCd = 0) {
-  const S = SABIA; const as = alfaDeEstol();
+export function coefArrasto(a, cl, flapsCd = 0, S = SABIA) {
+  const as = alfaDeEstol(S);
   let cd = S.cd0 + flapsCd + S.k * Math.min(cl * cl, 4);
   if (a > as) cd += 0.9 * (a - as);
   if (a < S.alfaNegativo) cd += 0.9 * (S.alfaNegativo - a);
   return Math.max(cd, S.cd0 + 1.3 * Math.sin(a) ** 2);
 }
 
-function indiceFlaps(graus) {
+function indiceFlaps(graus, S = SABIA) {
   // interpola entre as posições (os flaps andam devagar)
   const f = limitar(graus / 10, 0, 3);
   const i = Math.min(2, Math.floor(f)); const t = f - i;
-  return { cl: SABIA.flapsCl[i] + (SABIA.flapsCl[i + 1] - SABIA.flapsCl[i]) * t, cd: SABIA.flapsCd[i] + (SABIA.flapsCd[i + 1] - SABIA.flapsCd[i]) * t, frac: graus / 30 };
+  return { cl: S.flapsCl[i] + (S.flapsCl[i + 1] - S.flapsCl[i]) * t, cd: S.flapsCd[i] + (S.flapsCd[i + 1] - S.flapsCd[i]) * t, frac: graus / 30 };
 }
 
 // a pista de terra freia mais que o asfalto (e a grama, mais ainda): a corrida fica mais lenta
 const ATRITO = { pista: 0.02, asfalto: 0.022, terra: 0.05, grama: 0.06, areia: 0.16, agua: 0.5 };
+
+// O casco dos flutuadores na água (por ponto de apoio): bem pesado devagar, mais pesado ainda na
+// "corcova" (uns 15 nós, antes de o flutuador subir e deslizar) e mais leve planando.
+export function atritoDaAgua(v) {
+  const a = Math.abs(v);
+  return 0.012 + 0.012 * Math.min(a, 4) + 0.15 * Math.exp(-(((a - 8) / 4) ** 2)) + 0.003 * a;
+}
 
 // Vento: constante, com rajadas (somas de senos com a fase da semente: iguais toda vez). No vento
 // forte aparecem de vez em quando rajadas bem mais fortes, de poucos segundos.
@@ -179,6 +309,7 @@ const expo = (v, e = 1.5) => Math.sign(v) * Math.abs(v) ** e;
 // automático; médio: só leme automático; realista: tudo manual. A Escola de Aviação desliga a
 // proteção de estol na lição do estol (protecaoEstol: false).
 export function aplicarAjuda(av, bruto, nivel = 'medio', { protecaoEstol = true } = {}) {
+  const S = tipoDe(av);
   const info = leitura(av);
   const facil = nivel === 'facil';
   const autoLeme = nivel !== 'realista';
@@ -186,27 +317,32 @@ export function aplicarAjuda(av, bruto, nivel = 'medio', { protecaoEstol = true 
   let profundor = expo(limitar(bruto.manche.y, -1, 1), 1.3);
   let leme = limitar(bruto.leme, -1, 1);
   const fi = info.inclinacao; // graus, + = direita
+  // o Gavião faz acrobacias: no Fácil ele não limita a inclinação e só nivela as asas quando o
+  // piloto solta o manche de vez (não no meio de um looping, com o manche puxado)
+  const acro = S.acrobatico;
+  const puxando = Math.abs(bruto.manche.y) > 0.3;
   if (!av.noChao) {
     if (facil) {
       const lim = 35;
-      if (Math.abs(bruto.manche.x) < 0.08) aileron = limitar(-fi * 0.025 - info.taxaRolagem * 0.01, -0.5, 0.5); // nivela as asas
-      else if (Math.sign(aileron) === Math.sign(fi) && Math.abs(fi) > lim - 8) aileron *= limitar((lim - Math.abs(fi)) / 8, 0, 1);
-      if (Math.abs(fi) > lim) aileron -= Math.sign(fi) * limitar((Math.abs(fi) - lim) / 8, 0, 1);
+      if (Math.abs(bruto.manche.x) < 0.08) { if (!acro || !puxando) aileron = limitar(-fi * 0.025 - info.taxaRolagem * 0.01, -0.5, 0.5); } // nivela as asas
+      else if (!acro && Math.sign(aileron) === Math.sign(fi) && Math.abs(fi) > lim - 8) aileron *= limitar((lim - Math.abs(fi)) / 8, 0, 1);
+      if (!acro && Math.abs(fi) > lim) aileron -= Math.sign(fi) * limitar((Math.abs(fi) - lim) / 8, 0, 1);
       // nas curvas, um pouquinho de manche para trás sozinho
-      profundor += 0.22 * (1 / Math.cos(Math.min(Math.abs(fi), 60) * RAD) - 1);
+      if (!acro || Math.abs(fi) < 70) profundor += 0.22 * (1 / Math.cos(Math.min(Math.abs(fi), 60) * RAD) - 1);
       // proteção de estol: não deixa o ângulo de ataque passar perto do estol
       // (conta o trim junto e não deixa o nariz subir demais, para não chegar devagar no estol)
       if (protecaoEstol) {
-        const lim2 = alfaDeEstol() - 4.5 * RAD;
+        const lim2 = alfaDeEstol(S) - 4.5 * RAD;
         const exc = av.alfa - lim2 + Math.max(0, info.taxaArfagem) * 0.25 * RAD;
         if (exc > 0) profundor = Math.min(profundor, -av.trim + 0.15 - exc * 22);
-        if (info.arfagem > 18) profundor -= (info.arfagem - 18) * 0.06;
+        // (no Gavião não: no looping o nariz passa da vertical; o ângulo de ataque já está protegido)
+        if (info.arfagem > 18 && !acro) profundor -= (info.arfagem - 18) * 0.06;
       }
       profundor = Math.min(profundor, 1);
     }
     if (autoLeme && Math.abs(bruto.leme) < 0.1) {
       // leme coordenado: zera a derrapagem e compensa a guinada adversa
-      leme = limitar(leme + av.beta * 9 - (SABIA.cnAileron / SABIA.cnLeme) * aileron, -1, 1);
+      leme = limitar(leme + av.beta * 9 - (S.cnAileron / S.cnLeme) * aileron, -1, 1);
     }
   } else if (Math.abs(bruto.leme) < 0.1 && info.velocidade < 25 && Math.abs(bruto.manche.x) > 0.05) {
     // taxiando devagar, o manche para os lados também vira a roda do nariz (mais fácil no celular)
@@ -218,8 +354,11 @@ export function aplicarAjuda(av, bruto, nivel = 'medio', { protecaoEstol = true 
   return {
     aileron: limitar(aileron, -1, 1), profundor: limitar(profundor, -1, 1), leme: limitar(leme, -1, 1),
     potencia: limitar(bruto.potencia, 0, 1), flaps: limitar(Math.round(bruto.flaps), 0, 3), freio: bruto.freio ? 1 : 0,
-    // o trim acompanha o manche, menos quando a proteção de estol está segurando o nariz
-    pilotoArfagem: facil && protecaoEstol && av.alfa > alfaDeEstol() - 6 * RAD ? Math.min(0, bruto.manche.y) : bruto.manche.y,
+    // o trim acompanha o manche, menos quando a proteção de estol está segurando o nariz (e nas
+    // acrobacias, com o manche bem puxado ou empurrado)
+    pilotoArfagem: (facil && protecaoEstol && av.alfa > alfaDeEstol(S) - 6 * RAD) || (acro && Math.abs(bruto.manche.y) > 0.5) ? Math.min(0, acro ? 0 : bruto.manche.y) : bruto.manche.y,
+    // trem (1 embaixo, 0 recolhido) e a manivela de emergência (segurando)
+    trem: bruto.trem ?? 1, manivela: !!bruto.manivela,
   };
 }
 
@@ -229,20 +368,47 @@ export function aplicarAjuda(av, bruto, nivel = 'medio', { protecaoEstol = true 
 export function passo(av, cmd, amb = {}, dt = DT) {
   const eventos = [];
   if (av.pane) return eventos;
-  const S = SABIA;
+  const S = tipoDe(av);
   const altura = amb.altura ?? alturaMundo;
   const superficie = amb.superficie ?? superficieMundo;
   const agua = amb.agua ?? (amb.altura ? () => 0 : nivelMundo);
   av.t += dt;
+  const pane = (motivo, extra = {}) => { av.pane = { motivo, ...extra }; eventos.push({ tipo: 'pane', motivo, ...extra }); return eventos; };
 
-  // flaps andam 5° por segundo; o trim elétrico acompanha o manche devagarinho
-  const alvoFlaps = FLAPS[cmd.flaps] ?? 0;
-  av.flapsGraus += limitar(alvoFlaps - av.flapsGraus, -5 * dt, 5 * dt);
+  // flaps andam 5° por segundo (travados, não andam); o trim elétrico acompanha o manche devagarinho
+  const alvoFlaps = S.flapsGraus[cmd.flaps] ?? 0;
+  if (!av.flapsTravados) av.flapsGraus += limitar(alvoFlaps - av.flapsGraus, -5 * dt, 5 * dt);
   if (!av.noChao && Math.abs(cmd.pilotoArfagem ?? 0) > 0.05) av.trim = limitar(av.trim + cmd.pilotoArfagem * 0.06 * dt, -0.6, 0.6);
 
-  // motor (parado por pane na lição 12 ou sem combustível: a hélice só gira com o vento, ou para)
+  // trem retrátil (Condor): leva 5 s para subir ou descer; no chão não recolhe. Travado (pane), só
+  // desce com a manivela de emergência: segurando o botão, ele desce aos pouquinhos.
+  if (S.tremRetratil) {
+    let alvo = av.noChao ? 1 : (cmd.trem ?? 1);
+    if (av.tremTravado) {
+      alvo = Math.min(alvo, av.trem);
+      if (cmd.manivela && !av.noChao) {
+        av.manivela += dt;
+        av.trem = Math.max(av.trem, limitar(av.manivela / TEMPO_MANIVELA, 0, 1));
+        if (av.manivela >= TEMPO_MANIVELA) { av.tremTravado = false; av.trem = 1; eventos.push({ tipo: 'manivela' }); }
+      }
+    }
+    const antes = av.trem;
+    av.trem = limitar(av.trem + limitar(alvo - av.trem, -dt / 5, dt / 5), 0, 1);
+    if (antes < 1 && av.trem >= 1) eventos.push({ tipo: 'trem', embaixo: true });
+    if (antes > 0 && av.trem <= 0) eventos.push({ tipo: 'trem', embaixo: false });
+  }
+
+  // voo de dorso (Gavião): depois de uns 15 s de cabeça para baixo o motor engasga, até desvirar
+  if (S.dorsoMax) {
+    const cimaY = girar(av.q, v3(0, 1, 0)).y;
+    if (cimaY < -0.25 && !av.noChao) av.dorso += dt; else av.dorso = Math.max(0, av.dorso - dt * 2);
+    if (!av.engasgou && av.dorso > S.dorsoMax) { av.engasgou = true; eventos.push({ tipo: 'engasgou' }); }
+    if (av.engasgou && av.dorso < S.dorsoMax * 0.5) av.engasgou = false;
+  }
+
+  // motores (parado por pane, sem combustível ou engasgado: a hélice gira com o vento, ou para)
   const temCombustivel = av.combustivel > 0 && !av.motorParado;
-  const thr = temCombustivel ? cmd.potencia : 0;
+  const thr = temCombustivel && !av.engasgou ? cmd.potencia : 0;
   const vento = ventoEm(amb, av.t);
   // turbulência: perto das montanhas e no vento forte (amb.turbulencia = { semente, forca })
   const tb = amb.turbulencia ? turbulenciaEm(av.p.x, av.p.y, av.p.z, av.t, amb.turbulencia) : null;
@@ -251,25 +417,41 @@ export function passo(av, cmd, amb = {}, dt = DT) {
   const vb = desgirar(av.q, va);
   const V = Math.hypot(vb.x, vb.y, vb.z);
   const vFrente = -vb.z;
-  const rpmAlvo = temCombustivel ? S.rpmMarcha + (S.rpmMax - S.rpmMarcha) * thr + Math.max(0, vFrente) * 4 : av.motorParado ? 0 : Math.max(0, vFrente) * 24;
-  av.rpm += (rpmAlvo - av.rpm) * Math.min(1, dt * (av.motorParado ? 1.2 : 2.5));
-  if (temCombustivel) av.combustivel = Math.max(0, av.combustivel - ((0.12 + 0.88 * thr) * dt) / (S.minutosDeCombustivel * 60));
-  // com o motor reduzido, a hélice girando ao vento freia um pouco (parada, freia menos)
-  const freioHelice = (av.motorParado ? 0.08 : 0.2) * (1 - thr) ** 2 * vFrente * Math.abs(vFrente);
-  const tracao = (temCombustivel ? S.tracao0 * (0.04 + 0.96 * thr) * Math.max(0, 1 - Math.max(0, vFrente) / S.vHelice) : 0) - freioHelice;
+  const nm = S.motores.length;
+  if (!av.rpms || av.rpms.length !== nm) av.rpms = S.motores.map(() => av.rpm);
+  let tracao = 0; let guinadaMotores = 0; let rpmSoma = 0; let algumLigado = false;
+  for (let k = 0; k < nm; k++) {
+    const falho = av.motorFalho === k || av.motorParado;
+    const liga = temCombustivel && !av.engasgou && av.motorFalho !== k;
+    const tk = liga ? cmd.potencia : 0;
+    // parado por pane: a hélice fica parada (embandeirada); sem combustível: gira com o vento
+    const rpmAlvo = liga ? S.rpmMarcha + (S.rpmMax - S.rpmMarcha) * tk + Math.max(0, vFrente) * 4 : falho ? 0 : Math.max(0, vFrente) * 24;
+    av.rpms[k] += (rpmAlvo - av.rpms[k]) * Math.min(1, dt * (falho ? 1.2 : 2.5));
+    rpmSoma += av.rpms[k];
+    if (liga) algumLigado = true;
+    // com o motor reduzido, a hélice girando ao vento freia um pouco (parada, freia menos)
+    const freio = (falho ? 0.4 : 1) * S.freioHelice * (1 - tk) ** 2 * vFrente * Math.abs(vFrente);
+    const tf = (liga ? (S.tracao0 / nm) * (0.04 + 0.96 * tk) * Math.max(0, 1 - Math.max(0, vFrente) / S.vHelice) : 0) - freio;
+    tracao += tf;
+    // um motor só (Condor): a força fora do meio gira o nariz para o lado do motor parado
+    guinadaMotores += S.motores[k].x * tf;
+  }
+  av.rpm = rpmSoma / nm;
+  if (temCombustivel && algumLigado) av.combustivel = Math.max(0, av.combustivel - ((0.12 + 0.88 * thr) * dt) / (S.minutosDeCombustivel * 60));
+  if (av.vazamento && av.combustivel > 0) av.combustivel = Math.max(0, av.combustivel - av.vazamento * dt);
 
   // forças e momentos no corpo do avião
   const F = v3(0, 0, -tracao);
-  const M = v3();
+  const M = v3(0, guinadaMotores, 0);
   const rho = densidade(av.p.y);
-  const fl = indiceFlaps(av.flapsGraus);
+  const fl = indiceFlaps(av.flapsGraus, S);
   let alfa = 0; let beta = 0;
   if (V > 0.5) {
     alfa = Math.atan2(-vb.y, -vb.z);
     beta = Math.asin(limitar(vb.x / V, -1, 1));
     const qd = 0.5 * rho * V * V;
-    const cl = coefSustentacao(alfa, fl.cl);
-    const cd = coefArrasto(alfa, cl, fl.cd);
+    const cl = coefSustentacao(alfa, fl.cl, S);
+    const cd = coefArrasto(alfa, cl, fl.cd + S.cdTrem * av.trem, S);
     const L = qd * S.area * cl; const D = qd * S.area * cd;
     // sustentação perpendicular ao vento relativo, no plano de simetria; arrasto contra o vento relativo
     const dx = vb.x / V; const dy = vb.y / V; const dz = vb.z / V;
@@ -281,7 +463,7 @@ export function passo(av, cmd, amb = {}, dt = DT) {
     const p = -av.w.z; const q = av.w.x; const r = -av.w.y;
     const b = S.envergadura; const c = S.corda;
     const amortece = 0.25 * rho * V * S.area; // = qd·S / (2V)·... (sem dividir por V)
-    const as = alfaDeEstol();
+    const as = alfaDeEstol(S);
     const estolFrac = limitar((alfa - as) / 0.06, 0, 1);
     // arfagem
     // o último termo amortece a fugoide (o sobe e desce de velocidade): subindo, o nariz tende a baixar
@@ -302,26 +484,36 @@ export function passo(av, cmd, amb = {}, dt = DT) {
   av.alfa = alfa; av.beta = beta;
   av.ias = V * Math.sqrt(rho / 1.225);
 
-  // trem de pouso e pontos de batida
+  // trem de pouso (ou flutuadores) e pontos de batida
   // batida forte num morro (chão inclinado, ou o avião nem estava descendo) é "terreno"; no plano, "pouso duro"
   const batida = (a, alt) => {
     const d = 4;
     const inclinacaoDoChao = Math.hypot(alt(a.p.x + d, a.p.z) - alt(a.p.x - d, a.p.z), alt(a.p.x, a.p.z + d) - alt(a.p.x, a.p.z - d)) / (2 * d);
     return inclinacaoDoChao > 0.18 || -a.v.y < 2 ? 'terreno' : 'pouso-duro';
   };
-  let tocando = 0;
+  const recolhido = S.tremRetratil && av.trem < 0.99;
+  let tocando = 0; let naAgua = false; let naTerra = false;
   const contatos = [];
   const pesoNasRodas = [];
   for (let k = 0; k < S.rodas.length; k++) {
     const roda = S.rodas[k];
+    if (recolhido) { av.rodas[k] = false; continue; } // trem recolhido (ou no meio do caminho): rodas guardadas
     const r = contato(av, roda.p, altura, superficie, agua);
     if (!r) { av.rodas[k] = false; continue; }
-    if (r.agua) { av.pane = { motivo: 'agua' }; eventos.push({ tipo: 'pane', motivo: 'agua' }); return eventos; }
+    if (roda.flutuador) {
+      if (r.agua) naAgua = true;
+      else {
+        // flutuador na terra: só devagarinho, encostando na praia; batendo, é pouso ruim
+        const vh = Math.hypot(r.vw.x, r.vw.z);
+        if (av.tempoNoAr > 0.5 || vh > 4 || r.vw.y < -2) return pane('terra-hidro');
+        naTerra = true;
+      }
+    } else if (r.agua) return pane('agua');
     av.rodas[k] = true;
     tocando++;
-    if (r.pen > 0.6) { const motivo = batida(av, altura); av.pane = { motivo }; eventos.push({ tipo: 'pane', motivo }); return eventos; }
+    if (r.pen > (roda.flutuador ? 0.9 : 0.6)) { const motivo = roda.flutuador ? 'pouso-duro' : batida(av, altura); return pane(motivo); }
     const N = Math.max(0, roda.k * r.pen - roda.c * r.vw.y);
-    // direção da roda: a do nariz vira com o leme (menos quando corre)
+    // direção da roda: a do nariz vira com o leme (menos quando corre); na água, o leme d'água de trás
     const fr = horizontal(girar(av.q, v3(0, 0, -1)));
     let dir = fr;
     if (roda.direcao) {
@@ -334,22 +526,30 @@ export function passo(av, cmd, amb = {}, dt = DT) {
     const lado = v3(-dir.z, 0, dir.x);
     const vf = r.vw.x * dir.x + r.vw.z * dir.z;
     const vl = r.vw.x * lado.x + r.vw.z * lado.z;
-    const mu = (ATRITO[r.sup] ?? 0.05) + (roda.freio ? cmd.freio * 0.6 : 0);
-    const Ff = -mu * N * limitar(vf / 0.12, -1, 1);
-    const Fl = -0.85 * N * limitar(vl / 0.35, -1, 1);
+    let Ff; let Fl;
+    if (roda.flutuador && r.agua) {
+      // o casco na água: freia conforme a velocidade (a "corcova" antes de planar) e não escorrega de lado
+      Ff = -atritoDaAgua(vf) * N * limitar(vf / 0.3, -1, 1);
+      Fl = -0.9 * N * limitar(vl / 0.5, -1, 1);
+    } else {
+      const mu = roda.flutuador ? 0.7 : (ATRITO[r.sup] ?? 0.05) + (roda.freio ? cmd.freio * 0.6 : 0);
+      Ff = -mu * N * limitar(vf / 0.12, -1, 1);
+      Fl = -0.85 * N * limitar(vl / 0.35, -1, 1);
+    }
     const Fw = v3(dir.x * Ff + lado.x * Fl, N, dir.z * Ff + lado.z * Fl);
     contatos.push({ p: roda.p, F: Fw });
     pesoNasRodas.push(N);
   }
+  av.naAgua = naAgua && !naTerra;
   for (const ponto of S.pontos) {
     const r = contato(av, ponto.p, altura, superficie, agua);
     if (!r) continue;
+    // trem recolhido: a barriga ou as hélices no chão é pouso de barriga
+    if (ponto.barriga && recolhido) return pane(r.agua ? 'agua' : 'barriga', { ponto: ponto.id });
     const forte = r.vw.y < -3;
     if (r.agua || !ponto.raspa || forte) {
-      const motivo = r.agua ? 'agua' : ponto.raspa ? batida(av, altura) : 'terreno';
-      av.pane = { motivo, ponto: ponto.id };
-      eventos.push({ tipo: 'pane', motivo, ponto: ponto.id });
-      return eventos;
+      const motivo = r.agua ? (S.flutuadores && ponto.id === 'barriga' ? 'pouso-duro' : 'agua') : ponto.raspa ? batida(av, altura) : 'terreno';
+      return pane(motivo, { ponto: ponto.id });
     }
     // arranhou de leve (a cauda numa decolagem muito empinada): escorrega no chão
     const N = Math.max(0, 50000 * r.pen - 4000 * r.vw.y);
@@ -359,7 +559,7 @@ export function passo(av, cmd, amb = {}, dt = DT) {
   // obstáculos: prédios, casas e as árvores perto das pistas (só quando está baixinho)
   if (!amb.semObstaculos && av.p.y - Math.max(0, altura(av.p.x, av.p.z)) < 45) {
     const b = bateu(av.p.x, av.p.y - 0.6, av.p.z);
-    if (b) { av.pane = { motivo: b }; eventos.push({ tipo: 'pane', motivo: b }); return eventos; }
+    if (b) return pane(b);
   }
 
   // soma tudo no mundo
@@ -382,15 +582,15 @@ export function passo(av, cmd, amb = {}, dt = DT) {
       const vs = -av.v.y;
       const fr = girar(av.q, v3(0, 0, -1));
       const rumo = ((Math.atan2(fr.x, -fr.z) / RAD) + 360) % 360;
-      const ev = { tipo: 'toque', vs, x: av.p.x, z: av.p.z, velocidade: av.ias, inclinacao: inclinacaoDe(av.q) / RAD, rumo, superficie: superficie(av.p.x, av.p.z), nariz: av.rodas[0] && !av.rodas[1] && !av.rodas[2] };
+      const ev = { tipo: 'toque', vs, x: av.p.x, z: av.p.z, velocidade: av.ias, inclinacao: inclinacaoDe(av.q) / RAD, rumo, superficie: av.naAgua ? 'agua' : superficie(av.p.x, av.p.z), nariz: !S.flutuadores && av.rodas[0] && !av.rodas[1] && !av.rodas[2], agua: av.naAgua, aviao: S.id };
       eventos.push(ev);
-      if (vs > S.vsDuro) { const motivo = batida(av, altura); av.pane = { motivo }; eventos.push({ tipo: 'pane', motivo }); return eventos; }
+      if (vs > S.vsDuro) return pane(batida(av, altura));
     }
     av.noChao = true; av.tempoNoChao += dt; av.tempoNoAr = 0;
   } else {
     av.tempoNoAr += dt;
     if (av.tempoNoAr > 0.6) {
-      if (av.noChao && av.p.y - Math.max(agua(av.p.x, av.p.z), altura(av.p.x, av.p.z)) > 4) { av.noChao = false; av.tempoNoChao = 0; eventos.push({ tipo: 'decolou', velocidade: av.ias, x: av.p.x }); }
+      if (av.noChao && av.p.y - Math.max(agua(av.p.x, av.p.z), altura(av.p.x, av.p.z)) > S.alturaRodas + 2.8) { av.noChao = false; av.decolou = true; av.tempoNoChao = 0; eventos.push({ tipo: 'decolou', velocidade: av.ias, x: av.p.x }); }
     }
   }
 
@@ -412,9 +612,9 @@ export function passo(av, cmd, amb = {}, dt = DT) {
   av.q.w /= n; av.q.x /= n; av.q.y /= n; av.q.z /= n;
 
   // parado no chão de freio puxado: fica parado de vez (sem escorregar milímetros)
-  if (av.noChao && cmd.freio && Math.hypot(av.v.x, av.v.z) < 0.15 && thr < 0.3) { av.v.x = 0; av.v.z = 0; av.w.y = 0; }
+  if (av.noChao && !S.flutuadores && cmd.freio && Math.hypot(av.v.x, av.v.z) < 0.15 && thr < 0.3) { av.v.x = 0; av.v.z = 0; av.w.y = 0; }
 
-  av.estol = !av.noChao && V > 5 && alfa > alfaDeEstol() - 3 * RAD;
+  av.estol = !av.noChao && V > 5 && alfa > alfaDeEstol(S) - 3 * RAD;
   return eventos;
 }
 
@@ -439,17 +639,22 @@ function inclinacaoDe(q) {
 }
 
 export function leitura(av, amb = {}) {
+  const S = tipoDe(av);
   const frente = girar(av.q, v3(0, 0, -1));
   let rumo = Math.atan2(frente.x, -frente.z) / RAD;
   if (rumo < 0) rumo += 360;
   const ww = girar(av.q, av.w);
   const altura = amb.altura ?? alturaMundo;
-  const chao = Math.max(0, altura(av.p.x, av.p.z));
+  // o chão (ou a água da lagoa e do rio, que ficam acima do mar)
+  const chao = amb.altura ? Math.max(0, altura(av.p.x, av.p.z)) : Math.max(nivelMundo(av.p.x, av.p.z), altura(av.p.x, av.p.z));
+  const kt = av.ias * KT;
   return {
-    velocidade: av.ias * KT, // nós (indicada)
+    // nós (indicada); com o velocímetro em pane, ele fica parado num número
+    velocidade: av.velocimetroTravado ?? kt,
+    velocidadeReal: kt,
     velocidadeSolo: Math.hypot(av.v.x, av.v.z) * KT,
     altitude: av.p.y * PES, // pés acima do mar
-    alturaSolo: (av.p.y - 1.2 - chao) * PES,
+    alturaSolo: (av.p.y - S.alturaRodas - chao) * PES,
     vs: av.v.y * PES_MIN, // pés por minuto
     rumo,
     arfagem: Math.asin(limitar(frente.y, -1, 1)) / RAD,
@@ -460,11 +665,15 @@ export function leitura(av, amb = {}) {
     taxaArfagem: av.w.x / RAD,
     bola: limitar(-av.forcaLateral / 2.5, -1, 1),
     rpm: av.rpm,
+    rpms: av.rpms ?? [av.rpm],
     combustivel: av.combustivel,
     flaps: av.flapsGraus,
     estol: av.estol,
     noChao: av.noChao,
+    naAgua: !!av.naAgua,
     trim: av.trim,
+    trem: av.trem ?? 1,
+    tipo: S.id,
   };
 }
 
@@ -484,50 +693,58 @@ export function preverTrajetoria(av, cmd, amb, segundos = 8, cada = 0.5) {
 
 // ---------- Voo nivelado (para começar no ar e para os testes) ----------
 // Acha o ângulo de ataque, o trim e a potência para voar reto e nivelado nesta velocidade.
-export function equilibrio(vel, altitude = 300, flaps = 0) {
-  const S = SABIA;
+export function equilibrio(vel, altitude = 300, flaps = 0, S = SABIA, trem = 1) {
   const rho = densidade(altitude);
   const qS = 0.5 * rho * vel * vel * S.area;
-  const fl = indiceFlaps(FLAPS[flaps]);
+  const fl = indiceFlaps(S.flapsGraus[flaps], S);
+  const cdExtra = fl.cd + S.cdTrem * (S.tremRetratil ? trem : 1);
   const W = S.massa * G;
+  const nm = S.motores.length;
   let alfa = (W / qS - S.cl0 - fl.cl) / S.clAlfa;
   let thr = 0.5;
   for (let k = 0; k < 20; k++) {
-    const cl = coefSustentacao(alfa, fl.cl);
-    const D = qS * coefArrasto(alfa, cl, fl.cd);
+    const cl = coefSustentacao(alfa, fl.cl, S);
+    const D = qS * coefArrasto(alfa, cl, cdExtra, S);
     const fator = S.tracao0 * Math.max(0.05, 1 - (vel * Math.cos(alfa)) / S.vHelice);
     const T = D / Math.cos(alfa); // empuxo para vencer o arrasto
     const va = vel * Math.cos(alfa);
-    for (let j = 0; j < 4; j++) thr = ((T + 0.2 * (1 - thr) ** 2 * va * va) / fator - 0.04) / 0.96;
+    for (let j = 0; j < 4; j++) thr = ((T + nm * S.freioHelice * (1 - thr) ** 2 * va * va) / fator - 0.04) / 0.96;
     // sustentação + parte vertical da tração = peso
     const falta = W - qS * cl - T * Math.sin(alfa);
     alfa += falta / (qS * S.clAlfa);
   }
-  const trim = -(S.cm0 + S.cmAlfa * alfa + S.cmFlaps * (FLAPS[flaps] / 30)) / S.cmProfundor;
+  const trim = -(S.cm0 + S.cmAlfa * alfa + S.cmFlaps * (S.flapsGraus[flaps] / 30)) / S.cmProfundor;
   return { alfa, trim, potencia: thr };
 }
 
-export function aviaoEmVoo({ x = 0, z = 0, altitude = 600, rumo = 90, velocidade = 45, flaps = 0, altura } = {}) {
-  const e = equilibrio(velocidade, altitude, flaps);
-  const av = novoAviao({ x, z, altitude, rumo, velocidade, flaps, arfagem: e.alfa / RAD, trim: e.trim, potencia: e.potencia, altura });
+export function aviaoEmVoo({ x = 0, z = 0, altitude = 600, rumo = 90, velocidade = 45, flaps = 0, altura, tipo = 'sabia', trem = null } = {}) {
+  const S = TIPOS[tipo] ?? SABIA;
+  // no ar, o Condor já vem com o trem recolhido (menos na aproximação, com flaps)
+  const tr = S.tremRetratil ? (trem ?? (flaps > 0 ? 1 : 0)) : 1;
+  const e = equilibrio(velocidade, altitude, flaps, S, tr);
+  const av = novoAviao({ x, z, altitude, rumo, velocidade, flaps, arfagem: e.alfa / RAD, trim: e.trim, potencia: e.potencia, altura, tipo: S.id, trem: tr });
   av.alfa = e.alfa;
   return { av, potencia: e.potencia };
 }
 
 // Começo do voo livre: na cabeceira de um aeroporto (motor ligado, pronto para decolar) ou no ar,
 // na aproximação dele.
-export function comecarVoo(onde = 'pista', apId = 'ilha-azul', amb = null) {
-  const i = inicioDoVoo(onde, apId);
-  if (i.noChao) {
-    const av = novoAviao({ ...i });
-    return { av, cmd: { ...comandoNeutro(), potencia: 0, flaps: i.flaps, freio: 0 } };
-  }
-  const { av, potencia } = aviaoEmVoo({ x: i.x, z: i.z, altitude: i.altitude, rumo: i.rumo, velocidade: i.velocidade, flaps: i.flaps });
-  // já voando dentro do vento: a velocidade em relação ao ar é a de equilíbrio (senão o vento de frente o faz subir)
+// O Albatroz começa sempre na água da Base de Hidroavião (na raia de boias ou chegando nela).
+export function comecarVoo(onde = 'pista', apId = 'ilha-azul', amb = null, tipo = 'sabia') {
+  const S = TIPOS[tipo] ?? SABIA;
+  const i = S.flutuadores ? inicioNaAgua(onde) : inicioDoVoo(onde, apId);
   const w = ventoEm(amb, 0);
+  if (i.noChao) {
+    const av = novoAviao({ ...i, tipo: S.id });
+    return { av, cmd: { ...comandoNeutro(), potencia: 0, flaps: i.flaps, freio: 0, trem: 1 } };
+  }
+  // cada avião chega na velocidade de aproximação dele
+  const vel = S.id === 'sabia' ? i.velocidade : (S.nos.aprox + 8) / KT;
+  const { av, potencia } = aviaoEmVoo({ x: i.x, z: i.z, altitude: i.altitude, rumo: i.rumo, velocidade: vel, flaps: i.flaps, tipo: S.id, trem: 1 });
+  // já voando dentro do vento: a velocidade em relação ao ar é a de equilíbrio (senão o vento de frente o faz subir)
   av.v.x += w.x; av.v.z += w.z;
-  // um pouco menos de potência que a do voo nivelado: o Sabiá já começa descendo devagar para a pista
-  return { av, cmd: { ...comandoNeutro(), potencia: Math.max(0, Math.round((potencia - 0.12) * 100) / 100), flaps: i.flaps } };
+  // um pouco menos de potência que a do voo nivelado: o avião já começa descendo devagar para a pista
+  return { av, cmd: { ...comandoNeutro(), potencia: Math.max(0, Math.round((potencia - 0.12) * 100) / 100), flaps: i.flaps, trem: 1 } };
 }
 
 // ---------- Vento do voo livre ----------
@@ -587,17 +804,38 @@ export const textoVento = (v) => (v?.nos ? `vento ${fmtRumo(v.direcao)}° ${v.no
 // Onde o avião está em relação à pista: distância da linha central, posição ao longo dela e se está dentro.
 export function posicaoNaPista(p, ap = ILHA_AZUL) { return naPista(ap, p.x, p.z); }
 
-export function novoVoo({ inicio = 'pista', vento = null, ap = 'ilha-azul' } = {}) {
-  return { inicio, vento, ap, fase: inicio === 'pista' ? 'solo' : 'voando', toque: null, avisos: {}, autorizado: inicio === 'ar' ? ap : null, tempo: 0, pousos: 0 };
+export function novoVoo({ inicio = 'pista', vento = null, ap = 'ilha-azul', aviao = 'sabia' } = {}) {
+  const S = TIPOS[aviao] ?? SABIA;
+  return { inicio, vento, ap: S.flutuadores ? 'hidro' : ap, aviao: S.id, fase: inicio === 'pista' ? 'solo' : 'voando', toque: null, avisos: {}, autorizado: inicio === 'ar' ? ap : null, tempo: 0, pousos: 0 };
 }
 
 const dicaDoPouso = (ap) => (ap.papi ? ' Siga as luzes do PAPI!' : ap.pista.piso === 'terra' ? ' Pista de terra: toque devagar!' : '');
+
+// Onde o hidroavião encostou na água: na raia de boias da Base, na Lagoa Verde ou no mar.
+export function lugarNaAgua(x, z) {
+  const L = LAGOS[0];
+  if (Math.hypot(x - L.x, z - L.z) < L.r) return { id: 'lagoa', nome: 'Lagoa Verde', chegada: 'à Lagoa Verde', em: 'na Lagoa Verde', radio: 'Rádio Hidrobase' };
+  const r = naRaia(x, z);
+  if (Math.abs(r.ao) < RAIA.comprimento / 2 + 300 && Math.abs(r.lado) < 400) return { id: 'hidro', nome: 'Base de Hidroavião', chegada: 'à Base de Hidroavião', radio: 'Rádio Hidrobase', raia: r };
+  return { id: 'mar', nome: 'Mar aberto', chegada: 'ao mar', em: 'no mar', radio: aeroportoMaisPerto(x, z).ap.radio };
+}
+// A nota de um pouso na água: vale qualquer água calma; na raia, o centro conta.
+export function notaNaAgua(ev) {
+  const lugar = lugarNaAgua(ev.x, ev.z);
+  const desvio = lugar.raia ? lugar.raia.lado : 0;
+  const nota = notaDoPouso({ vs: ev.vs, desvio: lugar.raia && !lugar.raia.naRaia ? 99 : desvio, naPista: true, inclinacao: ev.inclinacao });
+  nota.agua = true; nota.ap = lugar.id === 'hidro' ? 'hidro' : lugar.id; nota.aeroporto = lugar.nome; nota.chegada = lugar.chegada; nota.em = lugar.em ?? `na ${lugar.nome}`;
+  nota.centralizado = !lugar.raia || lugar.raia.naRaia;
+  return nota;
+}
 
 // Olha o avião a cada pedaço de tempo e devolve as mensagens da torre (quem fala é a torre ou o
 // rádio do aeroporto mais perto) e os acontecimentos do voo:
 // { torre: texto, quem: 'Torre da Serra' } e { pousou: nota } (quando para na pista depois de pousar).
 export function acompanharVoo(voo, av, info, eventos = [], dt = 0.1) {
   const saida = [];
+  const S = tipoDe(av);
+  const nome = S.nome;
   const perto = aeroportoMaisPerto(av.p.x, av.p.z);
   const torre = (texto, chave = null, ap = perto.ap) => {
     if (chave) { if (voo.avisos[chave]) return; voo.avisos[chave] = true; }
@@ -608,26 +846,45 @@ export function acompanharVoo(voo, av, info, eventos = [], dt = 0.1) {
     voo.avisos.inicio = true;
     const ap = aeroporto(voo.ap);
     const c = cabeceiras(ap)[0];
-    if (voo.inicio === 'pista') torre(`Sabiá, ${textoVento(voo.vento)}, livre decolagem pista ${c.nome}.${ap.montanha ? ' Na subida, cuidado com as montanhas!' : ''}`, null, ap);
-    else torre(`Sabiá, ${ap.radio}: livre pouso pista ${c.nome}, ${textoVento(voo.vento)}.${dicaDoPouso(ap)}`, null, ap);
+    if (S.flutuadores) {
+      if (voo.inicio === 'pista') torre(`${nome}, ${textoVento(voo.vento)}, livre decolagem na raia 06, entre as boias. Potência toda e manche um pouco puxado!`, null, ap);
+      else torre(`${nome}, ${ap.radio}: livre pouso na raia 06, entre as boias, ${textoVento(voo.vento)}. Hidroavião só pousa na água!`, null, ap);
+    } else if (voo.inicio === 'pista') torre(`${nome}, ${textoVento(voo.vento)}, livre decolagem pista ${c.nome}.${ap.montanha ? ' Na subida, cuidado com as montanhas!' : ''}${S.tremRetratil ? ' Depois de subir, recolha o trem.' : ''}`, null, ap);
+    else torre(`${nome}, ${ap.radio}: livre pouso pista ${c.nome}, ${textoVento(voo.vento)}.${dicaDoPouso(ap)}${S.tremRetratil ? ' Confira o trem embaixo!' : ''}`, null, ap);
   }
   for (const ev of eventos) {
     if (ev.tipo === 'decolou') {
-      if (voo.fase === 'pousando') { torre('Sabiá, toque e arremetida. Bom voo!'); voo.toque = null; } else if (!voo.avisos.decolou) torre('Sabiá, bom voo! Suba e aproveite a vista. Abra o mapa 🗺️ para escolher onde pousar.', 'decolou');
+      if (voo.fase === 'pousando') { torre(`${nome}, toque e arremetida. Bom voo!`); voo.toque = null; } else if (!voo.avisos.decolou) torre(`${nome}, bom voo! Suba e aproveite a vista. Abra o mapa 🗺️ para escolher onde pousar.`, 'decolou');
       voo.fase = 'voando'; voo.autorizado = null; voo.avisos.aprox = false;
     } else if (ev.tipo === 'toque' && voo.fase === 'voando') {
-      const ap = aeroportoMaisPerto(ev.x, ev.z).ap;
-      const pos = posicaoNaPista(ev, ap);
-      const nota = notaDoPouso({ vs: ev.vs, desvio: pos.desvio, naPista: pos.naPista, inclinacao: ev.inclinacao });
-      nota.ap = ap.id; nota.aeroporto = ap.nome;
+      let nota;
+      if (ev.agua) nota = notaNaAgua(ev);
+      else {
+        const ap = aeroportoMaisPerto(ev.x, ev.z).ap;
+        const pos = posicaoNaPista(ev, ap);
+        nota = notaDoPouso({ vs: ev.vs, desvio: pos.desvio, naPista: pos.naPista, inclinacao: ev.inclinacao });
+        nota.ap = ap.id; nota.aeroporto = ap.nome; nota.chegada = ap.chegada;
+      }
+      nota.aviao = S.id;
       voo.toque = nota;
       voo.fase = 'pousando';
     }
   }
   if (voo.fase === 'voando' && !av.noChao) {
     // chamando para pousar: perto, baixo e alinhado com uma das cabeceiras de algum aeroporto
+    // (o hidroavião: com a raia de boias)
     for (const ap of AEROPORTOS) {
       if (dist(av.p, ap.pista) > 7000) continue;
+      if (S.flutuadores) {
+        if (ap.id !== 'hidro') continue;
+        const r = naRaia(av.p.x, av.p.z);
+        const alinhado = Math.abs(((info.rumo - RAIA.rumo + 540) % 360) - 180) < 40 && Math.abs(r.lado) < 900;
+        if (voo.autorizado !== 'raia' && r.ao < -RAIA.comprimento / 2 - 300 && r.ao > -6000 && (av.p.y * PES) < 1800 && alinhado) {
+          voo.autorizado = 'raia';
+          torre(`${nome}, livre pouso na raia 06, ${textoVento(voo.vento)}. Toque devagar, com o nariz um pouco para cima.`, null, ap);
+        }
+        continue;
+      }
       for (const c of cabeceiras(ap)) {
         const d = dist(av.p, c);
         const loc = paraLocal(ap, av.p.x, av.p.z);
@@ -636,22 +893,23 @@ export function acompanharVoo(voo, av, info, eventos = [], dt = 0.1) {
         const alto = (av.p.y - ap.elevacao) * PES;
         if (voo.autorizado !== `${ap.id}-${c.nome}` && d < 6000 && antes > 300 && alto < 1800 && alinhado) {
           voo.autorizado = `${ap.id}-${c.nome}`;
-          torre(`Sabiá, livre pouso pista ${c.nome}, ${textoVento(voo.vento)}.${ap.montanha ? ' Vento de montanha: segure firme!' : dicaDoPouso(ap)}`, null, ap);
+          torre(`${nome}, livre pouso pista ${c.nome}, ${textoVento(voo.vento)}.${ap.montanha ? ' Vento de montanha: segure firme!' : dicaDoPouso(ap)}${S.tremRetratil ? ' Trem embaixo?' : ''}`, null, ap);
         }
       }
     }
     const fora = av.p.x < MAPA.x0 + 1500 || av.p.x > MAPA.x1 - 1500 || av.p.z < MAPA.z0 + 1500 || av.p.z > MAPA.z1 - 1500;
-    if (fora) torre('Sabiá, você está saindo do Arquipélago Azul. Dê meia-volta!', 'longe');
+    if (fora) torre(`${nome}, você está saindo do Arquipélago Azul. Dê meia-volta!`, 'longe');
     else if (av.p.x > MAPA.x0 + 3500 && av.p.x < MAPA.x1 - 3500 && av.p.z > MAPA.z0 + 3500 && av.p.z < MAPA.z1 - 3500) voo.avisos.longe = false;
   }
-  if (av.combustivel < 0.15) torre('Sabiá, combustível baixo! Pouse no aeroporto mais perto.', 'combustivel');
+  if (av.combustivel < 0.15) torre(`${nome}, combustível baixo! Pouse no ${S.flutuadores ? 'lugar com água' : 'aeroporto'} mais perto.`, 'combustivel');
   if (voo.fase === 'pousando' && av.noChao && info.velocidadeSolo < 3 && voo.toque) {
     const nota = voo.toque;
-    const ap = aeroporto(nota.ap);
+    const ap = aeroporto(nota.ap === 'lagoa' || nota.ap === 'mar' ? 'hidro' : nota.ap);
     voo.toque = null; voo.fase = 'solo'; voo.pousos++;
     const como = { suave: 'Pouso suave', firme: 'Pouso firme', duro: 'Pouso duro' }[nota.toque];
-    const onde = !nota.naPista ? ' fora da pista' : nota.centralizado ? ' e bem no centro da pista' : ', um pouco fora do centro';
-    torre(nota.naPista ? `Sabiá, bem-vindo ${ap.chegada}! ${como}${onde}. Parabéns!` : `Sabiá, ${como.toLowerCase()}${onde}! Da próxima vez, mire na pista.`, null, ap);
+    const onde = nota.agua ? (nota.ap === 'hidro' ? (nota.centralizado ? ' e bem entre as boias' : ', um pouco fora da raia') : ' na água') : !nota.naPista ? ' fora da pista' : nota.centralizado ? ' e bem no centro da pista' : ', um pouco fora do centro';
+    const quem = nota.agua ? { radio: nota.ap === 'mar' ? aeroportoMaisPerto(av.p.x, av.p.z).ap.radio : 'Rádio Hidrobase', id: ap.id } : ap;
+    saida.push(nota.naPista ? { torre: `${nome}, bem-vindo ${nota.chegada ?? ap.chegada}! ${como}${onde}. Parabéns!`, quem: quem.radio, ap: quem.id } : { torre: `${nome}, ${como.toLowerCase()}${onde}! Da próxima vez, mire na pista.`, quem: ap.radio, ap: ap.id });
     saida.push({ pousou: nota });
   }
   return saida;
@@ -688,8 +946,22 @@ export const OPCOES = {
   manche: ['tela', 'inclinar'],
   camera: ['cabine', 'fora', 'longe', 'lateral', 'frente', 'cauda', 'torre', 'cima', 'livre'],
   minimapa: ['proa', 'norte', 'oculto'],
+  aviao: ['sabia', 'gaviao', 'albatroz', 'condor'],
+  panes: ['nao', 'sim'],
 };
-export const OPCOES_PADRAO = { aeroporto: 'ilha-azul', inicio: 'pista', hora: 'manha', tempo: 'sol', vento: 'fraco', ajuda: 'facil', manche: 'tela', camera: 'cabine', minimapa: 'proa', licoes: {} };
+export const OPCOES_PADRAO = { aeroporto: 'ilha-azul', inicio: 'pista', hora: 'manha', tempo: 'sol', vento: 'fraco', ajuda: 'facil', manche: 'tela', camera: 'cabine', minimapa: 'proa', aviao: 'sabia', panes: 'nao', licoes: {}, missoes: {} };
+// As missões especiais (3 por avião, em voo-missoes.js): prefs.voo.missoes guarda as estrelas de cada uma.
+export const IDS_MISSOES = ['looping', 'tonneau', 'show', 'pouso-agua', 'pier', 'lagoa', 'trem', 'viagem', 'um-motor'];
+export function normalizarMissoes(x) {
+  const r = {};
+  if (x && typeof x === 'object') {
+    for (const [k, v] of Object.entries(x)) {
+      const e = Math.round(Number(v));
+      if (IDS_MISSOES.includes(k) && e >= 1) r[k] = Math.min(3, e);
+    }
+  }
+  return r;
+}
 // Além das opções, prefs.voo guarda as estrelas das lições da Escola de Aviação ({ 1: 3, 2: 1, ... }).
 export function normalizarLicoes(x) {
   const r = {};
@@ -705,6 +977,7 @@ export function normalizarOpcoes(o) {
   const r = { ...OPCOES_PADRAO };
   if (o && typeof o === 'object') for (const k of Object.keys(OPCOES)) if (OPCOES[k].includes(o[k])) r[k] = o[k];
   r.licoes = normalizarLicoes(o?.licoes);
+  r.missoes = normalizarMissoes(o?.missoes);
   return r;
 }
 

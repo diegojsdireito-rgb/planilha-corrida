@@ -1,6 +1,7 @@
 // O painel da cabine do Céu Aberto, desenhado em 2D por cima do 3D: os seis instrumentos básicos
 // (velocímetro, horizonte artificial, altímetro, coordenador de curva, direção e variômetro) e uma
 // faixa com combustível, flaps, trem, RPM e a luz de estol.
+import { TIPOS } from './voo.js';
 const RAD = Math.PI / 180;
 const fmt = (n) => (Math.round(n) + 0).toLocaleString('pt-BR');
 
@@ -28,7 +29,7 @@ export function layoutPainel(W, H, { mE = 160, mD = 90, baixo = 0 } = {}) {
   return { topo: H - ph, altura: ph, d, centros, faixaY: H - ph + 15, faixaX: W / 2, deitado: false };
 }
 
-export function desenharPainel(ctx, W, H, info, L, { estolVisivel = true, noite = false } = {}) {
+export function desenharPainel(ctx, W, H, info, L, { estolVisivel = true, noite = false, avisoTrem = false, tempo = 0 } = {}) {
   ctx.clearRect(0, 0, W, H);
   // moldura da cabine: o teto curvo e os montantes
   ctx.fillStyle = '#23272f';
@@ -49,13 +50,13 @@ export function desenharPainel(ctx, W, H, info, L, { estolVisivel = true, noite 
 
   const r = L.d / 2;
   const [c1, c2, c3, c4, c5, c6] = L.centros;
-  velocimetro(ctx, c1.x, c1.y, r, info.velocidade);
+  velocimetro(ctx, c1.x, c1.y, r, info.velocidade, faixasDoVelocimetro(info.tipo));
   horizonte(ctx, c2.x, c2.y, r, info.arfagem, info.inclinacao);
   altimetro(ctx, c3.x, c3.y, r, info.altitude);
   coordenador(ctx, c4.x, c4.y, r, info.taxaCurva, info.bola);
   bussola(ctx, c5.x, c5.y, r, info.rumo);
   variometro(ctx, c6.x, c6.y, r, info.vs);
-  faixa(ctx, L, info, estolVisivel);
+  faixa(ctx, L, info, estolVisivel, avisoTrem && (tempo % 0.6) < 0.35);
   // à noite, a luz do painel: um brilho quente em cada instrumento
   if (noite) {
     ctx.save();
@@ -100,23 +101,36 @@ function arco(ctx, x, y, r, a0, a1, cor, larg) {
   ctx.beginPath(); ctx.arc(x, y, r, doTopo(a0), doTopo(a1)); ctx.stroke();
 }
 
-function velocimetro(ctx, x, y, r, v) {
+// As faixas coloridas do velocímetro de cada avião: branca (flaps), verde (normal), amarela (cuidado)
+// e o risco vermelho (nunca passar). O Sabiá fica como sempre foi.
+export function faixasDoVelocimetro(tipo = 'sabia') {
+  if (!tipo || tipo === 'sabia' || !TIPOS[tipo]) return { branca: [35, 85], verde: [45, 111], amarela: [111, 149], vermelha: 149, max: 170, numeros: [40, 60, 80, 100, 120, 140] };
+  const n = TIPOS[tipo].nos;
+  const max = Math.ceil((n.maxima + 21) / 10) * 10;
+  const passo = max > 190 ? 40 : 20;
+  const numeros = [];
+  for (let k = 40; k < max - 5; k += passo) numeros.push(k);
+  return { branca: [n.estolFlaps - 5, n.aprox + 22], verde: [n.estol, n.cruzeiro + 12], amarela: [n.cruzeiro + 12, n.maxima], vermelha: n.maxima, max, numeros };
+}
+
+function velocimetro(ctx, x, y, r, v, f = faixasDoVelocimetro()) {
   aro(ctx, x, y, r);
-  const ang = (k) => 25 + Math.min(170, Math.max(0, k)) / 170 * 310;
+  const ang = (k) => 25 + Math.min(f.max, Math.max(0, k)) / f.max * 310;
   const ri = r * 0.84;
-  arco(ctx, x, y, ri, ang(35), ang(85), '#f2f2f2', r * 0.08);
-  arco(ctx, x, y, ri - r * 0.09, ang(45), ang(111), '#2fbf4f', r * 0.09);
-  arco(ctx, x, y, ri - r * 0.09, ang(111), ang(149), '#ffd000', r * 0.09);
+  arco(ctx, x, y, ri, ang(f.branca[0]), ang(f.branca[1]), '#f2f2f2', r * 0.08);
+  arco(ctx, x, y, ri - r * 0.09, ang(f.verde[0]), ang(f.verde[1]), '#2fbf4f', r * 0.09);
+  arco(ctx, x, y, ri - r * 0.09, ang(f.amarela[0]), ang(f.amarela[1]), '#ffd000', r * 0.09);
   ctx.strokeStyle = '#ff3b30'; ctx.lineWidth = r * 0.05;
-  const a = doTopo(ang(149));
+  const a = doTopo(ang(f.vermelha));
   ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62); ctx.lineTo(x + Math.cos(a) * r * 0.92, y + Math.sin(a) * r * 0.92); ctx.stroke();
   ctx.strokeStyle = '#e6e8ec';
-  for (let k = 0; k <= 160; k += 10) {
-    const t = doTopo(ang(k)); const l = k % 20 ? 0.06 : 0.11;
-    ctx.lineWidth = k % 20 ? 1 : 2;
+  const fino = f.max > 190 ? 20 : 10;
+  for (let k = 0; k <= f.max - 10; k += fino) {
+    const t = doTopo(ang(k)); const l = k % (fino * 2) ? 0.06 : 0.11;
+    ctx.lineWidth = k % (fino * 2) ? 1 : 2;
     ctx.beginPath(); ctx.moveTo(x + Math.cos(t) * r * 0.7, y + Math.sin(t) * r * 0.7); ctx.lineTo(x + Math.cos(t) * r * (0.7 - l), y + Math.sin(t) * r * (0.7 - l)); ctx.stroke();
   }
-  for (const k of [40, 60, 80, 100, 120, 140]) {
+  for (const k of f.numeros) {
     const t = doTopo(ang(k));
     texto(ctx, String(k), x + Math.cos(t) * r * 0.46, y + Math.sin(t) * r * 0.46, r * 0.15, '#e6e8ec');
   }
@@ -249,15 +263,24 @@ function variometro(ctx, x, y, r, vs) {
   centro(ctx, x, y, r);
 }
 
-function faixa(ctx, L, info, estolVisivel) {
+function faixa(ctx, L, info, estolVisivel, piscaTrem = false) {
   const y = L.faixaY;
   const tam = L.deitado ? 11 : 12;
   const itens = [];
   const comb = Math.max(0, Math.min(1, info.combustivel));
   itens.push({ t: 'COMBUSTÍVEL', barra: comb, cor: comb < 0.15 ? '#ff5a4a' : comb < 0.3 ? '#ffd000' : '#2fbf4f' });
   itens.push({ t: `FLAPS ${Math.round(info.flaps)}°` });
-  itens.push({ t: 'TREM ▼ ●●●' });
-  itens.push({ t: `RPM ${fmt(Math.round(info.rpm / 10) * 10)}` });
+  const S = TIPOS[info.tipo] ?? TIPOS.sabia;
+  // o trem: fixo (Sabiá e Gavião), flutuadores (Albatroz) ou retrátil (Condor), com as três luzes
+  if (S.flutuadores) itens.push({ t: 'FLUTUADORES', fixo: true });
+  else if (!S.tremRetratil) itens.push({ t: 'TREM ▼ ●●●', fixo: true });
+  else {
+    const tr = info.trem ?? 1;
+    const t = tr >= 0.99 ? 'TREM ▼ ●●●' : tr <= 0.01 ? 'TREM ▲ ○○○' : 'TREM ◆ ●○●';
+    itens.push({ t, corTexto: piscaTrem ? '#ff5a4a' : tr >= 0.99 ? '#5be37d' : tr <= 0.01 ? '#cfd5dd' : '#ffd000' });
+  }
+  const rpms = info.rpms ?? [info.rpm];
+  itens.push({ t: `RPM ${rpms.map((x) => fmt(Math.round(x / 10) * 10)).join(' | ')}` });
   itens.push({ t: `TRIM ${info.trim > 0.02 ? '▲' : info.trim < -0.02 ? '▼' : '•'}` });
   let sep = 16;
   const luz = 54;
@@ -269,12 +292,14 @@ function faixa(ctx, L, info, estolVisivel) {
   let [larg, total] = medir();
   // tela estreita (celular em pé): encurta os nomes e tira o trem, que é fixo mesmo
   if (total > L.faixaX * 2 - 16) {
-    itens[0].t = 'COMB.'; itens.splice(2, 1); sep = 10;
+    itens[0].t = 'COMB.'; sep = 10;
+    if (itens[2].fixo) itens.splice(2, 1); else itens[2].t = itens[2].t.replace('TREM ', '');
+    if (rpms.length > 1) itens[itens.length - 2].t = `RPM ${rpms.map((x) => fmt(Math.round(x / 100) * 100)).join('|')}`;
     [larg, total] = medir();
   }
   let x = L.faixaX - total / 2;
   itens.forEach((i, k) => {
-    texto(ctx, i.t, x, y, tam, '#cfd5dd', 700, 'left');
+    texto(ctx, i.t, x, y, tam, i.corTexto ?? '#cfd5dd', 700, 'left');
     if (i.barra !== undefined) {
       const bx = x + larg[k] - 40;
       ctx.fillStyle = '#15181d'; ctx.beginPath(); ctx.roundRect(bx, y - 4, 38, 8, 4); ctx.fill();

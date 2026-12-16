@@ -105,6 +105,15 @@
 .voo-btn b { font-size: 11.5px; }
 .voo-btn:disabled { opacity: .55; }
 .voo-btn.ativo, .voo-lemes button.ativo { background: #ffd84a; transform: translateY(1px); box-shadow: 0 1px 4px rgba(0, 0, 0, .3); }
+.voo-btn[hidden] { display: none; }
+.voo-btn-trem b { color: #1f8a43; font-size: 10.5px; letter-spacing: -.5px; }
+.voo-btn-trem.recolhido b { color: #4a4f58; }
+.voo-btn-manivela { background: rgba(255, 216, 74, .95); animation: voo-pisca .7s ease-in-out infinite alternate; }
+.voo-btn-fumaca.ativo { background: linear-gradient(135deg, #ff7a7a, #ffd84a, #7ad7ff); }
+/* com o botão do avião (trem, manivela ou fumaça), deitado: duas colunas de botões */
+.voo-palco.deitado.mais-botoes .voo-botoes { display: grid; grid-template-columns: 52px 52px; grid-auto-flow: row; direction: rtl; }
+.voo-palco.deitado.mais-botoes .voo-botoes > * { direction: ltr; }
+.voo-alerta-trem { top: calc(env(safe-area-inset-top) + 192px); background: rgba(240, 150, 20, .94); }
 
 /* potência */
 .voo-potencia {
@@ -132,6 +141,8 @@
 .voo-palco.em-pe .voo-botoes { right: auto; left: 50%; transform: translateX(-50%); bottom: var(--seg-b); flex-direction: row; }
 .voo-palco.em-pe .voo-potencia { bottom: calc(var(--seg-b) + 14px); height: 150px; }
 .voo-palco.em-pe .voo-manche-rotulo { display: none; }
+/* em pé, com o botão do avião: 2 x 2 entre o manche e a potência */
+.voo-palco.em-pe.mais-botoes .voo-botoes { display: grid; grid-template-columns: 52px 52px; left: calc(50% - 18px); transform: none; }
 
 /* cartões */
 .voo-camada { position: absolute; inset: 0; z-index: 5; display: grid; place-items: center; padding: 16px; background: rgba(15, 20, 40, .35); overflow: auto; }
@@ -258,12 +269,44 @@
 .voo-li-est i { font-style: normal; }
 .voo-li-est .sim, .voo-cp-est .sim { color: #f2b100; }
 .voo-li-est.grande { font-size: 16px; }
-.voo-avioes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 14px; }
-.voo-aviao { background: var(--cartao); border: 2px solid var(--borda); border-radius: 14px; padding: 7px 4px; display: flex; flex-direction: column; align-items: center; text-align: center; font-size: 12px; line-height: 1.2; }
-.voo-aviao > span { font-size: 20px; }
-.voo-aviao small { color: var(--suave); font-size: 10.5px; }
-.voo-aviao.ok { border-color: #2fa35a; }
-.voo-aviao.trava { opacity: .55; }
+/* aviões (voo livre) e missões especiais (Escola) */
+.voo-cavs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 4px; }
+.voo-cav {
+  border: 2px solid var(--borda); background: var(--cartao); border-radius: 14px; padding: 6px 3px 7px; color: var(--texto);
+  display: flex; flex-direction: column; align-items: center; gap: 1px; line-height: 1.15; text-align: center; font-size: 13px; min-width: 0;
+}
+.voo-cav-img { display: block; width: 100%; max-width: 74px; aspect-ratio: 2 / 1; border-radius: 9px; background: linear-gradient(#bfe3ff, #e9f6ff); }
+.voo-cav-img svg { width: 100%; height: 100%; display: block; }
+.voo-cav small { color: var(--suave); font-size: 10.5px; }
+.voo-cav[aria-checked="true"] { border-color: var(--marca); box-shadow: 0 0 0 2px var(--marca) inset; }
+.voo-cav.trava { opacity: .62; }
+.voo-cav.trava .voo-cav-img { filter: grayscale(.85); }
+.voo-cav.trava small { color: var(--texto); font-weight: 700; }
+.voo-cav.treme { animation: voo-treme .35s; }
+@keyframes voo-treme { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+.voo-cav-resumo { margin: 0 2px 12px; }
+.voo-dica-hidro { margin: 0 0 14px; }
+.voo-mis-titulo { display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap; margin-top: 10px; }
+.voo-mis-titulo small { font-family: var(--corpo, inherit); font-size: 13px; color: var(--suave); font-weight: 700; }
+.voo-missoes { display: grid; gap: 10px; margin: 6px 0 14px; }
+.voo-mis-av { background: var(--cartao); border: 1px solid var(--borda); border-radius: 16px; padding: 8px; }
+.voo-mis-cab { display: flex; align-items: center; gap: 8px; margin: 0 2px 6px; }
+.voo-mis-cab b { font-size: 15px; }
+.voo-mis-cab small { color: var(--suave); font-size: 12px; font-weight: 700; }
+.voo-mis-img { width: 52px; height: 26px; flex: none; border-radius: 7px; background: linear-gradient(#bfe3ff, #e9f6ff); }
+.voo-mis-img svg { width: 100%; height: 100%; display: block; }
+.voo-mis-av.trava .voo-mis-img { filter: grayscale(.85); opacity: .7; }
+.voo-mis-lista { display: grid; gap: 6px; }
+@media (min-width: 440px) { .voo-mis-lista { grid-template-columns: repeat(3, 1fr); } .voo-mi { flex-direction: column; text-align: center; } .voo-mi .voo-li-txt { align-items: center; } }
+.voo-mi { min-height: 48px; }
+.voo-apres-av { width: 72px; height: 36px; margin-left: auto; flex: none; border-radius: 9px; background: linear-gradient(#bfe3ff, #e9f6ff); }
+.voo-apres-av svg { width: 100%; height: 100%; display: block; }
+.voo-novo-av { display: flex; align-items: center; gap: 8px; text-align: left; }
+.voo-novo-img { width: 64px; height: 32px; flex: none; border-radius: 8px; background: linear-gradient(#bfe3ff, #e9f6ff); }
+.voo-novo-img svg { width: 100%; height: 100%; display: block; }
+@media (prefers-color-scheme: dark) {
+  .voo-cav-img, .voo-mis-img, .voo-apres-av, .voo-novo-img { background: linear-gradient(#24476b, #35618d); }
+}
 
 /* apresentação da lição */
 .voo-apres { background: var(--cartao); border: 1px solid var(--borda); border-radius: 22px; padding: 16px; box-shadow: var(--sombra); display: flex; flex-direction: column; gap: 10px; }

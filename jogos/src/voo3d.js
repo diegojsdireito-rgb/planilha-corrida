@@ -8,142 +8,13 @@ import * as mundo from './voo-mundo.js';
 import { juntar, M, UP, FORMAS, texLuz } from './voo3d-pecas.js';
 import { criarTerreno, montarAguaDoce, montarEstradas, criarArvores, montarEnfeites } from './voo3d-terreno.js';
 import { montarAeroporto } from './voo3d-aeroportos.js';
+import { criarSabia, criarAviao, animarAviao, criarEfeitos } from './voo3d-avioes.js';
+
+export { criarSabia };
 
 const RAD = Math.PI / 180;
 const tmpM = new THREE.Matrix4(); const tmpQ = new THREE.Quaternion(); const tmpP = new THREE.Vector3(); const tmpS = new THREE.Vector3();
-const tmpC = new THREE.Color(); const tmpE = new THREE.Euler();
-
-// Tubo de seções (para a fuselagem): cada seção é [z, largura, altura, centro y].
-function fuselagem(secoes, n = 12) {
-  const pos = []; const idx = [];
-  for (const [z, w, h, yc] of secoes) {
-    for (let k = 0; k < n; k++) {
-      const a = (k / n) * Math.PI * 2;
-      const c = Math.cos(a); const s = Math.sin(a);
-      // "quadrado arredondado": superelipse
-      const e = 0.6;
-      const x = Math.sign(c) * Math.abs(c) ** e * w / 2; const y = Math.sign(s) * Math.abs(s) ** e * h / 2 + yc;
-      pos.push(x, y, z);
-    }
-  }
-  for (let i = 0; i < secoes.length - 1; i++) {
-    for (let k = 0; k < n; k++) {
-      const a = i * n + k; const b = i * n + ((k + 1) % n); const c = a + n; const d = b + n;
-      idx.push(a, c, b, b, c, d);
-    }
-  }
-  // tampas
-  const base = pos.length / 3;
-  for (const [i, sinal] of [[0, -1], [secoes.length - 1, 1]]) {
-    const [z, , , yc] = secoes[i];
-    const centro = pos.length / 3; pos.push(0, yc, z);
-    for (let k = 0; k < n; k++) {
-      const a = i * n + k; const b = i * n + ((k + 1) % n);
-      if (sinal < 0) idx.push(centro, a, b); else idx.push(centro, b, a);
-    }
-  }
-  void base;
-  const g = new THREE.BufferGeometry();
-  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
-  g.setIndex(idx);
-  g.computeVertexNormals();
-  return g;
-}
-
-// ---------- O Sabiá ----------
-// Monomotor de asa alta, branco com vermelho. Partes que mexem: hélice, ailerons, flaps, profundor e leme.
-export function criarSabia(cores = { corpo: '#f6f3ec', faixa: '#e8453c', detalhe: '#e8453c', vidro: '#2f4f73' }) {
-  const g = new THREE.Group();
-  const mat = toon('#ffffff', { vertexColors: true });
-  const box = new THREE.BoxGeometry(1, 1, 1);
-  const cil = new THREE.CylinderGeometry(1, 1, 1, 10);
-  const esf = new THREE.SphereGeometry(1, 10, 8);
-  const pecas = [];
-  const add = (geo, matriz, cor) => pecas.push({ geo, matriz, cor });
-  const fus = fuselagem([
-    [-2.32, 0.62, 0.62, 0.02], [-2.2, 0.92, 0.9, 0.04], [-1.5, 1.05, 1.12, 0.08], [-0.95, 1.12, 1.5, 0.27],
-    [0.9, 1.1, 1.52, 0.27], [2.0, 0.72, 1.0, 0.32], [3.6, 0.34, 0.6, 0.42], [4.75, 0.12, 0.34, 0.5],
-  ]);
-  add(fus, null, cores.corpo);
-  // faixa vermelha dos lados e capô
-  add(box, M(0, -0.05, 1.4, 0, 0, 0, 0.98, 0.14, 4.4), cores.faixa);
-  add(fuselagem([[-2.33, 0.64, 0.64, 0.02], [-2.2, 0.94, 0.92, 0.04], [-1.6, 1.07, 1.14, 0.08]]), null, cores.detalhe);
-  // janelas: para-brisa inclinado, laterais e traseira
-  add(box, M(0, 0.78, -1.05, -0.95, 0, 0, 1.02, 0.06, 0.78), cores.vidro);
-  for (const s of [-1, 1]) {
-    add(box, M(s * 0.56, 0.62, -0.25, 0, 0, 0, 0.04, 0.5, 1.15), cores.vidro);
-    add(box, M(s * 0.5, 0.62, 0.65, 0, s * 0.12, 0, 0.04, 0.42, 0.55), cores.vidro);
-  }
-  // asa (o meio, sem as partes que mexem)
-  add(box, M(0, 1.06, 0.02, 0, 0, 0, 10, 0.16, 1.15), cores.corpo);
-  for (const s of [-1, 1]) {
-    add(box, M(s * 4.72, 1.06, 0.2, 0, 0, 0, 0.56, 0.17, 1.5), cores.faixa); // ponta vermelha
-    add(box, M(s * 0.3, 1.06, 0.77, 0, 0, 0, 0.6, 0.16, 0.36), cores.corpo); // emenda no meio
-    // montante
-    const a = new THREE.Vector3(s * 0.52, -0.38, 0.05); const b = new THREE.Vector3(s * 2.6, 0.98, 0.1);
-    const meio = a.clone().add(b).multiplyScalar(0.5); const len = a.distanceTo(b);
-    const q = new THREE.Quaternion().setFromUnitVectors(UP, b.clone().sub(a).normalize());
-    add(cil, new THREE.Matrix4().compose(meio, q, new THREE.Vector3(0.04, len, 0.07)), '#d9d6cf');
-    // luzes de navegação
-    add(esf, M(s * 5.02, 1.06, -0.1, 0, 0, 0, 0.08, 0.08, 0.08), s < 0 ? '#ff3b3b' : '#34d058');
-    // trem principal: perna, roda e carenagem
-    add(box, M(s * 0.78, -0.78, 0.3, 0, 0, s * 0.62, 0.08, 0.7, 0.14), '#9aa0a8');
-    add(cil, M(s * 1.0, -1.0, 0.3, 0, 0, Math.PI / 2, 0.25, 0.16, 0.25), '#2b2e35');
-    add(esf, M(s * 1.0, -0.95, 0.26, 0, 0, 0, 0.13, 0.3, 0.48), cores.detalhe);
-  }
-  // trem do nariz
-  add(box, M(0, -0.72, -1.7, 0, 0, 0, 0.07, 0.62, 0.07), '#9aa0a8');
-  add(cil, M(0, -1.05, -1.7, 0, 0, Math.PI / 2, 0.2, 0.13, 0.2), '#2b2e35');
-  add(esf, M(0, -0.98, -1.7, 0, 0, 0, 0.1, 0.24, 0.36), cores.detalhe);
-  // estabilizador e deriva
-  add(box, M(0, 0.45, 4.1, 0, 0, 0, 3.4, 0.07, 0.62), cores.corpo);
-  const deriva = new THREE.Shape();
-  deriva.moveTo(3.55, 0.45); deriva.lineTo(4.55, 0.45); deriva.lineTo(4.55, 1.75); deriva.lineTo(4.25, 1.78); deriva.closePath();
-  const geoDeriva = new THREE.ExtrudeGeometry(deriva, { depth: 0.07, bevelEnabled: false });
-  add(geoDeriva, new THREE.Matrix4().makeRotationY(-Math.PI / 2).premultiply(M(0.035, 0, 0)), cores.faixa);
-  const corpo = new THREE.Mesh(juntar(pecas), mat);
-  g.add(corpo);
-  geoDeriva.dispose(); fus.dispose();
-
-  // partes que mexem (cada uma gira na dobradiça)
-  const sup = (cor, w, d, h = 0.1) => { const m = new THREE.Mesh(juntar([{ geo: box, matriz: M(0, 0, d / 2, 0, 0, 0, w, h, d), cor }]), mat); const grupo = new THREE.Group(); grupo.add(m); return grupo; };
-  const partes = {};
-  partes.aileronE = sup(cores.corpo, 1.8, 0.36); partes.aileronE.position.set(-3.5, 1.04, 0.6);
-  partes.aileronD = sup(cores.corpo, 1.8, 0.36); partes.aileronD.position.set(3.5, 1.04, 0.6);
-  partes.flapE = sup(cores.corpo, 1.9, 0.36); partes.flapE.position.set(-1.55, 1.04, 0.6);
-  partes.flapD = sup(cores.corpo, 1.9, 0.36); partes.flapD.position.set(1.55, 1.04, 0.6);
-  partes.profundor = sup(cores.corpo, 3.4, 0.42, 0.06); partes.profundor.position.set(0, 0.45, 4.41);
-  const lemeG = new THREE.Group();
-  lemeG.add(new THREE.Mesh(juntar([{ geo: box, matriz: M(0, 0.62, 0.17, 0, 0, 0, 0.06, 1.25, 0.34), cor: cores.corpo }, { geo: box, matriz: M(0, 1.05, 0.17, 0, 0, 0, 0.065, 0.36, 0.34), cor: cores.faixa }]), mat));
-  lemeG.position.set(0, 0.45, 4.55);
-  partes.leme = lemeG;
-  // hélice: cubo e duas pás; quando gira rápido, aparece um disco
-  const helice = new THREE.Group(); helice.position.set(0, 0.02, -2.38);
-  const cone = new THREE.ConeGeometry(0.2, 0.45, 10);
-  helice.add(new THREE.Mesh(juntar([{ geo: cone, matriz: M(0, 0, -0.18, -Math.PI / 2, 0, 0), cor: cores.detalhe }, { geo: box, matriz: M(0, 0.48, -0.05, 0, 0, 0.08, 0.14, 0.95, 0.04), cor: '#3a3d44' }, { geo: box, matriz: M(0, -0.48, -0.05, 0, 0, 0.08, 0.14, 0.95, 0.04), cor: '#3a3d44' }]), mat));
-  cone.dispose();
-  const discoMat = new THREE.MeshBasicMaterial({ color: 0x40444c, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide });
-  const disco = new THREE.Mesh(new THREE.CircleGeometry(0.98, 24), discoMat);
-  disco.position.z = -0.06;
-  helice.add(disco);
-  partes.helice = helice;
-  for (const p of Object.values(partes)) g.add(p);
-  box.dispose(); cil.dispose(); esf.dispose();
-  g.userData = { partes, disco, mat, discoMat };
-  return g;
-}
-
-function animarSabia(aviao, { aileron = 0, profundor = 0, leme = 0, flaps = 0, rpm = 0 }, dt) {
-  const p = aviao.userData.partes;
-  // rolar para a direita: aileron direito sobe, esquerdo desce
-  p.aileronE.rotation.x = aileron * 0.35; p.aileronD.rotation.x = -aileron * 0.35;
-  p.flapE.rotation.x = (flaps * Math.PI) / 180; p.flapD.rotation.x = (flaps * Math.PI) / 180;
-  p.profundor.rotation.x = -profundor * 0.4; // puxar: o profundor sobe
-  p.leme.rotation.y = leme * 0.4;
-  const giros = (rpm / 60) * Math.PI * 2;
-  p.helice.rotation.z -= Math.min(giros * dt, 1.1 + (rpm / 2700) * 0.6); // passos menores enganam o olho como num filme
-  aviao.userData.discoMat.opacity = Math.min(0.28, Math.max(0, (rpm - 600) / 3000));
-}
+const tmpC = new THREE.Color(); const tmpE = new THREE.Euler(); const tmpEixo = new THREE.Vector3();
 
 function texSombra() {
   return textura(128, 128, (ctx) => {
@@ -286,8 +157,10 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
 
   // mar: uma superfície quase transparente sobre um fundo azul, para as praias rasas aparecerem.
   // Os dois acompanham a câmera (o mundo é grande).
+  // A malha é mais fina perto do centro: com triângulos de dezenas de km, a profundidade interpolada
+  // perde precisão bem perto da câmera e a água "passava por cima" do hidroavião parado nela.
   const matMar = guardar(new THREE.MeshLambertMaterial({ color: '#2f86d6', transparent: true, opacity: 0.8, depthWrite: true }));
-  const mar = new THREE.Mesh(guardar(new THREE.PlaneGeometry(120000, 120000)), matMar);
+  const mar = new THREE.Mesh(guardar(gradeDoMar()), matMar);
   mar.rotation.x = -Math.PI / 2;
   cena.add(mar);
   const matFundo = guardar(new THREE.MeshBasicMaterial({ color: '#1a5c95' }));
@@ -316,16 +189,36 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   const chuva = criarChuva(guardar);
   cena.add(chuva.linhas);
 
-  // o avião e a sombra embaixo dele
-  const aviao = criarSabia();
+  // o avião (troca quando o jogador escolhe outro) e a sombra embaixo dele
+  let aviao = criarAviao('sabia');
   cena.add(aviao);
-  // luzes de navegação do Sabiá à noite: vermelha na asa esquerda, verde na direita e o pisca branco na cauda
-  const luzesAviao = [['#ff3b3b', -5.1, 1.06, -0.1], ['#34d058', 5.1, 1.06, -0.1], ['#ffffff', 0, 1.85, 4.6]].map(([cor, x, y, z]) => {
+  // luzes de navegação à noite: vermelha na asa esquerda, verde na direita e o pisca branco na cauda
+  const luzesAviao = ['#ff3b3b', '#34d058', '#ffffff'].map((cor) => {
     const sp = new THREE.Sprite(guardar(new THREE.SpriteMaterial({ map: texLuz(), color: cor, transparent: true, depthWrite: false, fog: false })));
-    sp.position.set(x, y, z); sp.scale.setScalar(1.6); sp.visible = false; sp.renderOrder = 6;
-    aviao.add(sp);
+    sp.scale.setScalar(1.6); sp.visible = false; sp.renderOrder = 6;
     return sp;
   });
+  const olhoCabine = new THREE.Vector3(); const olhoCauda = new THREE.Vector3();
+  function vestirAviao() {
+    const u = aviao.userData;
+    luzesAviao.forEach((sp, k) => { sp.position.set(...u.luzes[k]); aviao.add(sp); });
+    olhoCabine.set(...u.olho); olhoCauda.set(...u.cauda);
+  }
+  vestirAviao();
+  // troca o modelo do avião (Sabiá, Gavião, Albatroz ou Condor)
+  function trocarAviao(tipo) {
+    if (aviao.userData.tipo === tipo) return;
+    for (const sp of luzesAviao) aviao.remove(sp);
+    cena.remove(aviao);
+    descartar(aviao);
+    aviao = criarAviao(tipo);
+    cena.add(aviao);
+    vestirAviao();
+    efeitos.limpar();
+  }
+  // fumaça do Gavião e respingos/espuma do Albatroz
+  const efeitos = criarEfeitos(guardar);
+  cena.add(efeitos.grupo);
   const sombra = new THREE.Mesh(guardar(new THREE.PlaneGeometry(10, 8)), guardar(new THREE.MeshBasicMaterial({ map: guardar(texSombra()), transparent: true, depthWrite: false })));
   sombra.rotation.x = -Math.PI / 2;
   sombra.renderOrder = 2;
@@ -352,7 +245,7 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
       for (const a of aros) {
         const m = new THREE.Mesh(geoAro, new THREE.MeshBasicMaterial({ color: '#ffd84a', transparent: true, opacity: 0.5, depthWrite: false, fog: false }));
         m.position.set(a.x, a.y, a.z);
-        m.rotation.y = (-a.dir * Math.PI) / 180; // o furo do aro fica de frente para quem passa
+        m.rotation.set(((a.incl ?? 0) * Math.PI) / 180, (-a.dir * Math.PI) / 180, 0, 'YXZ'); // o furo do aro fica de frente para quem passa
         m.scale.setScalar(a.raio ?? 32);
         m.renderOrder = 5;
         licao.grupo.add(m);
@@ -467,7 +360,15 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     const av = estado.av;
     aviao.position.set(av.p.x, av.p.y, av.p.z);
     aviao.quaternion.set(av.q.x, av.q.y, av.q.z, av.q.w);
-    animarSabia(aviao, { ...estado.controles, flaps: av.flapsGraus, rpm: av.rpm }, dt);
+    // na água, balança de leve com as ondas (só o desenho; a física já flutua)
+    if (av.naAgua && !reduzirMovimento) {
+      const lento = Math.max(0, 1 - Math.hypot(av.v.x, av.v.z) / 12);
+      aviao.position.y += Math.sin(tempo * 1.7) * 0.06 * lento;
+      tmpQ.setFromAxisAngle(tmpEixo.set(0, 0, 1), Math.sin(tempo * 1.3 + 0.7) * 0.018 * lento);
+      aviao.quaternion.multiply(tmpQ);
+    }
+    animarAviao(aviao, { ...estado.controles, flaps: av.flapsGraus, rpms: av.rpms ?? [av.rpm], trem: av.trem ?? 1 }, dt);
+    efeitos.atualizar(dt, aviao, av, { fumaca: !!estado.fumaca, agua: av.naAgua ? mundo.nivelAgua(av.p.x, av.p.z) : 0, reduzir: reduzirMovimento, camera: camera.position });
     const modo = estado.camera;
     aviao.visible = modo !== 'cabine' || trans.t < 0.5;
 
@@ -480,7 +381,7 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
       const fr = tmpFr.set(0, 0, -1).applyQuaternion(aviao.quaternion);
       sombra.rotation.z = -Math.atan2(fr.x, -fr.z);
       sombra.material.opacity = Math.max(0, 1 - alto / 120) * 0.9;
-      const s = 1 + alto / 200;
+      const s = (1 + alto / 200) * (aviao.userData.sombra ?? 1);
       sombra.scale.set(s, s, 1);
     }
 
@@ -551,8 +452,6 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
 
   // ---------- Câmeras ----------
   const tmpFr = new THREE.Vector3(); const tmpOl = new THREE.Vector3(); const tmpAl = new THREE.Vector3(); const tmpUp = new THREE.Vector3();
-  const olhoCabine = new THREE.Vector3(-0.26, 0.66, -0.3);
-  const olhoCauda = new THREE.Vector3(0, 2.15, 5.2);
   const inclinaOlhar = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -4 * RAD);
   const inclinaCauda = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -6 * RAD);
   const cam = { pos: new THREE.Vector3(), olhar: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), proa: 0, iniciada: false, modo: null };
@@ -716,6 +615,8 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     preparar,
     licao: montarLicao,
     aroAtual,
+    trocarAviao,
+    efeitos: () => efeitos.info(),
     quadro,
     redimensionar,
     destruir,
@@ -805,4 +706,24 @@ function criarChuva(guardar) {
       g.attributes.position.needsUpdate = true;
     },
   };
+}
+
+// Um plano de 120 km para o mar, com quadrados de 250 m perto do meio e cada vez maiores para fora.
+function gradeDoMar() {
+  const m = [250, 500, 750, 1000, 1250, 1500, 2000, 3000, 5000, 8000, 15000, 30000, 60000];
+  const c = [...m.map((v) => -v).reverse(), 0, ...m];
+  const n = c.length;
+  const pos = []; const nor = []; const idx = [];
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { pos.push(c[i], -c[j], 0); nor.push(0, 0, 1); }
+  for (let j = 0; j < n - 1; j++) {
+    for (let i = 0; i < n - 1; i++) {
+      const a = j * n + i; const b = a + 1; const d = a + n; const e = d + 1;
+      idx.push(a, d, b, b, d, e);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setIndex(idx);
+  return g;
 }
