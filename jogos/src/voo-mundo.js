@@ -319,6 +319,8 @@ function cavarAgua(h, x, z) {
       const fundo = l.nivel - 1.2 - 6 * (1 - Math.min(1, d / l.r) ** 2);
       const margem = Math.max(h, l.nivel + 0.7);
       h = d < l.r ? Math.min(fundo, h) : misturar(l.nivel - 1.2, margem, suave(l.r, l.r * 1.7, d));
+      // dentro da lagoa o rio não levanta margens: a água fica toda aberta (o hidroavião pousa nela)
+      if (d < l.r) return h;
     }
   }
   const r = h > 0.5 ? rioEm(x, z) : null; // no mar, o rio já acabou
@@ -702,6 +704,27 @@ export function turbulenciaEm(x, y, z, t, { semente: s = 1, forca = 0 } = {}) {
     y: k * (a(1.7, 2.3) + 0.6 * a(4.3, 0.4) + 0.3 * Math.sin(x * 0.01 + z * 0.012 + f)),
     z: k * 0.6 * (a(1.1, 4.1) + 0.5 * a(2.7, 3.3)),
   };
+}
+
+// ---------- A Base de Hidroavião: a raia de boias e o píer ----------
+export const HIDRO = AEROPORTOS[3];
+export const RAIA = HIDRO.agua;
+// Onde um ponto está em relação à raia: ao longo dela, de lado e se está entre as boias.
+export function naRaia(x, z) {
+  const { ao, lado } = paraLocal(HIDRO, x, z, RAIA);
+  return { ao, lado, desvio: lado, naRaia: Math.abs(ao) <= RAIA.comprimento / 2 && Math.abs(lado) <= RAIA.largura / 2 };
+}
+// A ponta do píer (na água funda), onde o hidroavião encosta.
+export const PONTA_PIER = (() => { const d = direcao(HIDRO.pier.rumo); return { x: HIDRO.pier.x + d.x * HIDRO.pier.comprimento, z: HIDRO.pier.z + d.z * HIDRO.pier.comprimento }; })();
+// O hidroavião começa na água: no começo da raia (virado para o 060) ou no ar, alinhado com ela.
+export function inicioNaAgua(onde) {
+  const d = direcao(RAIA.rumo);
+  const a0 = -RAIA.comprimento / 2 + 70;
+  if (onde === 'ar') {
+    const dist = 3200 - a0;
+    return { x: RAIA.x - d.x * dist, z: RAIA.z - d.z * dist, altitude: 305, rumo: RAIA.rumo, velocidade: 33, noChao: false, potencia: 0.4, flaps: 1, ap: HIDRO.id, pista: 'raia 06' };
+  }
+  return { x: RAIA.x + d.x * a0, z: RAIA.z + d.z * a0, altitude: 0, rumo: RAIA.rumo, velocidade: 0, noChao: true, potencia: 0, flaps: 1, ap: HIDRO.id, pista: 'raia 06' };
 }
 
 // Onde o voo livre começa: na cabeceira, pronto para decolar, ou no ar, alinhado para pousar a uns

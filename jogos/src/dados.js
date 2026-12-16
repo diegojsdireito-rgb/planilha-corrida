@@ -103,8 +103,9 @@ export function resumoDoPerfil(id) {
   return { partidas: d.historico?.length ?? 0, moedas: normalizar(d.carteira).moedas ?? 0 };
 }
 
-// Céu Aberto: prefs.voo guarda as opções do voo livre e as estrelas das lições da Escola de Aviação
-// ({ licoes: { 1: 3, 2: 1, ... } }). Dados antigos (sem lições) ganham o objeto vazio.
+// Céu Aberto: prefs.voo guarda as opções do voo livre (inclusive o último avião e as panes surpresa),
+// as estrelas das lições da Escola de Aviação ({ licoes: { 1: 3, 2: 1, ... } }) e as das missões
+// especiais ({ missoes: { looping: 2, ... } }). Dados antigos ganham os objetos vazios.
 function estrelasDasLicoes(x) {
   const r = {};
   if (x && typeof x === 'object') {
@@ -115,19 +116,36 @@ function estrelasDasLicoes(x) {
   }
   return r;
 }
+const MISSOES_VOO = ['looping', 'tonneau', 'show', 'pouso-agua', 'pier', 'lagoa', 'trem', 'viagem', 'um-motor'];
+function estrelasDasMissoes(x) {
+  const r = {};
+  if (x && typeof x === 'object') {
+    for (const [k, v] of Object.entries(x)) {
+      const e = Math.round(Number(v));
+      if (MISSOES_VOO.includes(k) && e >= 1) r[k] = Math.min(3, e);
+    }
+  }
+  return r;
+}
+const AVIOES_VOO = ['sabia', 'gaviao', 'albatroz', 'condor'];
 export function migrarVoo(voo) {
   if (!voo || typeof voo !== 'object') return null;
-  return { ...voo, licoes: estrelasDasLicoes(voo.licoes) };
+  const r = { ...voo, licoes: estrelasDasLicoes(voo.licoes), missoes: estrelasDasMissoes(voo.missoes) };
+  if (!AVIOES_VOO.includes(r.aviao)) r.aviao = 'sabia';
+  if (r.panes !== 'sim') r.panes = 'nao';
+  return r;
 }
-// Junta o Céu Aberto do aparelho com o da cópia: as opções do aparelho ficam e, em cada lição, vale a
-// melhor nota dos dois.
+// Junta o Céu Aberto do aparelho com o da cópia: as opções do aparelho ficam e, em cada lição e em
+// cada missão, vale a melhor nota dos dois.
 export function mesclarVoo(atual, copia) {
   const a = migrarVoo(atual); const b = migrarVoo(copia);
   if (!a) return b;
   if (!b) return a;
   const licoes = { ...b.licoes };
   for (const [k, v] of Object.entries(a.licoes)) licoes[k] = Math.max(v, licoes[k] ?? 0);
-  return { ...a, licoes };
+  const missoes = { ...b.missoes };
+  for (const [k, v] of Object.entries(a.missoes)) missoes[k] = Math.max(v, missoes[k] ?? 0);
+  return { ...a, licoes, missoes };
 }
 
 function montarPrefs(dados) {

@@ -315,7 +315,7 @@ export function acompanharLicao(L, ctx) {
   if (f) f(L, ctx, s);
   return s;
 }
-const TEXTO_PANE = {
+export const TEXTO_PANE = {
   agua: 'O Sabiá encostou na água. Avião de rodas não pousa no mar!',
   terreno: 'O Sabiá encostou no chão fora da hora. Vamos tentar de novo!',
   'pouso-duro': 'O pouso foi forte demais para o trem de pouso. Desça mais devagar e puxe de leve pouco antes de encostar.',
@@ -840,3 +840,5 @@ export function alvoDaLicao(L, av) {
 }
 // A distância e o rumo do caminhão para o 3D não são precisos; aqui só a posição usada na física.
 export const DADOS = { E, CAB09, MIRA09 };
+// As ferramentas das lições, para as missões especiais (voo-missoes.js) funcionarem do mesmo jeito.
+export const ferramentas = { falar, marcar, feito, textoMeta, terminar, falhar, contar };
