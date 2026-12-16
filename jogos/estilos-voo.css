@@ -1,6 +1,7 @@
 /* ---------- Céu Aberto (simulador de voo) ---------- */
 .voo { max-width: 520px; margin: 0 auto; }
-.voo-inicio[hidden], .voo-palco[hidden], .voo-camada[hidden], .voo-girar[hidden], .voo-alerta[hidden], .voo-papi[hidden], .voo-painel[hidden] { display: none; }
+.voo-inicio[hidden], .voo-palco[hidden], .voo-camada[hidden], .voo-girar[hidden], .voo-alerta[hidden], .voo-papi[hidden], .voo-painel[hidden],
+.voo-fita[hidden], .voo-rosa[hidden], .voo-mini[hidden], .voo-menu-cam[hidden], .voo-gotas[hidden], .voo-mapa[hidden] { display: none; }
 
 /* tela inicial (segue o tema claro/escuro do app) */
 .voo-heroi { border-radius: 20px; overflow: hidden; box-shadow: var(--sombra); line-height: 0; margin-bottom: 12px; }
@@ -11,7 +12,8 @@
 .voo-titulo { font-family: var(--titulos); font-size: 20px; margin: 4px 2px 8px; }
 .voo-msg { background: var(--cartao); border: 1px solid var(--borda); border-left: 4px solid var(--marca); border-radius: 12px; padding: 8px 12px; margin: 0 0 12px; font-weight: 600; }
 .voo-opcoes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-bottom: 14px; }
-.voo-op-inicio, .voo-op-manche { grid-template-columns: repeat(2, 1fr); }
+.voo-op-inicio, .voo-op-manche, .voo-op-aeroporto, .voo-op-tempo { grid-template-columns: repeat(2, 1fr); }
+@media (min-width: 440px) { .voo-op-aeroporto, .voo-op-tempo { grid-template-columns: repeat(4, 1fr); } }
 .voo-opcoes button {
   border: 2px solid var(--borda); background: var(--cartao); border-radius: 14px; padding: 8px 4px; font-size: 13px;
   display: flex; flex-direction: column; align-items: center; gap: 1px; color: var(--texto); line-height: 1.15; text-align: center;
@@ -51,9 +53,11 @@
   .voo-hud-vs { display: none; }
 }
 .voo-cam-topo { cursor: pointer; }
+/* em pé falta espaço no alto: a câmera fica só no botão CÂMERA (que também abre o menu se segurar) */
+.voo-palco.em-pe .voo-cam-topo { display: none; }
 
 .voo-torre {
-  position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 54px); transform: translate(-50%, -8px); z-index: 3;
+  position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 92px); transform: translate(-50%, -8px); z-index: 3;
   max-width: min(78%, 620px); background: rgba(20, 24, 40, .66); color: #fff; border-radius: 16px; padding: 7px 14px;
   font-size: 14px; font-weight: 600; line-height: 1.3; display: flex; gap: 8px; align-items: flex-start;
   opacity: 0; transition: opacity .35s, transform .35s; pointer-events: none; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px);
@@ -61,13 +65,13 @@
 .voo-torre .ic { font-size: 16px; }
 .voo-torre.mostra { opacity: 1; transform: translate(-50%, 0); }
 .voo-alerta {
-  position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 104px); transform: translateX(-50%); z-index: 3;
+  position: absolute; left: 50%; top: calc(env(safe-area-inset-top) + 150px); transform: translateX(-50%); z-index: 3;
   background: rgba(232, 69, 60, .9); color: #fff; font-weight: 900; font-size: 15px; padding: 6px 14px; border-radius: 999px;
   box-shadow: 0 4px 14px rgba(0, 0, 0, .25); white-space: nowrap; animation: voo-pisca .7s ease-in-out infinite alternate; pointer-events: none;
 }
 @keyframes voo-pisca { from { opacity: 1; } to { opacity: .65; } }
 .voo-papi {
-  position: absolute; right: var(--seg-d); top: calc(env(safe-area-inset-top) + 56px); z-index: 3; pointer-events: none;
+  position: absolute; left: calc(var(--seg-e) + 60px); top: calc(env(safe-area-inset-top) + 58px); z-index: 3; pointer-events: none;
   display: flex; align-items: center; gap: 5px; background: rgba(20, 24, 40, .55); color: #fff; border-radius: 999px; padding: 5px 10px; font-size: 11px; font-weight: 800;
 }
 .voo-papi i { width: 11px; height: 11px; border-radius: 50%; display: block; }
@@ -157,10 +161,62 @@
 
 @media (prefers-reduced-motion: reduce) {
   .voo-celular, .voo-alerta { animation: none; }
-  .voo-torre { transition: none; }
+  .voo-torre, .voo-aviso-cam { transition: none; }
 }
 @media (max-height: 340px) {
   .voo-manche { width: 108px; height: 108px; }
   .voo-lemes { left: calc(var(--seg-e) + 116px); }
   .voo-palco.deitado .voo-potencia { height: 150px; }
 }
+
+/* bússola em fita, rosa dos ventos e minimapa */
+.voo-mapa-btn { font-size: 20px; }
+.voo-hud-ap { white-space: pre; }
+.voo-fita {
+  position: absolute; z-index: 3; left: 50%; transform: translateX(-50%); top: calc(env(safe-area-inset-top) + 52px);
+  width: min(380px, 46%); height: 34px; pointer-events: none;
+}
+.voo-rosa { position: absolute; z-index: 3; left: var(--seg-e); top: calc(env(safe-area-inset-top) + 52px); width: 50px; height: 50px; pointer-events: none; }
+.voo-mini {
+  position: absolute; z-index: 3; right: var(--seg-d); top: calc(env(safe-area-inset-top) + 52px); width: 108px; height: 108px; border-radius: 50%;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .3); cursor: pointer; touch-action: none;
+}
+.voo-palco.em-pe .voo-mini { width: 86px; height: 86px; }
+.voo-palco.em-pe .voo-fita { width: min(300px, 52%); }
+.voo-palco.em-pe .voo-hud-ap { display: none; }
+@media (max-width: 700px) { .voo-hud-ap { display: none; } }
+@media (max-height: 340px) { .voo-mini { width: 92px; height: 92px; } }
+.voo-palco[data-camera="cabine"] .voo-papi { left: var(--seg-e); }
+
+/* nome da câmera por um segundo e o menu de câmeras */
+.voo-aviso-cam {
+  position: absolute; z-index: 4; left: 50%; top: 42%; transform: translate(-50%, -50%) scale(.95); pointer-events: none;
+  background: rgba(20, 24, 40, .7); color: #fff; font-weight: 900; font-size: 18px; padding: 8px 18px; border-radius: 999px; opacity: 0; transition: opacity .2s, transform .2s;
+}
+.voo-aviso-cam.mostra { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+.voo-menu-cam {
+  position: absolute; z-index: 5; right: calc(var(--seg-d) + 62px); top: calc(env(safe-area-inset-top) + 50px); max-height: calc(100% - 70px); overflow: auto;
+  background: var(--cartao); color: var(--texto); border-radius: 16px; padding: 6px; box-shadow: 0 8px 30px rgba(0, 0, 0, .35); display: grid; gap: 2px; min-width: 190px;
+}
+.voo-menu-cam button { border: 0; background: none; color: inherit; text-align: left; padding: 8px 10px; border-radius: 10px; font-weight: 700; font-size: 14px; display: flex; gap: 8px; align-items: center; }
+.voo-menu-cam button[aria-checked="true"] { background: var(--marca); color: #fff; }
+@media (max-height: 520px) { .voo-menu-cam { grid-template-columns: 1fr 1fr; min-width: 340px; } .voo-menu-cam button { padding: 7px 9px; } }
+
+/* chuva no vidro e o branco de dentro da nuvem */
+.voo-gotas { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 1; }
+.voo-nuvem { position: absolute; inset: 0; pointer-events: none; z-index: 1; background: radial-gradient(circle, rgba(240, 244, 248, .85), #eef2f6 70%); opacity: 0; }
+
+/* mapa grande */
+.voo-mapa { position: absolute; inset: 0; z-index: 6; background: rgba(15, 20, 40, .55); display: grid; place-items: center; padding: max(env(safe-area-inset-top), 10px) max(env(safe-area-inset-right), 10px) max(env(safe-area-inset-bottom), 10px) max(env(safe-area-inset-left), 10px); }
+.voo-mapa-caixa { width: 100%; height: 100%; max-width: 1100px; display: grid; grid-template-columns: 1fr 230px; gap: 10px; background: var(--cartao); color: var(--texto); border-radius: 20px; padding: 10px; box-shadow: 0 10px 40px rgba(0, 0, 0, .4); min-height: 0; }
+.voo-mapa-tela { width: 100%; height: 100%; border-radius: 14px; display: block; min-height: 0; background: #2c7ccf; }
+.voo-mapa-lado { display: flex; flex-direction: column; gap: 6px; overflow: auto; min-height: 0; }
+.voo-mapa-lado strong { font-family: var(--titulos); font-size: 19px; }
+.voo-mapa-lado p { margin: 0; color: var(--suave); }
+.voo-mapa-ap { border: 2px solid var(--borda); background: var(--fundo, transparent); color: var(--texto); border-radius: 12px; padding: 6px 9px; text-align: left; display: flex; flex-direction: column; gap: 1px; }
+.voo-mapa-ap small { color: var(--suave); font-size: 12px; }
+.voo-mapa-ap.escolhido { border-color: #e0a000; box-shadow: 0 0 0 2px #e0a000 inset; }
+.voo-mapa-lado .botao { margin-top: auto; position: sticky; bottom: 0; flex-shrink: 0; }
+@media (max-height: 520px) { .voo-mapa-lado { gap: 4px; } .voo-mapa-lado p { font-size: 13px; } .voo-mapa-ap { padding: 3px 8px; } .voo-mapa-lado strong { font-size: 17px; } }
+.voo-palco.em-pe .voo-mapa-caixa { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) auto; }
+.voo-palco.em-pe .voo-mapa-lado { max-height: 46vh; }
