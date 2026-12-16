@@ -16,7 +16,7 @@ export const INFO = {
     'Vencer dá moedas: 20 no fácil, 35 no médio e 50 no difícil. Os guardinhas dos castelos nunca se machucam: quando o castelo treme, eles se escondem atrás do escudo ou saem correndo.',
     'Escolha o cenário (dia, pôr do sol ou noite com neve) e o terreno: Planície, com um rio no meio; Montanhas, com os dois castelos no alto de penhascos e o vale lá embaixo; Montanha × Vale, um lá no alto e o outro embaixo; Colinas, com um vale fundo no meio; e Desfiladeiro, com um abismo e uma ponte de cordas. Ou deixe sortear. A bola que bate no morro para ali mesmo, então mire por cima!',
     'No Montanha × Vale, atirar de baixo para cima é mais difícil (precisa de mais força). Para ficar justo, quem fica no vale ganha +1 bola de fogo e +1 gigante na partida, seja você ou o robô.',
-    'Desafios: doze fases para derrubar a coroa de um castelo com poucas bolas. Sobrar 2 ou mais bolas vale 3 estrelas, sobrar 1 vale 2 e acertar na última vale 1. Cada estrela nova dá 10 moedas.',
+    'Desafios: treze fases para derrubar a coroa de um castelo com poucas bolas. Sobrar 2 ou mais bolas vale 3 estrelas, sobrar 1 vale 2 e acertar na última vale 1. Cada estrela nova dá 10 moedas.',
   ],
 };
 
@@ -58,7 +58,7 @@ export function miniTerreno(id, alto = 'robo') {
     const x = sx(cs.centroDe(lado)); const y = sy(t.base[lado]);
     return `<rect x="${x - 4}" y="${y - 8}" width="8" height="8" fill="${cor}"/><rect x="${x - 6}" y="${y - 11}" width="3" height="11" fill="${cor}"/><path d="M${x - 7} ${y - 11}l2.5-4 2.5 4Z" fill="${teto}"/>`;
   };
-  const rio = t.id === 'desfiladeiro' ? '' : `<rect x="${sx(t.rio.x - t.rio.largura / 2 - 0.3)}" y="${sy(t.rio.y) - 1.2}" width="${(t.rio.largura + 0.6) * (W / 2 / xm)}" height="2" fill="#3fb6f0"/>`;
+  const rio = t.id === 'desfiladeiro' || !t.rio.largura ? '' : `<rect x="${sx(t.rio.x - t.rio.largura / 2 - 0.3)}" y="${sy(t.rio.y) - 1.2}" width="${(t.rio.largura + 0.6) * (W / 2 / xm)}" height="2" fill="#3fb6f0"/>`;
   const ponte = t.id === 'desfiladeiro' ? `<path d="M${sx(-cs.BORDA)} 30Q32 34 ${sx(cs.BORDA)} 30" fill="none" stroke="#a0703e" stroke-width="1.4"/>` : '';
   return `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><rect width="${W}" height="${H}" rx="5" fill="#bfe6ff"/><path d="M0 ${H}L${pts.join('L')}L${W} ${H}Z" fill="#6cc04f"/><path d="M${pts.join('L')}" fill="none" stroke="#4f9a3a" stroke-width="1"/>${rio}${ponte}${castelo('voce', '#9fb2ea', '#25b39e')}${castelo('robo', '#f1c47e', '#ec6a3c')}</svg>`;
 }
@@ -338,6 +338,7 @@ export function montar(area, ctl) {
   }
 
   function vezDoJogador() {
+    obstaculosMira = null;
     const promessa = new Promise((r) => { pedidoTiro = r; });
     desenharMunicoes();
     if (!jaAtirou) mostrarDica();
@@ -474,6 +475,13 @@ export function montar(area, ctl) {
   observador.observe(palco);
 
   // ---------- Mira (estilingue) ----------
+  // a linha pontilhada e, no fácil e no médio, o alvo onde a bola vai bater (no castelo do robô ou no chão)
+  let obstaculosMira = null;
+  function mostrarMira(angulo, v) {
+    obstaculosMira ??= batalha.obstaculos('robo');
+    const m = cs.miraCompleta(partida.nivel, angulo, v, partida.vento.ax, 'voce', terreno, obstaculosMira);
+    batalha.mirar('voce', angulo, m.pontos, m.impacto);
+  }
   const raioPuxao = () => Math.max(110, Math.min(230, Math.min(W, H) * 0.42));
   function atualizarMira(x, y) {
     const dx = x - puxao.x; const dy = y - puxao.y;
@@ -492,7 +500,7 @@ export function montar(area, ctl) {
     if (l) {
       f.textContent = `${Math.round(l.forca * 100)}% · ${Math.round(l.angulo)}°`;
       f.style.left = `${px}px`; f.style.top = `${py + 22}px`;
-      batalha.mirar('voce', l.angulo, cs.pontosDeMira(partida.nivel, l.angulo, l.v, partida.vento.ax, 'voce', terreno));
+      mostrarMira(l.angulo, l.v);
       miraEl.classList.toggle('forte', l.forca > 0.85);
     } else {
       f.textContent = 'Puxe mais';
@@ -548,7 +556,7 @@ export function montar(area, ctl) {
       const [k, d] = mapa[e.key];
       tecla[k] = k === 'angulo' ? Math.max(cs.ANG_MIN, Math.min(cs.ANG_MAX, tecla[k] + d)) : Math.max(0, Math.min(1, tecla[k] + d));
       const v = cs.VMIN + (cs.VMAX - cs.VMIN) * tecla.forca;
-      batalha.mirar('voce', tecla.angulo, cs.pontosDeMira(partida.nivel, tecla.angulo, v, partida.vento.ax, 'voce', terreno));
+      mostrarMira(tecla.angulo, v);
       avisar(`${Math.round(tecla.forca * 100)}% · ${tecla.angulo}°`);
     } else if (e.key === ' ' || e.key === 'Enter') {
       e.preventDefault();
