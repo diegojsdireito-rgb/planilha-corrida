@@ -4,12 +4,12 @@
 
 export const G = 9.8; // gravidade, m/s²
 export const DT = 1 / 60; // passo fixo da física
-export const CENTRO = 13; // distância do centro de cada castelo ao meio do vale
+export const CENTRO = 18; // distância do centro de cada castelo ao meio do vale
 export const CANHAO_U = 5.4; // o canhão fica à frente do castelo
 export const CANHAO_ALTURA = 1.05; // altura do eixo do cano
 export const CANO = 1.15; // comprimento do cano (a bola sai da boca)
 export const VMIN = 5;
-export const VMAX = 23; // dá para jogar a bola de baixo do vale até a coroa do castelo mais alto lá em cima
+export const VMAX = 26.5; // dá para jogar a bola de baixo do vale até a coroa do castelo mais alto lá em cima
 export const ANG_MIN = 5;
 export const ANG_MAX = 85;
 export const DENSIDADE = 1.8;
@@ -55,7 +55,7 @@ export const TERRENOS = [
   { id: 'pico', nome: 'Montanha no Meio', descricao: 'Uma montanha alta entre os castelos: o tiro tem que passar por cima dela.' },
 ];
 export const BORDA = CENTRO - 7.2; // onde acaba o platô da frente de cada castelo (o canhão cabe antes disso)
-export const FIM_TERRENO = 40; // até onde o perfil vai para cada lado
+export const FIM_TERRENO = 45; // até onde o perfil vai para cada lado
 export const ALTURA_MONTANHA = 7; // platô dos castelos nas Montanhas
 export const ALTURA_ALTO = 8; // o castelo de cima no Montanha × Vale
 export const ALTURA_PICO = 9.2; // o cume da Montanha no Meio
@@ -63,7 +63,7 @@ export const FUNDO_ABISMO = -14; // o fundo do Desfiladeiro
 export const BONUS_VALE = { fogo: 1, gigante: 1 }; // quem fica embaixo no Montanha × Vale
 
 // Atrás do platô a montanha desce um pouco (os blocos que caem para trás rolam morro abaixo).
-const ATRAS = (B) => [[21.8, B], [24.5, B - 1.6], [28, B - 2.8], [FIM_TERRENO, B - 3.2]];
+const ATRAS = (B) => [[CENTRO + 8.8, B], [CENTRO + 11.5, B - 1.6], [CENTRO + 15, B - 2.8], [FIM_TERRENO, B - 3.2]];
 // Perfil de um lado, do meio do vale (s = 0) para fora: pares [s, y].
 function perfilDoLado(forma, B) {
   switch (forma) {
@@ -73,8 +73,8 @@ function perfilDoLado(forma, B) {
       return [[0, 0], [3.4, 0], [3.75, B * 0.3], [4.15, B * 0.42], [4.55, B * 0.7], [4.95, B * 0.8], [5.4, B * 0.96], [BORDA, B], ...ATRAS(B)];
     case 'colina': { // morro arredondado, com um vale fundo no meio e a encosta de trás mais suave
       const F = -1.6; const pts = [[0, F], [0.7, F]];
-      for (let k = 1; k <= 6; k++) { const f = k / 6; pts.push([0.7 + (BORDA - 0.7) * f, F + (B - F) * (1 - Math.cos(Math.PI * f)) / 2]); }
-      pts.push([21.6, B], [24, B - 0.4], [27, B - 1.6], [30, B - 2.8], [33, 0], [FIM_TERRENO, 0]);
+      for (let k = 1; k <= 6; k++) { const f = k / 6; pts.push([0.7 + (BORDA - 5 - 0.7) * f, F + (B - F) * (1 - Math.cos(Math.PI * f)) / 2]); }
+      pts.push([CENTRO + 8.6, B], [CENTRO + 11, B - 0.4], [CENTRO + 14, B - 1.6], [CENTRO + 17, B - 2.8], [CENTRO + 20, 0], [FIM_TERRENO, 0]);
       return pts;
     }
     case 'abismo': // paredes quase retas até lá embaixo
@@ -602,11 +602,11 @@ function gauss(rng) {
   return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v);
 }
 
-// Quanto o robô erra e quanto ele presta atenção no vento, por nível.
+// Quanto o robô erra e quanto ele presta atenção no vento, por nível (com os castelos a 36 m um do outro).
 export const MIRA = {
-  facil: { angulo: [25, 65], ruidoAng: 10, ruidoV: 0.16, vento: 0 },
-  medio: { angulo: [35, 62], ruidoAng: 3.6, ruidoV: 0.065, vento: 0.6 },
-  dificil: { angulo: [52, 66], ruidoAng: 1.3, ruidoV: 0.022, vento: 1 },
+  facil: { angulo: [25, 65], ruidoAng: 7.5, ruidoV: 0.12, vento: 0 },
+  medio: { angulo: [35, 62], ruidoAng: 2.7, ruidoV: 0.048, vento: 0.6 },
+  dificil: { angulo: [52, 66], ruidoAng: 0.95, ruidoV: 0.016, vento: 1 },
 };
 
 // Os blocos que a bola pode encontrar no caminho: só os da faixa do tiro (z perto de 0), já com o raio
