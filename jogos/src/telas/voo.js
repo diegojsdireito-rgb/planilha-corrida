@@ -37,7 +37,7 @@ export const INFO = {
     'No computador, além disso: G recolhe ou baixa o trem (Condor), X liga a fumaça (Gavião) e segurar H gira a manivela de emergência do trem.',
     'Para se orientar: nas vistas de fora, a fita no alto mostra a proa e os pontos cardeais (N, L, S, O) e o ✈ amarelo marca o aeroporto mais perto, com a distância; a rosa dos ventos mostra onde fica o norte. O minimapa no canto mostra as ilhas em volta (toque para girar com a proa ou deixar o norte para cima; segure para abrir o mapa). O botão 🗺️ abre o mapa grande, com a distância e o rumo de cada aeroporto: toque num deles para traçar a rota.',
     'No computador: setas ou W A S D no manche (seta para baixo ou S puxa o nariz para cima), Q e E no leme, Shift ou + para mais potência, Ctrl ou − para menos, F baixa os flaps e V recolhe, B segura o freio, C troca a câmera, M abre o mapa e P ou Esc pausa.',
-    'Ajuda ao piloto: no Fácil o avião não deixa estolar nem inclinar demais, nivela as asas quando você solta o manche, mexe o leme sozinho e mostra a trajetória prevista; no Médio só o leme é automático e há o aviso de estol na tela; no Realista é tudo com você.',
+    'Ajuda ao piloto: no Fácil o avião não deixa estolar nem inclinar demais, nivela as asas quando você solta o manche e mexe o leme sozinho; no Médio só o leme é automático e há o aviso de estol na tela; no Realista é tudo com você.',
     'A torre (ou o rádio) de cada aeroporto fala com você por mensagens no alto da tela. Cada pouso ganha uma nota (suave, firme ou duro, e se foi no centro da pista) e, se for na pista, de 5 a 15 moedas 🪙, até 45 por dia. Se o avião encostar no chão, na água, num prédio ou numa árvore fora da hora, é só tentar de novo.',
   ],
 };
@@ -191,8 +191,7 @@ export function montar(area, ctl) {
   let tempoId = 'sol'; let partida = 'ilha-azul';
   let saidaCena = { nuvem: 0, chovendo: false, proaCamera: 0 };
   let pausado = false; let rodando = false; let geracao = 0; let lacoId = 0;
-  let acumulador = 0; let anterior = 0; let tempoTorre = 0; let tempoHud = 0; let tempoTraj = 0; let tempoPainel = 0;
-  let trajetoria = null;
+  let acumulador = 0; let anterior = 0; let tempoTorre = 0; let tempoHud = 0; let tempoPainel = 0;
   let W = 1; let H = 1; let dpr = 1;
   let comecouEm = 'pista';
   let tempoMini = 1; let tempoFita = 0;
@@ -478,7 +477,7 @@ export function montar(area, ctl) {
     voo = V.novoVoo({ inicio: comecouEm, vento, ap: partida, aviao: tipo });
     panes = o.panes === 'sim' ? A.novasPanes() : null;
     destino = null; tempoMini = 1;
-    acumulador = 0; tempoTorre = 0; trajetoria = null;
+    acumulador = 0; tempoTorre = 0;
     entrada.kx = 0; entrada.ky = 0;
     if (entrada.inclinar) entrada.inclinar.zero = null; // recalibra
     palco.dataset.ajuda = ajuda;
@@ -518,7 +517,7 @@ export function montar(area, ctl) {
     voo = V.novoVoo({ inicio: 'ar', vento, ap: partida });
     if (prep.camera && prep.camera !== camera) { camera = prep.camera; if (camera === 'livre') orbita = { ...ORBITA }; } // sem mudar a câmera preferida
     destino = null; tempoMini = 1;
-    acumulador = 0; tempoTorre = 0; trajetoria = null; pendentes.length = 0;
+    acumulador = 0; tempoTorre = 0; pendentes.length = 0;
     entrada.kx = 0; entrada.ky = 0;
     if (entrada.inclinar) entrada.inclinar.zero = null;
     palco.dataset.ajuda = ajuda;
@@ -800,12 +799,8 @@ export function montar(area, ctl) {
       if (bolinhaEl.hidden === bola) bolinhaEl.hidden = !bola;
       if (bola) bolinhaEl.querySelector('i').style.transform = `translateX(${(Math.max(-1, Math.min(1, info.bola)) * 30).toFixed(1)}px)`;
     }
-    // trajetória prevista no fácil
-    tempoTraj += dt;
-    if (ajuda === 'facil' && !av.noChao && !parado && tempoTraj > 0.35) { tempoTraj = 0; trajetoria = V.preverTrajetoria(av, cmd, cmdAmb(), 9, 0.45); }
-    if (ajuda !== 'facil' || av.noChao) trajetoria = null;
     const vw = V.ventoEm(cmdAmb(), av.t);
-    saidaCena = cena.quadro(parado ? 0 : dt, { av, camera, orbita, painel: camera === 'cabine' ? painelFrac : 0, trajetoria, controles: cmd, vento: vw, fumaca: tipo === 'gaviao' && bruto.fumaca });
+    saidaCena = cena.quadro(parado ? 0 : dt, { av, camera, orbita, painel: camera === 'cabine' ? painelFrac : 0, controles: cmd, vento: vw, fumaca: tipo === 'gaviao' && bruto.fumaca });
     som.atualizar({ tipo, rpm: av.rpm, rpms: av.rpms, velocidade: av.ias, estol: av.estol && !parado, motorLigado: av.combustivel > 0 && !av.motorParado, chuva: saidaCena.chovendo ? 1 : 0, agua: av.naAgua ? Math.hypot(av.v.x, av.v.z) : 0, avisoTrem });
     // dentro da nuvem, tudo branco; chuva no vidro da cabine
     nuvemEl.style.opacity = (saidaCena.nuvem * 0.85).toFixed(3);

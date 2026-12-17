@@ -24,15 +24,6 @@ function texSombra() {
   });
 }
 
-function texPonto() {
-  return textura(64, 64, (ctx) => {
-    ctx.fillStyle = '#fff'; ctx.strokeStyle = 'rgba(30,40,70,.6)'; ctx.lineWidth = 8;
-    ctx.beginPath(); ctx.arc(32, 32, 22, 0, 7); ctx.stroke(); ctx.fill();
-  });
-}
-
-
-
 // A lua: um disco claro com manchas.
 function texLua() {
   return textura(128, 128, (ctx) => {
@@ -224,16 +215,6 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   sombra.renderOrder = 2;
   cena.add(sombra);
 
-  // trajetória prevista (nível fácil)
-  const NPT = 24;
-  const geoPts = guardar(new THREE.BufferGeometry());
-  geoPts.setAttribute('position', new THREE.BufferAttribute(new Float32Array(NPT * 3), 3));
-  geoPts.setDrawRange(0, 0);
-  const pontos = new THREE.Points(geoPts, guardar(new THREE.PointsMaterial({ size: 9, sizeAttenuation: false, map: guardar(texPonto()), transparent: true, depthWrite: false, alphaTest: 0.2 })));
-  pontos.frustumCulled = false;
-  pontos.renderOrder = 5;
-  cena.add(pontos);
-
   // coisas das lições: os aros do circuito (com um caminho tracejado discreto entre eles) e o caminhão na pista
   const licao = { grupo: new THREE.Group(), aros: [], linha: null, caminhao: null, giroflex: null, atual: -1 };
   cena.add(licao.grupo);
@@ -353,7 +334,7 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   }
 
   // ---------- Quadro ----------
-  // estado: { av, camera, orbita, painel (fração da tela coberta embaixo), trajetoria, controles, vento }
+  // estado: { av, camera, orbita, painel (fração da tela coberta embaixo), controles, vento }
   function quadro(dtReal, estado) {
     const dt = Math.min(0.1, dtReal);
     tempo += dt;
@@ -384,16 +365,6 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
       const s = (1 + alto / 200) * (aviao.userData.sombra ?? 1);
       sombra.scale.set(s, s, 1);
     }
-
-    // trajetória prevista
-    const tr = estado.trajetoria;
-    if (tr && tr.length) {
-      const a = geoPts.attributes.position;
-      const n = Math.min(NPT, tr.length);
-      for (let k = 0; k < n; k++) a.setXYZ(k, tr[k].x, tr[k].y, tr[k].z);
-      a.needsUpdate = true;
-      geoPts.setDrawRange(0, n);
-    } else geoPts.setDrawRange(0, 0);
 
     for (const a of aeroportos) a.biruta(estado.vento, tempo);
     if (!reduzirMovimento) enfeites.animar(tempo);
