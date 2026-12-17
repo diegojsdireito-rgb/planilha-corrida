@@ -458,7 +458,7 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
   const hemi = new THREE.HemisphereLight(0xffffff, 0x666666, 1); cena.add(hemi);
   const sol = new THREE.DirectionalLight(0xffffff, 2);
   sol.castShadow = true; sol.shadow.mapSize.set(1024, 1024);
-  Object.assign(sol.shadow.camera, { left: -24, right: 24, top: 16, bottom: -6, near: 1, far: 90 });
+  Object.assign(sol.shadow.camera, { left: -30, right: 30, top: 16, bottom: -6, near: 1, far: 90 });
   sol.shadow.bias = -0.0006; sol.shadow.normalBias = 0.03;
   cena.add(sol, sol.target);
   const preenche = new THREE.DirectionalLight(0xffffff, 0.55); cena.add(preenche, preenche.target);
