@@ -5,7 +5,7 @@
 // voo, a Escola (lista, apresentação, instrutor, metas e nota), os controles na tela (manche, potência,
 // flaps, freio, leme, trem, fumaça, manivela, câmeras), a bússola, o minimapa e o mapa, o teclado, a
 // inclinação do celular e o laço do jogo.
-import { el } from '../comum.js';
+import { el, MOEDA } from '../comum.js';
 import { prefs, guardar, perfilAtual } from '../dados.js';
 import * as V from '../voo.js';
 import * as E from '../voo-escola.js';
@@ -26,7 +26,7 @@ export const INFO = {
   regras: [
     'Você pilota o Sabiá, um monomotor de treinamento, no Arquipélago Azul: a Ilha Azul (com o Pico do Condor nevado, a Vila do Porto, o rio, a lagoa e o farol), a Ilha da Serra e a Ilha da Baía. Ele voa de verdade: precisa de velocidade para sustentar, perde velocidade quando sobe e estola se o nariz ficar alto demais e devagar.',
     'São quatro aviões: o Sabiá (treinador, para todo mundo), o Gavião (acrobático, ágil, faz looping e solta fumaça colorida; abre com a lição 6), o Albatroz (hidroavião com flutuadores: decola e pousa só na água, na raia de boias da Base de Hidroavião, no mar calmo ou na Lagoa Verde; abre com a lição 9) e o Condor (bimotor rápido, com trem de pouso que recolhe e precisa de pista comprida; abre com as 12 lições). No Condor, toque em TREM para recolher e baixar as rodas: se descer para pousar com o trem recolhido, toca o pi-pi-pi; pousar de barriga não vale!',
-    'Na aba 🎓 Escola de Aviação há 12 lições, uma abrindo a outra: conhecer a cabine, taxiar, decolar, subir e nivelar, curvas, estol, circuito de tráfego, primeiro pouso, arremeter, vento cruzado, voo noturno e pane no motor. O instrutor explica em balões (dá para pausar e repetir), as metas ganham ✓ e cada lição vale de 1 a 3 estrelas, com 10 moedas 🪙 por estrela nova. Quem completa as 12 ganha a Carteira de Piloto Mirim. Embaixo das lições ficam as missões especiais, três de cada avião novo: Looping, Tonneau e Show aéreo com fumaça (Gavião); primeiro pouso na água, táxi até o píer e voo para a Lagoa Verde (Albatroz); trem de pouso, viagem até a pista curta da Serra e voo com um motor só (Condor).',
+    'Na aba 🎓 Escola de Aviação há 12 lições, uma abrindo a outra: conhecer a cabine, taxiar, decolar, subir e nivelar, curvas, estol, circuito de tráfego, primeiro pouso, arremeter, vento cruzado, voo noturno e pane no motor. O instrutor explica em balões (dá para pausar e repetir), as metas ganham ✓ e cada lição vale de 1 a 3 estrelas, com 10 moedas ' + MOEDA + ' por estrela nova. Quem completa as 12 ganha a Carteira de Piloto Mirim. Embaixo das lições ficam as missões especiais, três de cada avião novo: Looping, Tonneau e Show aéreo com fumaça (Gavião); primeiro pouso na água, táxi até o píer e voo para a Lagoa Verde (Albatroz); trem de pouso, viagem até a pista curta da Serra e voo com um motor só (Condor).',
     'No voo livre dá para ligar as “Panes surpresa”: em algum momento do voo o motor para (no Condor, só um), o combustível vaza, os flaps travam, o trem não baixa (no Condor: segure o botão MANIVELA uns segundos) ou o velocímetro trava. A torre avisa e dá a dica; pousar inteiro depois da pane vale 10 moedas a mais.',
     'Há quatro aeroportos, e pousar em qualquer um vale: Ilha Azul (pista grande 09/27, com torre e PAPI), Aeroporto da Serra (pista curta 11/29 num platô entre montanhas, com vento de montanha), Fazenda (pista de terra 08/26, que freia mais; cuidado com as vacas) e Base de Hidroavião (numa baía calma com boias e píer; o Sabiá usa a pista de terra 06/24 ao lado).',
     'Escolha o aeroporto de partida, se começa na cabeceira (pronto para decolar) ou no ar (a uns 3 km e 1.000 pés, alinhado para pousar), a hora (manhã dourada, meio-dia, pôr do sol ou noite, com estrelas, lua e as luzes das pistas e das vilas), o tempo (sol, nuvens, chuva ou neblina) e o vento (calmo, fraco ou forte, com rajadas). Perto das montanhas o ar balança um pouco. O botão “Voo surpresa” sorteia tudo.',
@@ -38,7 +38,7 @@ export const INFO = {
     'Para se orientar: nas vistas de fora, a fita no alto mostra a proa e os pontos cardeais (N, L, S, O) e o ✈ amarelo marca o aeroporto mais perto, com a distância; a rosa dos ventos mostra onde fica o norte. O minimapa no canto mostra as ilhas em volta (toque para girar com a proa ou deixar o norte para cima; segure para abrir o mapa). O botão 🗺️ abre o mapa grande, com a distância e o rumo de cada aeroporto: toque num deles para traçar a rota.',
     'No computador: setas ou W A S D no manche (seta para baixo ou S puxa o nariz para cima), Q e E no leme, Shift ou + para mais potência, Ctrl ou − para menos, F baixa os flaps e V recolhe, B segura o freio, C troca a câmera, M abre o mapa e P ou Esc pausa.',
     'Ajuda ao piloto: no Fácil o avião não deixa estolar nem inclinar demais, nivela as asas quando você solta o manche e mexe o leme sozinho; no Médio só o leme é automático e há o aviso de estol na tela; no Realista é tudo com você.',
-    'A torre (ou o rádio) de cada aeroporto fala com você por mensagens no alto da tela. Cada pouso ganha uma nota (suave, firme ou duro, e se foi no centro da pista) e, se for na pista, de 5 a 15 moedas 🪙, até 45 por dia. Se o avião encostar no chão, na água, num prédio ou numa árvore fora da hora, é só tentar de novo.',
+    'A torre (ou o rádio) de cada aeroporto fala com você por mensagens no alto da tela. Cada pouso ganha uma nota (suave, firme ou duro, e se foi no centro da pista) e, se for na pista, de 5 a 15 moedas ' + MOEDA + ', até 45 por dia. Se o avião encostar no chão, na água, num prédio ou numa árvore fora da hora, é só tentar de novo.',
   ],
 };
 
@@ -237,13 +237,13 @@ export function montar(area, ctl) {
       ${grupo(o, 'tempo', 'Tempo', [['sol', '☀️', 'Sol'], ['nuvens', '☁️', 'Nuvens', 'teto baixo'], ['chuva', '🌧️', 'Chuva'], ['neblina', '🌫️', 'Neblina']])}
       ${grupo(o, 'vento', 'Vento', [['calmo', '🍃', 'Calmo'], ['fraco', '💨', 'Fraco', '8 nós'], ['forte', '🌬️', 'Forte', '18 nós, com rajadas']])}
       ${grupo(o, 'ajuda', 'Ajuda ao piloto', AJUDAS)}
-      ${grupo(o, 'panes', 'Panes surpresa', [['nao', '🙂', 'Sem panes', 'voo tranquilo'], ['sim', '🔧', 'Panes surpresa', 'a torre ajuda · +10 🪙']])}
+      ${grupo(o, 'panes', 'Panes surpresa', [['nao', '🙂', 'Sem panes', 'voo tranquilo'], ['sim', '🔧', 'Panes surpresa', 'a torre ajuda · +10 ' + MOEDA + '']])}
       ${temInclinar ? grupo(o, 'manche', 'Manche', [['tela', '🕹️', 'Na tela'], ['inclinar', '📱', 'Inclinar o celular']]) : ''}
       <button class="botao grande voo-voar" data-voar>✈️ Voar com o ${A.aviao(aviaoAgora).nome}!</button>`;
     inicio.hidden = false;
     inicio.innerHTML = `
       <div class="voo-heroi">${HEROI}</div>
-      <div class="voo-carteira"><span>🛬 <b>${p.length}</b> ${p.length === 1 ? 'pouso' : 'pousos'}</span><span>🪙 <b>${fmt(prefs.carteira?.moedas ?? 0)}</b> moedas</span><span>hoje: <b>${hoje}</b> de ${V.LIMITE_MOEDAS_DIA}</span></div>
+      <div class="voo-carteira"><span>🛬 <b>${p.length}</b> ${p.length === 1 ? 'pouso' : 'pousos'}</span><span>${MOEDA} <b>${fmt(prefs.carteira?.moedas ?? 0)}</b> moedas</span><span>hoje: <b>${hoje}</b> de ${V.LIMITE_MOEDAS_DIA}</span></div>
       ${msg ? `<p class="voo-msg" role="status">${msg}</p>` : ''}
       ${abas}
       ${aba === 'escola' ? htmlEscola(o, temInclinar) : livre}`;
@@ -674,7 +674,7 @@ export function montar(area, ctl) {
       const est = `<p class="voo-estrelas" aria-label="${fim.estrelas} de 3 estrelas">${[1, 2, 3].map((k) => `<i class="${k <= fim.estrelas ? 'sim' : ''}">★</i>`).join('')}</p>`;
       const crit = fim.criterios.length ? `<ul class="voo-criterios">${fim.criterios.map((c) => `<li class="${c.ok ? 'ok' : 'nao'}"><span aria-hidden="true">${c.ok ? '✓' : '✗'}</span><span>${c.texto}${c.detalhe ? ` <small>(${c.detalhe})</small>` : ''}<i class="sr">${c.ok ? ': sim' : ': não'}</i></span></li>`).join('')}</ul>` : '';
       const titulo = fim.titulo ?? (fim.ok ? (fim.estrelas === 3 ? 'Perfeito! 🎉' : 'Lição concluída! 🎉') : 'Quase lá!');
-      const ganhoH = ganho ? `<p class="voo-ganho">+${ganho} 🪙</p>` : '';
+      const ganhoH = ganho ? `<p class="voo-ganho">+${ganho} ${MOEDA}</p>` : '';
       const final = (completou ? '<p class="voo-dica">🪪 Você completou as 12 lições: ganhou a Carteira de Piloto Mirim!</p>' : '')
         + novos.map((a) => `<p class="voo-dica voo-novo-av"><span class="voo-novo-img">${SILHUETA[a]}</span><span>Avião novo: <b>${A.aviao(a).nome}</b> (${A.aviao(a).sub})! Já dá para voar com ele no voo livre e fazer as missões dele.</span></p>`).join('');
       const bts = [];
@@ -706,7 +706,7 @@ export function montar(area, ctl) {
       const est = `<p class="voo-estrelas" aria-label="${fim.estrelas} de 3 estrelas">${[1, 2, 3].map((k) => `<i class="${k <= fim.estrelas ? 'sim' : ''}">★</i>`).join('')}</p>`;
       const crit = fim.criterios.length ? `<ul class="voo-criterios">${fim.criterios.map((c) => `<li class="${c.ok ? 'ok' : 'nao'}"><span aria-hidden="true">${c.ok ? '✓' : '✗'}</span><span>${c.texto}${c.detalhe ? ` <small>(${c.detalhe})</small>` : ''}<i class="sr">${c.ok ? ': sim' : ': não'}</i></span></li>`).join('')}</ul>` : '';
       const titulo = fim.titulo ?? (fim.ok ? (fim.estrelas === 3 ? 'Missão perfeita! 🎉' : 'Missão cumprida! 🎉') : 'Quase lá!');
-      const ganhoH = ganho ? `<p class="voo-ganho">+${ganho} 🪙</p>` : '';
+      const ganhoH = ganho ? `<p class="voo-ganho">+${ganho} ${MOEDA}</p>` : '';
       const lista = MI.missoesDoAviao(m.aviao);
       const prox = lista[lista.indexOf(m) + 1];
       const bts = [];
@@ -855,7 +855,7 @@ export function montar(area, ctl) {
     setTimeout(() => {
       if (!rodando || av.pane) return;
       const est = `<p class="voo-estrelas" aria-label="${nota.estrelas} de 3 estrelas">${[1, 2, 3].map((k) => `<i class="${k <= nota.estrelas ? 'sim' : ''}">★</i>`).join('')}</p>`;
-      const ganho = moedas ? `<p class="voo-ganho">+${moedas} 🪙</p>` : nota.naPista && jaHoje >= V.LIMITE_MOEDAS_DIA ? '<p class="voo-pequeno">Você já ganhou as moedas de hoje. Amanhã tem mais!</p>' : '';
+      const ganho = moedas ? `<p class="voo-ganho">+${moedas} ${MOEDA}</p>` : nota.naPista && jaHoje >= V.LIMITE_MOEDAS_DIA ? '<p class="voo-pequeno">Você já ganhou as moedas de hoje. Amanhã tem mais!</p>' : '';
       const extra = bonus ? `<p class="voo-dica">🔧 Pousou inteiro depois da pane (${A.PANES[panes.id].nome.toLowerCase()}): +${bonus} moedas de bônus!</p>` : '';
       const titulo = nota.agua ? (nota.naPista ? 'Pouso na água! 🌊' : 'Pousou na água!') : nota.naPista ? 'Pouso feito! 🎉' : 'Pousou fora da pista!';
       cartao(`<strong>${titulo}</strong>${est}<p>${nota.aeroporto}: toque ${como} (${fmt(nota.fpm)} pés/min), ${onde}.</p>${ganho}${extra}`,

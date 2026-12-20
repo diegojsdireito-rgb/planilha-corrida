@@ -1,5 +1,5 @@
 // Tela da Guerra dos Castelos: escolha do jogo, arsenal e a batalha em 3D (tela cheia).
-import { el } from '../comum.js';
+import { el, MOEDA } from '../comum.js';
 import { prefs, guardar, placarDe } from '../dados.js';
 import * as cs from '../castelos.js';
 
@@ -11,7 +11,7 @@ export const INFO = {
     'Cada um tem uma fortaleza de pedras de um lado do vale: torres com telhados pontudos, muralhas, portão, pontes e, no alto da torre mais alta, a coroa. Ganha quem derrubar a coroa do outro primeiro: ela precisa cair lá de cima da torre (bem abaixo de onde estava, contando do chão onde o castelo está, mesmo que seja no alto de uma montanha) ou sair de cima do castelo. Acertar a coroa em cheio quase sempre derruba; de raspão, quase nunca. As pedras caem, rolam morro abaixo e se soltam de verdade.',
     'Na sua vez, encoste o dedo em qualquer lugar da tela, puxe para trás (para baixo e para a esquerda) e solte, como um estilingue: quanto mais longe você puxa, mais forte o tiro. A linha pontilhada mostra o começo do voo; no fácil ela é comprida e conta o vento, no médio é curta e no difícil é curtinha e não conta o vento. No computador, as setas também miram e a barra de espaço atira.',
     'O vento muda a cada tiro: a seta e os tracinhos lá em cima mostram para onde ele sopra e com que força. Ele empurra a bola no ar.',
-    'Munições: a bola de ferro nunca acaba. A cada partida você ganha uma de cada especial: 🔥 bola de fogo (estoura e quebra os blocos de perto), ✳️ tripla (lá no alto vira três bolas), ⚫ gigante (enorme e pesada) e 🎨 bomba de tinta (pinta o castelo de todas as cores). Mais delas se compram no Arsenal com as moedas 🪙 do app.',
+    'Munições: a bola de ferro nunca acaba. A cada partida você ganha uma de cada especial: 🔥 bola de fogo (estoura e quebra os blocos de perto), ✳️ tripla (lá no alto vira três bolas), ⚫ gigante (enorme e pesada) e 🎨 bomba de tinta (pinta o castelo de todas as cores). Mais delas se compram no Arsenal com as moedas ' + MOEDA + ' do app.',
     'Depois de você, o robô atira. No fácil ele erra bastante, no médio acerta às vezes e no difícil é bem certeiro. O robô também tem uma especial de cada.',
     'Vencer dá moedas: 20 no fácil, 35 no médio e 50 no difícil. Os guardinhas dos castelos nunca se machucam: quando o castelo treme, eles se escondem atrás do escudo ou saem correndo.',
     'Escolha o cenário (dia, pôr do sol ou noite com neve) e o terreno: Planície, com um rio no meio; Montanhas, com os dois castelos no alto de penhascos e o vale lá embaixo; Montanha × Vale, um lá no alto e o outro embaixo; Colinas, com um vale fundo no meio; e Desfiladeiro, com um abismo e uma ponte de cordas. Ou deixe sortear. A bola que bate no morro para ali mesmo, então mire por cima!',
@@ -159,7 +159,7 @@ export function montar(area, ctl) {
     inicio.hidden = false;
     inicio.innerHTML = `
       <div class="cast-heroi">${HEROI}</div>
-      <div class="cast-carteira"><span>🪙 <b>${fmt(moedas)}</b> moedas</span><span>⭐ <b>${est}</b> de ${cs.FASES.length * 3}</span></div>
+      <div class="cast-carteira"><span>${MOEDA} <b>${fmt(moedas)}</b> moedas</span><span>⭐ <b>${est}</b> de ${cs.FASES.length * 3}</span></div>
       <div class="cast-abas" role="tablist">
         <button role="tab" data-aba="robo" aria-selected="${aba === 'robo'}">⚔️ Contra o robô</button>
         <button role="tab" data-aba="desafios" aria-selected="${aba === 'desafios'}">🎯 Desafios</button>
@@ -199,7 +199,7 @@ export function montar(area, ctl) {
       <p class="rotulo">Arsenal</p>
       <div class="cast-arsenal">${cs.ESPECIAIS.map((t) => {
         const m = cs.MUNICOES[t];
-        return `<div class="cast-item"><span class="ic">${iconeMunicao(t)}</span><span class="txt"><b>${m.nome}</b><small>${m.descricao}</small><small class="qtd">1 grátis por partida · guardadas: <b>${d.estoque[t]}</b></small></span><button class="botao pequeno" data-comprar="${t}" aria-label="Comprar ${m.nome} por ${m.preco} moedas">🪙 ${m.preco}</button></div>`;
+        return `<div class="cast-item"><span class="ic">${iconeMunicao(t)}</span><span class="txt"><b>${m.nome}</b><small>${m.descricao}</small><small class="qtd">1 grátis por partida · guardadas: <b>${d.estoque[t]}</b></small></span><button class="botao pequeno" data-comprar="${t}" aria-label="Comprar ${m.nome} por ${m.preco} moedas">${MOEDA} ${m.preco}</button></div>`;
       }).join('')}</div>
       <button class="botao grande cast-jogar" data-jogar>⚔️ Jogar</button>`;
   }
@@ -359,7 +359,7 @@ export function montar(area, ctl) {
         ctl.som('fanfarra-castelo');
         const proxima = cs.FASES.find((x) => x.n === fase.n + 1);
         ctl.status(`Fase ${fase.n} concluída com ${f.estrelas} ${f.estrelas === 1 ? 'estrela' : 'estrelas'}!`, 'vitoria');
-        cartao(`<strong>A coroa caiu! 👑</strong><p class="cast-estrelas">${[1, 2, 3].map((k) => `<i class="${k <= f.estrelas ? 'sim' : ''}">★</i>`).join('')}</p><p>Fase ${fase.n}: ${fase.nome}</p>${r.moedas ? `<p class="cast-ganho">+${r.moedas} 🪙</p>` : r.antes >= 3 ? '<p>Você já tinha as 3 estrelas aqui.</p>' : `<p>Faça mais de ${r.antes} ${r.antes === 1 ? 'estrela' : 'estrelas'} para ganhar moedas.</p>`}`,
+        cartao(`<strong>A coroa caiu! 👑</strong><p class="cast-estrelas">${[1, 2, 3].map((k) => `<i class="${k <= f.estrelas ? 'sim' : ''}">★</i>`).join('')}</p><p>Fase ${fase.n}: ${fase.nome}</p>${r.moedas ? `<p class="cast-ganho">+${r.moedas} ${MOEDA}</p>` : r.antes >= 3 ? '<p>Você já tinha as 3 estrelas aqui.</p>' : `<p>Faça mais de ${r.antes} ${r.antes === 1 ? 'estrela' : 'estrelas'} para ganhar moedas.</p>`}`,
           [...(proxima ? [['Próxima fase ▶', () => jogar('desafio', proxima.n)]] : []), ['Jogar de novo', () => jogar('desafio', fase.n)], ['Desafios', () => { aba = 'desafios'; telaInicial(); }]]);
       } else {
         ctl.som('derrota');
@@ -375,7 +375,7 @@ export function montar(area, ctl) {
       guardar();
       ctl.fim('vitoria', `Você derrubou a coroa do robô! +${moedas} moedas`, null, { moedas, tiros: partida.tiros.voce });
       setTimeout(() => ctl.som('fanfarra-castelo'), 500);
-      cartao(`<strong>Você venceu! 🎉</strong><p>A coroa do robô foi ao chão.</p><p class="cast-ganho">+${moedas} 🪙</p><p class="cast-pequeno">${partida.tiros.voce} ${partida.tiros.voce === 1 ? 'tiro' : 'tiros'}</p>`, [['Jogar de novo', () => jogar('robo')], ['Voltar', () => telaInicial()]]);
+      cartao(`<strong>Você venceu! 🎉</strong><p>A coroa do robô foi ao chão.</p><p class="cast-ganho">+${moedas} ${MOEDA}</p><p class="cast-pequeno">${partida.tiros.voce} ${partida.tiros.voce === 1 ? 'tiro' : 'tiros'}</p>`, [['Jogar de novo', () => jogar('robo')], ['Voltar', () => telaInicial()]]);
     } else if (f.resultado === 'derrota') {
       ctl.fim('derrota', 'O robô derrubou a sua coroa 🤖', null, { tiros: partida.tiros.voce });
       cartao('<strong>O robô venceu 🤖</strong><p>Sua coroa caiu. Os guardinhas já estão arrumando tudo para a revanche!</p>', [['Revanche', () => jogar('robo')], ['Voltar', () => telaInicial()]]);

@@ -1,6 +1,6 @@
 // Tela da Pescaria: mapa de 40 fases em quatro lugares e o lago visto de lado, desenhado num canvas.
 // Segure o dedo no lago para descer o anzol (o barco vai atrás do dedo) e solte para subir.
-import { el, formatarTempo } from '../comum.js';
+import { el, formatarTempo, MOEDA } from '../comum.js';
 import { prefs, guardar } from '../dados.js';
 import { retrato } from '../personagem.js';
 import * as pe from '../pescaria.js';
@@ -20,7 +20,7 @@ export const INFO = {
     'A cada 10 fases vem o 👑 Peixe-Rei: fisgado, ele puxa a linha. Toque bem rápido, várias vezes, para trazer ele até o barco; se parar, ele escapa.',
     'No Rio, a correnteza empurra o anzol para o lado e alguns peixes fogem quando o anzol chega perto: desça bem em cima deles. No Mar, se a linha encostar numa água-viva com um peixe no anzol, ele se solta; e o tubarão rouba o peixe de quem demora a subir. No Mar Gelado, de noite, você pesca pelos buracos no gelo; alguns peixes brilham e somem por um tempinho.',
     'Bônus (embaixo do lago), que não param o jogo: 🪱 Isca dourada atrai os peixes raros e o peixe da meta até o anzol; 🥅 Rede pega de uma vez os peixes em volta do anzol, sem pegar lixo; ⏱️ dá 15 segundos a mais. Você começa com 3 de cada e ganha um bônus sorteado por estrela ao vencer uma fase.',
-    'Vencer uma fase pela primeira vez dá 10 moedas 🪙 por estrela; jogando de novo, cada estrela nova vale mais 5. As moedas servem na loja da Corrida e no Meu Bichinho.',
+    'Vencer uma fase pela primeira vez dá 10 moedas ' + MOEDA + ' por estrela; jogando de novo, cada estrela nova vale mais 5. As moedas servem na loja da Corrida e no Meu Bichinho.',
     'No computador, use as setas para mover o barco e segure a barra de espaço para descer o anzol (e aperte várias vezes para puxar o Peixe-Rei).',
   ],
 };
@@ -773,7 +773,7 @@ export function montar(area, ctl) {
       const ganhos = pe.sortearPremios(est);
       for (const g of ganhos) estoque()[g]++;
       guardar();
-      if (moedas) cartao.firstChild.append(el('span', 'pesc-moedas', `+${moedas} 🪙`));
+      if (moedas) cartao.firstChild.append(el('span', 'pesc-moedas', `+${moedas} ${MOEDA}`));
       else if (antes) cartao.firstChild.append(el('small', 'pesc-sem-moedas', antes >= 3 ? 'Você já tinha as 3 estrelas aqui' : `Faça mais de ${antes} ${antes === 1 ? 'estrela' : 'estrelas'} para ganhar moedas`));
       cartao.firstChild.append(el('small', 'premio-bonus', `Você ganhou: ${ganhos.map((g) => { const b = pe.BONUS.find((x) => x.id === g); return `${b.icone} ${b.nome}`; }).join(' · ')}`));
     } else {
@@ -895,7 +895,7 @@ export function montar(area, ctl) {
     }).join('');
     const moedas = prefs.carteira?.moedas ?? 0;
     mapa.innerHTML = `
-      <div class="mapa-topo"><span>⭐ <b>${p.estrelas}</b> / ${p.maxEstrelas}</span><span>🪙 <b>${moedas.toLocaleString('pt-BR')}</b></span><span>Fase <b>${p.liberada}</b> de ${total}</span></div>
+      <div class="mapa-topo"><span>⭐ <b>${p.estrelas}</b> / ${p.maxEstrelas}</span><span>${MOEDA} <b>${moedas.toLocaleString('pt-BR')}</b></span><span>Fase <b>${p.liberada}</b> de ${total}</span></div>
       <div class="mapa-rolagem"><div class="mapa-caminho" style="height:${altura}px">
         ${regioes}${enfeites.join('')}
         <svg class="mapa-trilha"></svg>
@@ -936,7 +936,7 @@ export function montar(area, ctl) {
       <p class="pesc-meta-grande">${ICONE_META[fz.meta.tipo]} <b>${pe.textoMeta(fz.meta)}</b></p>
       <p>⏱ ${fz.tempo} segundos · ★★★ se sobrarem ${Math.ceil(fz.tempo * pe.LIMITES_ESTRELA[1])} s</p>
       ${dica ? `<p class="pesc-dica">💡 ${dica}</p>` : ''}
-      ${!m?.estrelas ? `<p class="recorde">Vencendo: até <b>${30}</b> 🪙</p>` : est < 3 ? `<p class="recorde">Cada estrela nova: <b>+5</b> 🪙</p>` : ''}
+      ${!m?.estrelas ? `<p class="recorde">Vencendo: até <b>${30}</b> ${MOEDA}</p>` : est < 3 ? `<p class="recorde">Cada estrela nova: <b>+5</b> ${MOEDA}</p>` : ''}
       ${andamento ? '<button class="botao" data-continuar>▶ Continuar de onde parou</button><button class="botao secundario" data-jogar>Começar de novo</button>' : `<button class="botao" data-jogar>${m?.estrelas ? 'Jogar de novo' : 'Jogar'}</button>`}
     </div>`;
     caixa.hidden = false;

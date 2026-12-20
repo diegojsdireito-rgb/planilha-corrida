@@ -3,7 +3,7 @@
 // Entre as partes, a “novelinha”: cenas curtas animadas (plantão na TV, a chefe, o pouso em
 // cada cidade, o trapalhão passando correndo, a perseguição e a manchete do jornal), e mais:
 // decolagem, cidade errada, chamadas da chefe, noite no hotel, bilhete, mandado e medalha.
-import { el } from '../comum.js';
+import { el, MOEDA } from '../comum.js';
 import { prefs, guardar } from '../dados.js';
 import { retrato } from '../personagem.js';
 import * as dt from '../detetive.js';
@@ -23,7 +23,7 @@ export const INFO = {
     'Anote no 📒 Caderno o que as testemunhas contaram sobre o trapalhão. Quando sobrar um suspeito só, sai o mandado de prisão.',
     'Na última cidade, as testemunhas avisam que ele está perto: ache o esconderijo. Com o mandado certo, ele vai preso; sem mandado ou com o mandado errado, ele foge.',
     'Fácil: 3 cidades e pistas diretas. Médio: 5 cidades. Difícil: 7 cidades, pistas que pedem mais conhecimento e prazo mais justo.',
-    'Caso resolvido dá moedas 🪙 (20, 35 ou 50, conforme o nível) e figurinhas das cidades no 📔 Álbum de viagens.',
+    'Caso resolvido dá moedas ' + MOEDA + ' (20, 35 ou 50, conforme o nível) e figurinhas das cidades no 📔 Álbum de viagens.',
     'A cada caso resolvido, a Dona Coruja entrega uma medalha. Com 3, 7, 15 e 30 casos, você sobe de posto: Detetive Aprendiz, Júnior, Detetive, Super Detetive e Detetive Lendária!',
   ],
 };
@@ -1490,7 +1490,7 @@ export function montar(area, ctl) {
       ? `<div class="dt-fim-cena">${cena(c)}<div class="dt-jaula">${bicho(s)}<div class="dt-grades"></div></div><img class="dt-fim-menina" alt="" src="${retratoDetetive('rindo')}"><div class="dt-confete">${Array.from({ length: 18 }, (_, k) => `<i style="--x:${(k * 37) % 100}%;--d:${(k % 6) * 0.15}s;--c:${['#ff5c8a', '#ffd21f', '#3e8bff', '#2fbf71', '#a35cff'][k % 5]}"></i>`).join('')}</div></div>`
       : `<div class="dt-fim-cena">${cena(c)}<div class="dt-fuga">${bicho(s)}<span class="dt-poeira">💨</span></div><img class="dt-fim-menina" alt="" src="${retratoDetetive('feliz')}"></div>`;
     const posto = venceu ? dt.posto(dt.casosResolvidos(prefs.historico) + 1) : null;
-    palco.innerHTML = `${cenaFim}<div class="dt-fim-texto"><strong>${venceu ? '🎉 Caso resolvido!' : est.fim === 'tempo' ? '⏰ O prazo acabou' : '💨 Escapou!'}</strong><p>${esc(texto)}</p>${venceu ? `<span class="dt-ganho">+${moedas} 🪙</span><p class="dt-fim-posto">${posto.icone} ${esc(dt.medalha(caso.nivel).nome[0].toUpperCase() + dt.medalha(caso.nivel).nome.slice(1))} · <b>${esc(posto.nome)}</b></p>` : ''}</div>`;
+    palco.innerHTML = `${cenaFim}<div class="dt-fim-texto"><strong>${venceu ? '🎉 Caso resolvido!' : est.fim === 'tempo' ? '⏰ O prazo acabou' : '💨 Escapou!'}</strong><p>${esc(texto)}</p>${venceu ? `<span class="dt-ganho">+${moedas} ${MOEDA}</span><p class="dt-fim-posto">${posto.icone} ${esc(dt.medalha(caso.nivel).nome[0].toUpperCase() + dt.medalha(caso.nivel).nome.slice(1))} · <b>${esc(posto.nome)}</b></p>` : ''}</div>`;
     if (venceu) {
       const fig = el('div', 'dt-fim-figs', `<b>${novas.length ? `Figurinhas novas no álbum: ${novas.length}` : 'Figurinhas desta viagem'}</b>`);
       const tira = el('div', 'dt-fim-tira');

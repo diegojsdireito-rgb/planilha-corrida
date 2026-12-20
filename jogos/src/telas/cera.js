@@ -1,7 +1,7 @@
 // Tela do Squishy de Cera: escolher o squishy, mergulhar nas panelinhas de cera derretida
 // (camada por camada), esfriar soprando e apertar para a casca rachar e descascar em lascas.
 // Modos Livre e Encomendas (mapa de 30 fases), estante com as fotos e loja com as moedas do app.
-import { el } from '../comum.js';
+import { el, MOEDA } from '../comum.js';
 import { prefs, guardar } from '../dados.js';
 import * as cr from '../cera.js';
 import * as arte from './cera-arte.js';
@@ -20,7 +20,7 @@ export const INFO = {
     'Ao sair da panela, a cera escorre e pinga. Quando terminar, toque em ❄️ Esfriar e toque na tela para soprar: a cera endurece e fica fosca. Dá para guardar uma foto na 🧸 Estante antes de descascar.',
     'Agora é a melhor parte: aperte o squishy! Onde você aperta, a casca racha; segurando mais tempo, a rachadura cresce e sai uma lasca maior. Arrastar o dedo faz uma rachadura comprida. Nas lascas dá para ver as camadas por dentro.',
     'Pontos: cada camada, cada cor diferente, a grossura da casca, cada lasca, a lasca bem grande (descascada perfeita!) e os combos: arco-íris em ordem, todas as cores diferentes, ceras com brilho, degradê e oito camadas.',
-    'Encomendas: 30 pedidos dos bichinhos da vila. Faça as camadas na ordem pedida (de dentro para fora). Estrelas: 1 pelo pedido certo, 1 pela meta de pontos e 1 pelo desafio. Na primeira vez, cada estrela vale 10 moedas 🪙; jogando de novo, cada estrela nova vale 5.',
+    'Encomendas: 30 pedidos dos bichinhos da vila. Faça as camadas na ordem pedida (de dentro para fora). Estrelas: 1 pelo pedido certo, 1 pela meta de pontos e 1 pelo desafio. Na primeira vez, cada estrela vale 10 moedas ' + MOEDA + '; jogando de novo, cada estrela nova vale 5.',
     'Na 🛍️ Loja, as moedas do app compram squishies novos e ceras especiais: glitter, perolada, neon, a que brilha no escuro (apague a luz com 🌙 para ver) e arco-íris.',
     'Na vida real, cera quente é só com um adulto por perto! Aqui no jogo a cera não queima ninguém. 🕯️',
   ],
@@ -93,7 +93,7 @@ export function montar(area, ctl) {
     const b = el('div', 'cera-barra');
     const v = el('button', 'cera-voltar', '‹ Voltar');
     v.onclick = () => { ctl.som('clique'); voltar(); };
-    b.append(v, el('h3', '', titulo), el('span', 'cera-moedas', `🪙 <b>${fmt(moedas())}</b>`));
+    b.append(v, el('h3', '', titulo), el('span', 'cera-moedas', `${MOEDA} <b>${fmt(moedas())}</b>`));
     return b;
   }
 
@@ -120,10 +120,10 @@ export function montar(area, ctl) {
     const item = tipo === 'squishy' ? cr.squishyPorId(id) : cr.ceraPorId(id);
     if (moedas() < item.preco) {
       ctl.som('erro');
-      await pergunta(`${item.nome} custa 🪙 ${item.preco}. Você tem ${fmt(moedas())}: faltam ${item.preco - moedas()} moedas. Ganhe moedas nas encomendas e nos outros jogos!`, '', 'Entendi');
+      await pergunta(`${item.nome} custa ${MOEDA} ${item.preco}. Você tem ${fmt(moedas())}: faltam ${item.preco - moedas()} moedas. Ganhe moedas nas encomendas e nos outros jogos!`, '', 'Entendi');
       return false;
     }
-    if (!(await pergunta(`Comprar <b>${item.nome}</b> por 🪙 ${item.preco}?`, 'Comprar'))) return false;
+    if (!(await pergunta(`Comprar <b>${item.nome}</b> por ${MOEDA} ${item.preco}?`, 'Comprar'))) return false;
     const r = cr.comprar(prefs.carteira, dados(), tipo, id);
     if (r.erro) { ctl.som('erro'); ctl.status(r.erro); return false; }
     prefs.carteira = r.carteira; prefs.cera = r.dados; guardar();
@@ -139,7 +139,7 @@ export function montar(area, ctl) {
     const d = dados();
     const est = cr.totalEstrelas(d);
     raiz.append(el('div', 'cera-heroi', heroiSvg()));
-    raiz.append(el('div', 'cera-carteira', `<span>🪙 <b>${fmt(moedas())}</b> moedas</span><span>⭐ <b>${est}</b> de ${cr.TOTAL_FASES * 3}</span><span>🧸 <b>${d.estante.length}</b> na estante</span>`));
+    raiz.append(el('div', 'cera-carteira', `<span>${MOEDA} <b>${fmt(moedas())}</b> moedas</span><span>⭐ <b>${est}</b> de ${cr.TOTAL_FASES * 3}</span><span>🧸 <b>${d.estante.length}</b> na estante</span>`));
     const s = salvoBom();
     if (s) {
       const b = el('button', 'cera-continuar', `<span class="mini"></span><span><strong>Continuar o squishy</strong><small>${s.modo === 'encomenda' ? `Encomenda ${s.fase}` : 'Modo livre'} · ${s.criacao.camadas.length} ${s.criacao.camadas.length === 1 ? 'camada' : 'camadas'}</small></span><span class="seta">▶</span>`);
@@ -172,7 +172,7 @@ export function montar(area, ctl) {
     const d = dados();
     for (const s of cr.SQUISHIES) {
       const tem = cr.temSquishy(d, s.id);
-      const b = el('button', `cera-sq${tem ? '' : ' trancado'}${d.ultimo === s.id ? ' ultimo' : ''}`, `<span class="img"></span><strong>${s.nome}</strong>${tem ? '' : `<small>🔒 🪙 ${s.preco}</small>`}`);
+      const b = el('button', `cera-sq${tem ? '' : ' trancado'}${d.ultimo === s.id ? ' ultimo' : ''}`, `<span class="img"></span><strong>${s.nome}</strong>${tem ? '' : `<small>🔒 ${MOEDA} ${s.preco}</small>`}`);
       b.querySelector('.img').append(arte.miniatura(s.id, [], 76));
       b.setAttribute('aria-label', tem ? s.nome : `${s.nome}, custa ${s.preco} moedas`);
       b.onclick = async () => {
@@ -200,7 +200,7 @@ export function montar(area, ctl) {
         const linha = el('div', `cera-item${tem ? ' tem' : ''}`, `<span class="prev"></span><span class="txt"><b>${it.nome}</b><small>${tipo === 'squishy' ? 'Squishy' : ({ glitter: 'Cera com glitter', perola: 'Cera perolada', neon: 'Cera neon', brilha: 'Brilha no escuro', arcoiris: 'Todas as cores' }[it.efeito] ?? 'Cera de cor nova')}</small></span>`);
         const p = linha.querySelector('.prev');
         if (tipo === 'squishy') p.append(arte.miniatura(it.id, [], 44)); else p.innerHTML = prev(it.id);
-        const bt = el('button', tem ? 'botao secundario pequeno' : 'botao pequeno', tem ? '✓ Seu' : `🪙 ${it.preco}`);
+        const bt = el('button', tem ? 'botao secundario pequeno' : 'botao pequeno', tem ? '✓ Seu' : `${MOEDA} ${it.preco}`);
         bt.disabled = tem;
         bt.setAttribute('aria-label', tem ? `${it.nome}: já é seu` : `Comprar ${it.nome} por ${it.preco} moedas`);
         bt.onclick = async () => { if (await oferecerCompra(tipo, it.id)) loja(); };
@@ -211,7 +211,7 @@ export function montar(area, ctl) {
     };
     secao('Squishies', cr.SQUISHIES, 'squishy');
     secao('Ceras especiais', cr.CERAS, 'cera', arte.panelaSvg);
-    raiz.append(el('p', 'cera-aviso', 'As moedas 🪙 são as mesmas dos outros jogos: ganhe nas encomendas, na Pescaria, na Corrida…'));
+    raiz.append(el('p', 'cera-aviso', 'As moedas ' + MOEDA + ' são as mesmas dos outros jogos: ganhe nas encomendas, na Pescaria, na Corrida…'));
   }
 
   // ---------- Estante ----------
@@ -776,7 +776,7 @@ export function montar(area, ctl) {
             <li class="ok">★ Pedido certinho</li>
             <li class="${r.meta ? 'ok' : ''}">★ ${f.meta} pontos</li>
             <li class="${r.desafio ? 'ok' : ''}">★ ${cr.textoDesafio(f.desafio)}</li></ul>
-          ${reg.moedas ? `<p class="cera-ganho">+${reg.moedas} 🪙</p>` : reg.antes >= 3 ? '<p class="cera-pequeno">Você já tinha as 3 estrelas aqui.</p>' : reg.antes ? `<p class="cera-pequeno">Faça mais de ${reg.antes} ${reg.antes === 1 ? 'estrela' : 'estrelas'} para ganhar moedas.</p>` : ''}
+          ${reg.moedas ? `<p class="cera-ganho">+${reg.moedas} ${MOEDA}</p>` : reg.antes >= 3 ? '<p class="cera-pequeno">Você já tinha as 3 estrelas aqui.</p>' : reg.antes ? `<p class="cera-pequeno">Faça mais de ${reg.antes} ${reg.antes === 1 ? 'estrela' : 'estrelas'} para ganhar moedas.</p>` : ''}
           <ul class="cera-itens">${p.itens.map((i) => `<li><span>${i.nome}</span><b>+${i.pontos}</b></li>`).join('')}</ul>`;
         ctl.fim(r.estrelas ? 'vitoria' : 'derrota', `Encomenda ${f.n}: ${r.estrelas} ${r.estrelas === 1 ? 'estrela' : 'estrelas'}!${reg.moedas ? ` +${reg.moedas} moedas` : ''}`, null, { nivel: f.n, estrelas: r.estrelas, pontos: p.total, moedas: reg.moedas });
         const prox = f.n < cr.TOTAL_FASES && cr.faseLiberada(prefs.cera, f.n + 1) ? f.n + 1 : null;
