@@ -155,21 +155,35 @@ export function ganchoCamadas(atend) {
   const est = atend.estado;
   return function hook(nome, c2, g) {
     if (nome === 'pele') {
+        // cravinhos: por baixo da espuma, da máscara e da maquiagem
+        for (const k of est.cravos) {
+          const gk = c2.createRadialGradient(k.x - 0.6, k.y - 0.6, 0.3, k.x, k.y, 3.4);
+          gk.addColorStop(0, 'rgba(105,62,45,.85)'); gk.addColorStop(0.6, 'rgba(130,80,60,.5)'); gk.addColorStop(1, 'rgba(150,95,70,0)');
+          c2.fillStyle = gk; c2.beginPath(); c2.arc(k.x, k.y, 3.4, 0, TAU); c2.fill();
+        }
         for (const n of ORDEM_PELE) {
           const L = atend.camadas.get(n);
           if (!L?.usada) continue;
           c2.save();
           if (L.clip === 'bochechas') c2.clip(g.bochechas);
           if (L.clip === 'olheiras') c2.clip(g.olheiras);
-          c2.globalAlpha = L.alfa;
+          // o hidratante e o primer "entram na pele" depois de espalhados: fica só um brilho leve
+          const absorvido = (n === 'hidra' && atend.log.includes('p.hidratante')) || (n === 'primer' && atend.log.includes('m.primer'));
+          c2.globalAlpha = absorvido ? 0.1 : L.alfa;
           c2.drawImage(L.cv, 0, 0, A.LW, A.LH);
           c2.restore();
         }
-        // cravinhos
-        for (const k of est.cravos) { c2.fillStyle = 'rgba(150,95,70,.55)'; c2.beginPath(); c2.arc(k.x, k.y, 2.6, 0, TAU); c2.fill(); }
         // o brilho da pele radiante
         const rad = S.brilhoDaPele(atend.log);
-        if (rad > 0.3) { c2.fillStyle = `rgba(255,255,255,${0.18 * rad})`; c2.beginPath(); c2.ellipse(160, 200, 26, 12, -0.4, 0, TAU); c2.fill(); c2.beginPath(); c2.ellipse(250, 290, 14, 7, -0.3, 0, TAU); c2.fill(); }
+        if (rad > 0.3) {
+          for (const [x, y, rx, ry, rot] of [[166, 206, 30, 14, -0.4], [252, 288, 18, 9, -0.3], [148, 288, 14, 7, 0.3]]) {
+            c2.save(); c2.translate(x, y); c2.rotate(rot); c2.scale(1, ry / rx);
+            const gb = c2.createRadialGradient(0, 0, 1, 0, 0, rx);
+            gb.addColorStop(0, `rgba(255,255,255,${0.3 * rad})`); gb.addColorStop(1, 'rgba(255,255,255,0)');
+            c2.fillStyle = gb; c2.beginPath(); c2.arc(0, 0, rx, 0, TAU); c2.fill();
+            c2.restore();
+          }
+        }
       } else if (nome === 'palpebras' || nome === 'labios') {
         const L = atend.camadas.get(nome === 'palpebras' ? 'sombra' : 'batom');
         if (L?.usada) { c2.globalAlpha = L.alfa; c2.drawImage(L.cv, 0, 0, A.LW, A.LH); c2.globalAlpha = 1; }

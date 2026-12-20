@@ -47,7 +47,10 @@ const fem = (id, f, m) => (MENINOS.has(id) ? m : f);
 const REACOES = { uau: ['Uau! Amei!', 'Ficou perfeito!', ['Estou maravilhosa!', 'Estou maravilhoso!'], 'Que lindo!'], feliz: ['Gostei muito!', 'Ficou lindo!', ['Obrigada!', 'Obrigado!']], ok: ['Ficou bom!', 'Legal!'], hmm: ['Hmm… não era bem isso.', 'Não foi o que eu pedi…'] };
 
 function cravosNovos(bicho) {
-  const base = [[184, 284], [216, 282], [168, 302], [232, 304], [200, 272], [150, 314], [250, 314]];
+  // gente: no nariz e em volta; bichinho: na testa e nas bochechas (nunca no focinho)
+  const base = bicho
+    ? [[182, 198], [218, 198], [200, 212], [132, 300], [268, 300], [146, 322], [254, 322]]
+    : [[184, 284], [216, 282], [168, 302], [232, 304], [200, 272], [150, 314], [250, 314]];
   const n = bicho ? 4 : 6;
   return base.sort(() => Math.random() - 0.5).slice(0, n).map(([x, y]) => ({ x: x + (Math.random() - 0.5) * 8, y: y + (Math.random() - 0.5) * 6 }));
 }
