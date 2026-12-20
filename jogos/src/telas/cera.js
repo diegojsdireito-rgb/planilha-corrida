@@ -82,11 +82,14 @@ export function montar(area, ctl) {
     return { modo: s.modo === 'encomenda' ? 'encomenda' : 'livre', fase: s.fase, criacao: c };
   };
 
-  function limpar() {
+  // o botão do app ("Voltar ao começo do jogo") não faz nada no menu: some só nele
+  const acoesApp = () => area.parentElement?.querySelector(':scope > .acoes');
+  function limpar(noMenu = false) {
     pararCena?.();
     pararCena = null;
     raiz.replaceChildren();
     raiz.className = 'cera';
+    const a = acoesApp(); if (a) a.hidden = noMenu;
   }
 
   function barra(titulo, voltar) {
@@ -134,7 +137,7 @@ export function montar(area, ctl) {
 
   // ---------- Começo ----------
   function menu() {
-    limpar();
+    limpar(true);
     ctl.status('');
     const d = dados();
     const est = cr.totalEstrelas(d);

@@ -1123,3 +1123,4 @@ html.jogo-tela-cheia, html.jogo-tela-cheia body { overflow: hidden; overscroll-b
 
 .moeda-ic { width: 1.1em; height: 1.1em; vertical-align: -0.18em; display: inline-block; }
 .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.acoes[hidden] { display: none; } /* jogos com menu próprio escondem o botão do app no menu deles */
