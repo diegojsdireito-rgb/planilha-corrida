@@ -4,6 +4,7 @@ import { normalizar, mesclarCarteiras } from './loja.js';
 import { mesclarDados as mesclarCastelos } from './castelos.js';
 import { mesclarDados as mesclarDoramas } from './doramas.js';
 import { normalizarDados as normalizarCera, mesclarDados as mesclarCera } from './cera.js';
+import { normalizarDados as normalizarSalao, mesclarDados as mesclarSalao } from './salao.js';
 
 const CHAVE = 'mesa-de-jogos';
 const PERFIS = `${CHAVE}:perfis`;
@@ -167,6 +168,7 @@ function montarPrefs(dados) {
     castelos: inicial.castelos ?? null, // Guerra dos Castelos: munições compradas, cenário, terreno e estrelas dos desafios
     doramas: inicial.doramas ?? null, // Quiz de Doramas: estrelas dos episódios, ajudas, temas, conquistas, figurinhas e recordes
     cera: inicial.cera ? normalizarCera(inicial.cera) : null, // Squishy de Cera: squishies e ceras comprados, estrelas das encomendas e a estante
+    salao: inicial.salao ? normalizarSalao(inicial.salao) : null, // Salão de Beleza: itens da loja, decoração, estrelas dos dias, mural e conquistas
     voo: migrarVoo(inicial.voo), // Céu Aberto: as escolhas do voo livre (onde começar, hora, vento, ajuda e manche) e as estrelas das lições
   };
   // Migra o placar da primeira versão, que não guardava histórico.
@@ -234,7 +236,7 @@ export function montarCopia(jogos) {
     const s = lerSalvo(id);
     if (s) salvos[id] = s;
   }
-  return { app: MARCA, versao: 1, criada: Date.now(), perfil: perfilAtual().nome, nivel: prefs.nivel, som: prefs.som, personagem: prefs.personagem, carteira: prefs.carteira, perseguidorFloresta: prefs.perseguidorFloresta, bonusDocinhos: prefs.bonusDocinhos, bonusPescaria: prefs.bonusPescaria, bichinho: prefs.bichinho, castelos: prefs.castelos, doramas: prefs.doramas, voo: prefs.voo, cera: prefs.cera, historico: prefs.historico, salvos };
+  return { app: MARCA, versao: 1, criada: Date.now(), perfil: perfilAtual().nome, nivel: prefs.nivel, som: prefs.som, personagem: prefs.personagem, carteira: prefs.carteira, perseguidorFloresta: prefs.perseguidorFloresta, bonusDocinhos: prefs.bonusDocinhos, bonusPescaria: prefs.bonusPescaria, bichinho: prefs.bichinho, castelos: prefs.castelos, doramas: prefs.doramas, voo: prefs.voo, cera: prefs.cera, salao: prefs.salao, historico: prefs.historico, salvos };
 }
 
 const chaveDoRegistro = (h) => `${h.j}|${h.r}|${h.t}|${h.tempo ?? ''}`;
@@ -280,6 +282,7 @@ export function restaurarCopia(texto, jogos) {
   if (copia.voo) prefs.voo = mesclarVoo(prefs.voo, copia.voo);
   if (copia.doramas) prefs.doramas = mesclarDoramas(prefs.doramas, copia.doramas);
   if (copia.cera) prefs.cera = mesclarCera(prefs.cera, copia.cera);
+  if (copia.salao) prefs.salao = mesclarSalao(prefs.salao, copia.salao);
   guardar();
   for (const [id, s] of Object.entries(r.salvos)) {
     try { localStorage.setItem(SALVO + id, JSON.stringify(s)); } catch { /* sem armazenamento */ }
