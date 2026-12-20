@@ -1,5 +1,5 @@
 import * as cor from '../corrida.js';
-import { el } from '../comum.js';
+import { el, MOEDA } from '../comum.js';
 import { PERSONAGENS, personagemDe, miniatura } from '../personagens.js';
 import { prefs, guardar, perfilAtual, temVariosPerfis } from '../dados.js';
 import * as loja from '../loja.js';
@@ -865,7 +865,7 @@ export function montar(area, ctl) {
     if (!s) { hud.innerHTML = ''; decolarEl.hidden = true; patineteEl.hidden = true; return; }
     if (capturada !== null) { hud.innerHTML = ''; decolarEl.hidden = true; patineteEl.hidden = true; pausaEl.hidden = true; dicaGestos.hidden = true; return; } // a cena da captura fica limpa
     const tempo = (v, icone) => (v > 0 ? `<span class="poder">${icone} ${Math.ceil(v)}s</span>` : '');
-    hud.innerHTML = `<span class="pts">${cor.pontos(s).toLocaleString('pt-BR')}</span><span class="est">🪙 ${s.moedas}</span>${
+    hud.innerHTML = `<span class="pts">${cor.pontos(s).toLocaleString('pt-BR')}</span><span class="est">${MOEDA} ${s.moedas}</span>${
       s.dobro > 0 ? `<span class="poder dobro">✖2 ${Math.ceil(s.dobro)}s</span>` : ''}${
       tempo(s.ima, '🧲')}${tempo(s.superPulo, '👟')}${tempo(s.voo, { mochila: '🎒', capa: '🦸‍♀️', nave: '🛸' }[s.vooTipo] ?? '🎒')}${tempo(s.supercarga, '⚡')}${tempo(s.skate, '🛹')}${tempo(s.patinete, s.turboPatinete > 0 ? '🛴⚡' : '🛴')}${s.escudo ? '<span class="poder">🛡️</span>' : ''}`;
     const podeDecolar = emCorrida && s.arrancadas > 0 && s.t <= cor.JANELA_ARRANCADA && s.voo <= 0;
@@ -1045,7 +1045,7 @@ export function montar(area, ctl) {
 
   function carteiraHtml() {
     const c = prefs.carteira;
-    return `<div class="carteira"><span>🪙 <b>${fmt(c.moedas)}</b></span><span>🛹 <b>${c.cargas}</b></span><span>🛴 <b>${c.cargasPatinete}</b></span><span>🎒 <b>${c.arrancadas}</b></span></div>`;
+    return `<div class="carteira"><span>${MOEDA} <b>${fmt(c.moedas)}</b></span><span>🛹 <b>${c.cargas}</b></span><span>🛴 <b>${c.cargasPatinete}</b></span><span>🎒 <b>${c.arrancadas}</b></span></div>`;
   }
 
   function salvarCarteira(c) { prefs.carteira = c; guardar(); }
@@ -1067,7 +1067,7 @@ export function montar(area, ctl) {
     const eu = perfilAtual();
     const nome = eu.nome.replace(/[&<>"]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[x]);
     const quem = temVariosPerfis() ? `<span class="pilula jogador">${eu.avatar} <b>${nome}</b></span>` : '';
-    return `<div class="lobby-topo">${quem}<span class="pilula">🪙 <b>${fmt(c.moedas)}</b></span><span class="pilula">🛹 <b>${c.cargas}</b></span><span class="pilula">🛴 <b>${c.cargasPatinete}</b></span><span class="pilula">🎒 <b>${c.arrancadas}</b></span></div>`;
+    return `<div class="lobby-topo">${quem}<span class="pilula">${MOEDA} <b>${fmt(c.moedas)}</b></span><span class="pilula">🛹 <b>${c.cargas}</b></span><span class="pilula">🛴 <b>${c.cargasPatinete}</b></span><span class="pilula">🎒 <b>${c.arrancadas}</b></span></div>`;
   };
   // Sem 3D, o retrato desenhado ocupa o lugar da menina.
   // (o retrato fica escondido pelo CSS quando o 3D carrega, mesmo que carregue depois de a tela abrir)
@@ -1094,7 +1094,7 @@ export function montar(area, ctl) {
           <div class="lobby-esquerda">${lugarDaMenina('feliz')}<button class="botao-turma" data-ir="personagens">👥 <b>${personagemDe(c.personagem).nome}</b><small>Trocar personagem</small></button></div>
           <div class="lobby-placas">
             <div class="placa"><span>Recorde</span><b>${r ? fmt(r) : '—'}</b></div>
-            <div class="placa"><span>Moedas</span><b>🪙 ${fmt(c.moedas)}</b></div>
+            <div class="placa"><span>Moedas</span><b>${MOEDA} ${fmt(c.moedas)}</b></div>
             <div class="placa missoes"><span>Missões</span>${c.missoes.map((m) => `<small>🎯 ${m.texto} <em>+${fmt(m.premio)}</em></small>`).join('')}</div>
             ${presente ? '<button class="placa presente" data-presente>🎁 <b>Presente do dia</b><small>Toque para abrir</small></button>' : ''}
             ${aviso ? `<p class="aviso-loja">${aviso}</p>` : ''}
@@ -1134,47 +1134,47 @@ export function montar(area, ctl) {
         ${loja.ESTILOS.map((it) => {
           const tem = c.estilos.includes(it.id);
           const usando = c.estilo === it.id;
-          const botao = usando ? '<span class="usando">Vestindo</span>' : tem ? `<button class="botao secundario" data-vestir="${it.id}">Vestir</button>` : `<button class="botao" data-estilo="${it.id}" ${c.moedas < it.preco ? 'disabled' : ''}>🪙 ${fmt(it.preco)}</button>`;
+          const botao = usando ? '<span class="usando">Vestindo</span>' : tem ? `<button class="botao secundario" data-vestir="${it.id}">Vestir</button>` : `<button class="botao" data-estilo="${it.id}" ${c.moedas < it.preco ? 'disabled' : ''}>${MOEDA} ${fmt(it.preco)}</button>`;
           return `<div class="item-loja"><span class="retrato-mini">${retrato({ ...prefs.personagem, estilo: it.id, vetor: true })}</span><div><b>${it.icone} ${it.nome}</b><small>${it.texto}</small></div>${botao}</div>`;
         }).join('')}
         <h4>Skates</h4>
         ${loja.SKATES_LOJA.map((it) => {
           const tem = c.skates.includes(it.id);
           const usando = c.skate === it.id;
-          const botao = usando ? '<span class="usando">Em uso</span>' : tem ? `<button class="botao secundario" data-equipar="${it.id}">Usar</button>` : `<button class="botao" data-skate="${it.id}" ${c.moedas < it.preco ? 'disabled' : ''}>🪙 ${fmt(it.preco)}</button>`;
+          const botao = usando ? '<span class="usando">Em uso</span>' : tem ? `<button class="botao secundario" data-equipar="${it.id}">Usar</button>` : `<button class="botao" data-skate="${it.id}" ${c.moedas < it.preco ? 'disabled' : ''}>${MOEDA} ${fmt(it.preco)}</button>`;
           return `<div class="item-loja">${SKATE_SVG[it.id]}<div><b>${cor.SKATES[it.id].nome}</b><small>${it.texto}</small></div>${botao}</div>`;
         }).join('')}
         <h4>Cargas de skate</h4>
         <div class="item-loja"><span class="icone-item">🛹</span><div><b>Você tem ${c.cargas}</b><small>Cada carga liga o skate por ${cor.DURACAO_SKATE} s.</small></div>
-          <span class="dupla"><button class="botao" data-cargas="1" ${c.moedas < loja.PRECO_CARGA ? 'disabled' : ''}>+1 · 🪙 ${loja.PRECO_CARGA}</button><button class="botao" data-cargas="5" ${c.moedas < loja.PRECO_CARGA * 5 ? 'disabled' : ''}>+5 · 🪙 ${fmt(loja.PRECO_CARGA * 5)}</button></span></div>
+          <span class="dupla"><button class="botao" data-cargas="1" ${c.moedas < loja.PRECO_CARGA ? 'disabled' : ''}>+1 · ${MOEDA} ${loja.PRECO_CARGA}</button><button class="botao" data-cargas="5" ${c.moedas < loja.PRECO_CARGA * 5 ? 'disabled' : ''}>+5 · ${MOEDA} ${fmt(loja.PRECO_CARGA * 5)}</button></span></div>
         <h4>Patinetes</h4>
         ${loja.PATINETES_LOJA.map((it) => {
           const tem = c.patinetes.includes(it.id);
           const usando = c.patinete === it.id;
-          const botao = usando ? '<span class="usando">Em uso</span>' : tem ? `<button class="botao secundario" data-usar-patinete="${it.id}">Usar</button>` : `<button class="botao" data-patinete="${it.id}" ${c.moedas < it.preco ? 'disabled' : ''}>🪙 ${fmt(it.preco)}</button>`;
+          const botao = usando ? '<span class="usando">Em uso</span>' : tem ? `<button class="botao secundario" data-usar-patinete="${it.id}">Usar</button>` : `<button class="botao" data-patinete="${it.id}" ${c.moedas < it.preco ? 'disabled' : ''}>${MOEDA} ${fmt(it.preco)}</button>`;
           return `<div class="item-loja">${PATINETE_SVG[it.id]}<div><b>${cor.PATINETES[it.id].nome}</b><small>${it.texto}</small></div>${botao}</div>`;
         }).join('')}
         <h4>Cargas de patinete</h4>
         <div class="item-loja"><span class="icone-item">🛴</span><div><b>Você tem ${c.cargasPatinete}</b><small>São separadas das cargas de skate. Cada carga liga o patinete por ${cor.DURACAO_PATINETE} s: toque no botão 🛴 durante a corrida. O 🛴 que aparece na pista é de graça.</small></div>
-          <span class="dupla"><button class="botao" data-cargas-patinete="1" ${c.moedas < loja.PRECO_CARGA_PATINETE ? 'disabled' : ''}>+1 · 🪙 ${loja.PRECO_CARGA_PATINETE}</button><button class="botao" data-cargas-patinete="5" ${c.moedas < loja.PRECO_CARGA_PATINETE * 5 ? 'disabled' : ''}>+5 · 🪙 ${fmt(loja.PRECO_CARGA_PATINETE * 5)}</button></span></div>
+          <span class="dupla"><button class="botao" data-cargas-patinete="1" ${c.moedas < loja.PRECO_CARGA_PATINETE ? 'disabled' : ''}>+1 · ${MOEDA} ${loja.PRECO_CARGA_PATINETE}</button><button class="botao" data-cargas-patinete="5" ${c.moedas < loja.PRECO_CARGA_PATINETE * 5 ? 'disabled' : ''}>+5 · ${MOEDA} ${fmt(loja.PRECO_CARGA_PATINETE * 5)}</button></span></div>
         <h4>Bônus de largada</h4>
         <div class="item-loja"><span class="icone-item">🎒</span><div><b>Mochila a jato · você tem ${c.arrancadas}</b><small>Toque em "Decolar" nos primeiros ${cor.JANELA_ARRANCADA} s da corrida e comece voando.</small></div>
-          <span class="dupla"><button class="botao" data-arrancadas="1" ${c.moedas < loja.PRECO_ARRANCADA ? 'disabled' : ''}>+1 · 🪙 ${loja.PRECO_ARRANCADA}</button><button class="botao" data-arrancadas="3" ${c.moedas < loja.PRECO_ARRANCADA * 3 ? 'disabled' : ''}>+3 · 🪙 ${fmt(loja.PRECO_ARRANCADA * 3)}</button></span></div>
+          <span class="dupla"><button class="botao" data-arrancadas="1" ${c.moedas < loja.PRECO_ARRANCADA ? 'disabled' : ''}>+1 · ${MOEDA} ${loja.PRECO_ARRANCADA}</button><button class="botao" data-arrancadas="3" ${c.moedas < loja.PRECO_ARRANCADA * 3 ? 'disabled' : ''}>+3 · ${MOEDA} ${fmt(loja.PRECO_ARRANCADA * 3)}</button></span></div>
         <h4>Poderes da pista</h4>
         ${Object.entries(loja.PODERES).map(([id, pd]) => {
           const nv = c.poderes[id];
           const preco = loja.PRECO_NIVEL[nv];
-          const botao = nv >= loja.NIVEL_MAXIMO ? '<span class="usando">Máximo</span>' : `<button class="botao" data-poder="${id}" ${c.moedas < preco ? 'disabled' : ''}>🪙 ${fmt(preco)}</button>`;
+          const botao = nv >= loja.NIVEL_MAXIMO ? '<span class="usando">Máximo</span>' : `<button class="botao" data-poder="${id}" ${c.moedas < preco ? 'disabled' : ''}>${MOEDA} ${fmt(preco)}</button>`;
           return `<div class="item-loja"><span class="icone-item">${pd.icone}</span><div><b>${pd.nome}</b><small>${pd.texto} Dura ${id === 'supercarga' ? Math.round(cor.duracao(nv) * 0.6) : id === 'maleta' ? Math.round(cor.duracao(nv) * 0.75) : cor.duracao(nv)} s.</small><span class="niveis-poder">${Array.from({ length: loja.NIVEL_MAXIMO }, (_, k) => `<i class="${k < nv ? 'ok' : ''}"></i>`).join('')}</span></div>${botao}</div>`;
         }).join('')}`;
     } else {
       const seg = c.presente?.seguidos ?? 0;
       corpo = `
         <h4>Missões</h4>
-        ${c.missoes.map((m) => `<div class="item-loja missao"><span class="icone-item">🎯</span><div><b>${m.texto}</b><small>Vale numa corrida só</small></div><span class="premio">🪙 ${fmt(m.premio)}</span></div>`).join('')}
+        ${c.missoes.map((m) => `<div class="item-loja missao"><span class="icone-item">🎯</span><div><b>${m.texto}</b><small>Vale numa corrida só</small></div><span class="premio">${MOEDA} ${fmt(m.premio)}</span></div>`).join('')}
         <small>Missão cumprida é paga no fim da corrida e troca por outra, um pouco mais difícil.</small>
         <h4>Presente do dia</h4>
-        <div class="dias">${loja.PRESENTES.map((v, k) => `<span class="${k < seg && !loja.presenteDisponivel(c, hoje()) ? 'ok' : ''}"><b>Dia ${k + 1}</b>🪙 ${v}${k === loja.PRESENTES.length - 1 ? ' + 🛹' : ''}</span>`).join('')}</div>
+        <div class="dias">${loja.PRESENTES.map((v, k) => `<span class="${k < seg && !loja.presenteDisponivel(c, hoje()) ? 'ok' : ''}"><b>Dia ${k + 1}</b>${MOEDA} ${v}${k === loja.PRESENTES.length - 1 ? ' + 🛹' : ''}</span>`).join('')}</div>
         ${loja.presenteDisponivel(c, hoje()) ? '<button class="botao presente" data-presente>🎁 Abrir o presente de hoje</button>' : '<small>Volte amanhã para o próximo presente. Dias seguidos valem mais!</small>'}`;
     }
     camada.className = 'corrida-camada';
@@ -1203,7 +1203,7 @@ export function montar(area, ctl) {
     const usando = c.personagem === p.id;
     const acao = usando ? '<span class="galeria-acao selecionado">Selecionado ✓</span>'
       : tem ? `<button class="galeria-acao" data-escolher="${p.id}">SELECIONAR</button>`
-        : `<button class="galeria-acao comprar" data-comprar="${p.id}" ${c.moedas < p.preco ? 'disabled' : ''}>${p.preco ? `🪙 ${fmt(p.preco)}` : 'GRÁTIS'}</button>`;
+        : `<button class="galeria-acao comprar" data-comprar="${p.id}" ${c.moedas < p.preco ? 'disabled' : ''}>${p.preco ? `${MOEDA} ${fmt(p.preco)}` : 'GRÁTIS'}</button>`;
     camada.className = 'corrida-camada modo-lobby';
     camada.innerHTML = `<div class="lobby galeria">
       ${topoLobby()}
@@ -1213,7 +1213,7 @@ export function montar(area, ctl) {
       ${!tem && c.moedas < p.preco ? `<p class="galeria-aviso">Faltam ${fmt(p.preco - c.moedas)} moedas</p>` : aviso ? `<p class="galeria-aviso">${aviso}</p>` : ''}
       <div class="galeria-grade">${PERSONAGENS.map((x) => {
         const meu = c.personagens.includes(x.id);
-        return `<button class="cartao-turma${x.id === p.id ? ' vendo' : ''}" data-ver="${x.id}" aria-pressed="${x.id === p.id}">${miniatura(x)}<b>${x.nome}</b>${c.personagem === x.id ? '<i class="marca usando">✓</i>' : meu ? '<i class="marca">✓</i>' : `<small>${x.preco ? `🪙 ${fmt(x.preco)}` : 'Grátis'}</small>`}</button>`;
+        return `<button class="cartao-turma${x.id === p.id ? ' vendo' : ''}" data-ver="${x.id}" aria-pressed="${x.id === p.id}">${miniatura(x)}<b>${x.nome}</b>${c.personagem === x.id ? '<i class="marca usando">✓</i>' : meu ? '<i class="marca">✓</i>' : `<small>${x.preco ? `${MOEDA} ${fmt(x.preco)}` : 'Grátis'}</small>`}</button>`;
       }).join('')}</div>
       <div class="galeria-base"><button class="botao-lobby" data-ir="saguao"><b>✕</b>Voltar</button><button class="botao-jogar" data-correr>JOGAR</button></div>
     </div>`;
@@ -1311,7 +1311,7 @@ export function montar(area, ctl) {
         ${lugarDaMenina(novo ? 'uau' : 'feliz')}
         <div class="lobby-placas">
           <div class="placa destaque">${novo ? '<i class="fita">Novo recorde! 🎉</i>' : ''}<span>Pontuação</span><b>${fmt(res.pontos)}</b><small>${res.metros} m · ${quem}</small></div>
-          <div class="placa"><span>Moedas</span><b>🪙 +${fmt(res.moedas)}</b></div>
+          <div class="placa"><span>Moedas</span><b>${MOEDA} +${fmt(res.moedas)}</b></div>
           ${fechado.concluidas.length ? `<div class="placa missoes"><span>Missões cumpridas</span>${fechado.concluidas.map((m) => `<small>🎯 ${m.texto} <em>+${fmt(m.premio)}</em></small>`).join('')}</div>` : ''}
           <div class="placa progresso"><span>${novo ? 'Seu novo recorde!' : `Recorde: ${fmt(antes)}`}</span><div class="barra-recorde"><i style="width:${pct}%"></i><em>${fmt(res.pontos)} / ${fmt(Math.max(antes, res.pontos))}</em></div></div>
         </div>

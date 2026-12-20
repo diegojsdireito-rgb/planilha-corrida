@@ -1120,3 +1120,6 @@ html.jogo-tela-cheia, html.jogo-tela-cheia body { overflow: hidden; overscroll-b
 .banner-menina { flex: none; width: 68px; height: 68px; border-radius: 22px; overflow: hidden; border: 3px solid #fff; box-shadow: 0 4px 12px rgba(0, 0, 0, .18); align-self: center; margin-right: 10px; }
 .banner-menina img { width: 100%; height: 100%; object-fit: cover; display: block; }
 .banner-textos { flex: 1; min-width: 0; }
+
+.moeda-ic { width: 1.1em; height: 1.1em; vertical-align: -0.18em; display: inline-block; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }

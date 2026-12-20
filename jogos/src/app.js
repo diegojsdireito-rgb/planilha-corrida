@@ -1,4 +1,4 @@
-import { el } from './comum.js';
+import { el, MOEDA } from './comum.js';
 import { prefs, guardar, registrar, placarDe, melhorTempo, salvar, lerSalvo, apagarSalvo, pedirPersistencia, listaDePerfis, perfilAtual, temVariosPerfis, trocarPerfil, criarPerfil, editarPerfil, apagarPerfil, resumoDoPerfil, AVATARES, LIMITE_PERFIS } from './dados.js';
 import { montarCopiaCartao } from './copia.js';
 import { ligarPuxada } from '../../src/gestos.js';
@@ -351,7 +351,7 @@ function telaJogadores({ abertura = false } = {}) {
     for (const p of listaDePerfis()) {
       const r = resumoDoPerfil(p.id);
       const b = el('button', `cartao-jogador${p.id === atual ? ' atual' : ''}`,
-        `<span class="avatar-grande">${figura(p.avatar)}</span><strong></strong><small>${r.partidas} ${r.partidas === 1 ? 'partida' : 'partidas'} · ${r.moedas.toLocaleString('pt-BR')} 🪙</small>${p.id === atual ? '<span class="selo">jogando</span>' : ''}${editando ? '<span class="lapis">✏️</span>' : ''}`);
+        `<span class="avatar-grande">${figura(p.avatar)}</span><strong></strong><small>${r.partidas} ${r.partidas === 1 ? 'partida' : 'partidas'} · ${r.moedas.toLocaleString('pt-BR')} ${MOEDA}</small>${p.id === atual ? '<span class="selo">jogando</span>' : ''}${editando ? '<span class="lapis">✏️</span>' : ''}`);
       b.querySelector('strong').textContent = p.nome;
       b.onclick = () => (editando ? formulario(p) : escolher(p.id));
       grade.append(b);

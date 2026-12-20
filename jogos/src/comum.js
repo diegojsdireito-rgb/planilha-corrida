@@ -42,3 +42,6 @@ export function deslizar(casas, caminho, ms, seletor = '.pc, .pedra') {
   const anim = peca.animate(quadros, { duration: ms, easing: 'cubic-bezier(.35, .1, .25, 1)' });
   anim.onfinish = anim.oncancel = () => { destino.style.zIndex = ''; };
 }
+
+// Moeda dourada desenhada (o emoji de moeda aparece cinza no iPhone). Use em HTML; em texto puro fica o emoji.
+export const MOEDA = '<svg class="moeda-ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#f2b81f"/><circle cx="12" cy="12" r="8" fill="#ffd54a" stroke="#e0a210" stroke-width="1.2"/><path d="M12 7.2l1.4 2.9 3.2.4-2.3 2.2.6 3.2L12 14.4l-2.9 1.5.6-3.2-2.3-2.2 3.2-.4z" fill="#f2b81f"/><ellipse cx="8.6" cy="8" rx="2.2" ry="1.2" fill="#fff6c8" opacity=".8" transform="rotate(-35 8.6 8)"/></svg><span class="sr-only">moedas</span>';

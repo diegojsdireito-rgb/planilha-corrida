@@ -3,7 +3,7 @@
 // comidas. Estado em prefs.bichinho e moedas em prefs.carteira.moedas (ambos por perfil, via guardar()).
 // A arte fica em bichinho-arte.js (bichinho e roupinhas) e bichinho-quarto.js (quarto e brinquedos);
 // as brincadeiras em bichinho-brincar.js.
-import { el } from '../comum.js';
+import { el, MOEDA } from '../comum.js';
 import { prefs, guardar } from '../dados.js';
 import * as bc from '../bichinho.js';
 import { svgBichinho, VITRINE } from './bichinho-arte.js';
@@ -24,9 +24,9 @@ export const INFO = {
     'As barras mostram a barriguinha, a limpeza, a alegria e a energia. Elas caem devagar com o tempo, mesmo com o app fechado. Ele nunca fica doente: no máximo fica tristinho esperando você.',
     '🍎 Comer: escolha uma comida. As do dia a dia são de graça; as especiais vêm da loja.',
     '🛁 Banho: esfregue o bichinho com o dedo até encher de espuma e depois toque em Enxaguar.',
-    `🎾 Brincar: escolha uma das seis brincadeiras — pegar a bolinha, bolhas de sabão, esconde-esconde, dança, pega o petisco e siga o bichinho. Indo bem, você ganha ${bc.MOEDAS_BRINCAR} 🪙; indo muito bem, ${bc.MOEDAS_SUPER} 🪙.`,
+    `🎾 Brincar: escolha uma das seis brincadeiras — pegar a bolinha, bolhas de sabão, esconde-esconde, dança, pega o petisco e siga o bichinho. Indo bem, você ganha ${bc.MOEDAS_BRINCAR} ${MOEDA}; indo muito bem, ${bc.MOEDAS_SUPER} ${MOEDA}.`,
     '💤 Dormir: apaga a luz e a energia volta aos pouquinhos. Quando a energia enche, ele acorda sozinho.',
-    `🛍️ Loja: roupinhas e fantasias, coisas para o quarto (até temas inteiros: praia, espaço e jardim encantado), brinquedos e comidas especiais, pagos com as moedas 🪙 do app. Cuidando do bichinho dá para ganhar até ${bc.LIMITE_MOEDAS_DIA} 🪙 por dia.`,
+    `🛍️ Loja: roupinhas e fantasias, coisas para o quarto (até temas inteiros: praia, espaço e jardim encantado), brinquedos e comidas especiais, pagos com as moedas ${MOEDA} do app. Cuidando do bichinho dá para ganhar até ${bc.LIMITE_MOEDAS_DIA} ${MOEDA} por dia.`,
     'Cada brinquedo comprado fica no quarto e faz a alegria cair mais devagar. Toque nele para o bichinho brincar!',
     'Toque no bichinho para fazer carinho!',
   ],
@@ -165,7 +165,7 @@ export function montar(area, ctl) {
     raiz.innerHTML = `
       <div class="bichinho-topo">
         <div class="bichinho-quem"><b class="bichinho-nome-txt"></b><span class="bichinho-humor"></span></div>
-        <div class="bichinho-saldo" title="Moedas do app">🪙 <b></b></div>
+        <div class="bichinho-saldo" title="Moedas do app">${MOEDA} <b></b></div>
       </div>
       <div class="bichinho-barras">${bc.BARRAS.map((x) => `<div class="bichinho-barra" data-barra="${x.id}"><span class="bichinho-barra-ic">${x.icone}</span><span class="bichinho-barra-trilho"><span class="bichinho-barra-cheio"></span></span><span class="bichinho-barra-rot">${x.nome}</span></div>`).join('')}</div>
       <div class="bichinho-cena">
@@ -303,7 +303,7 @@ export function montar(area, ctl) {
   function moedinhas(ganhas) {
     if (!ganhas) return;
     const p = pontoDoPet(100, 30);
-    efeito(`+${ganhas} 🪙`, 'sobe moeda', p.x, p.y, 1800);
+    efeito(`+${ganhas} ${MOEDA}`, 'sobe moeda', p.x, p.y, 1800);
     ctl.som('moeda');
     const saldo = q('.bichinho-saldo');
     saldo?.classList.remove('brilha'); void saldo?.offsetWidth; saldo?.classList.add('brilha');
@@ -388,7 +388,7 @@ export function montar(area, ctl) {
     const resta = bc.moedasRestantesHoje(b, Date.now());
     const temBrinquedo = b.brinquedos.length > 0;
     painel.innerHTML = `<div class="bichinho-dica">${b.dormindo ? `😴 ${b.nome} está dormindo. A energia volta aos pouquinhos, e quando encher ${b.nome} acorda sozinho.` : `Toque no bichinho para fazer carinho${temBrinquedo ? ' ou num brinquedo para brincar' : ''}, ou escolha o que fazer aí em cima.`}</div>
-      <div class="bichinho-hoje">Moedas ganhas cuidando hoje: <b>${bc.LIMITE_MOEDAS_DIA - resta}</b> de ${bc.LIMITE_MOEDAS_DIA} 🪙</div>`;
+      <div class="bichinho-hoje">Moedas ganhas cuidando hoje: <b>${bc.LIMITE_MOEDAS_DIA - resta}</b> de ${bc.LIMITE_MOEDAS_DIA} ${MOEDA}</div>`;
   }
 
   function painelComer(painel) {
@@ -529,7 +529,7 @@ export function montar(area, ctl) {
     const cartoes = bc.BRINCADEIRAS.map((x) => `<button class="bichinho-brinc" data-brinc="${x.id}"><span class="ic">${x.icone}</span><b>${x.nome}</b><small>${x.texto}</small>${b.recordes[x.id] ? `<span class="rec">🏆 ${b.recordes[x.id]}</span>` : ''}</button>`).join('');
     painel.innerHTML = `${resultado ?? ''}<div class="bichinho-painel-tit">Do que vamos brincar?</div>
       <div class="bichinho-brincs">${cartoes}</div>
-      <div class="bichinho-hoje">${resta > 0 ? `Indo bem, cada brincadeira dá ${bc.MOEDAS_BRINCAR} 🪙 (muito bem: ${bc.MOEDAS_SUPER} 🪙). Hoje ainda dá para ganhar ${resta} 🪙.` : 'As moedas de cuidar de hoje já acabaram, mas brincar sempre deixa o bichinho feliz! 💛'}</div>`;
+      <div class="bichinho-hoje">${resta > 0 ? `Indo bem, cada brincadeira dá ${bc.MOEDAS_BRINCAR} ${MOEDA} (muito bem: ${bc.MOEDAS_SUPER} ${MOEDA}). Hoje ainda dá para ganhar ${resta} ${MOEDA}.` : 'As moedas de cuidar de hoje já acabaram, mas brincar sempre deixa o bichinho feliz! 💛'}</div>`;
     painel.querySelectorAll('[data-brinc]').forEach((x) => { x.onclick = () => comecar(x.dataset.brinc); });
     painel.querySelector('[data-de-novo]')?.addEventListener('click', () => comecar(brincadeira));
   }
@@ -574,7 +574,7 @@ export function montar(area, ctl) {
     const estrelas = r.nivel === 'super' ? 3 : r.nivel === 'meta' ? 2 : 1;
     const titulo = r.nivel === 'super' ? 'Incrível!' : r.nivel === 'meta' ? 'Muito bem!' : 'Que divertido!';
     let moedasTxt = '';
-    if (r.ganhas) moedasTxt = `<div class="bichinho-fim-moedas">+${r.ganhas} 🪙</div>`;
+    if (r.ganhas) moedasTxt = `<div class="bichinho-fim-moedas">+${r.ganhas} ${MOEDA}</div>`;
     else if (r.nivel !== 'pouco') moedasTxt = '<div class="bichinho-fim-dica">As moedas de cuidar de hoje já acabaram.</div>';
     else moedasTxt = `<div class="bichinho-fim-dica">Faça ${x.meta} pontos para ganhar moedas!</div>`;
     const cartao = `<div class="bichinho-fim"><div class="bichinho-fim-ic">${x.icone}</div><div class="bichinho-fim-tit">${titulo}</div><div class="bichinho-fim-estrelas">${'⭐'.repeat(estrelas)}${'☆'.repeat(3 - estrelas)}</div><div class="bichinho-fim-pts">${pontos} ${pontos === 1 ? 'ponto' : 'pontos'}${r.recorde ? ' · <b>🏆 Recorde!</b>' : ''}</div>${moedasTxt}<button class="bichinho-de-novo" data-de-novo>🔁 Jogar de novo</button></div>`;
@@ -594,7 +594,7 @@ export function montar(area, ctl) {
   const GRUPOS_ROUPA = [['cabeca', 'Chapéus e tiaras'], ['laco', 'Laços e presilhas'], ['olhos', 'Óculos'], ['pescoco', 'No pescoço'], ['costas', 'Nas costas'], ['corpo', 'Roupinhas'], ['fantasia', 'Fantasias completas']];
   const botaoComprar = (preco, attr) => {
     const falta = preco - moedas();
-    return `<button class="bichinho-item-bt comprar" ${attr} ${falta > 0 ? 'data-falta="1"' : ''}>🪙 ${fmt(preco)}</button>${falta > 0 ? `<span class="bichinho-falta">Faltam ${fmt(falta)}</span>` : ''}`;
+    return `<button class="bichinho-item-bt comprar" ${attr} ${falta > 0 ? 'data-falta="1"' : ''}>${MOEDA} ${fmt(preco)}</button>${falta > 0 ? `<span class="bichinho-falta">Faltam ${fmt(falta)}</span>` : ''}`;
   };
   function itemRoupa(a) {
     const tem = b.acessorios.includes(a.id);
@@ -636,7 +636,7 @@ export function montar(area, ctl) {
   }
   function painelLoja(painel) {
     painel.innerHTML = `<div class="bichinho-abas">${ABAS.map(([id, ic, nome]) => `<button data-aba="${id}" class="${abaLoja === id ? 'ativa' : ''}"><span>${ic}</span>${nome}</button>`).join('')}</div>
-      <div class="bichinho-saldo-loja">Você tem <b>🪙 ${fmt(moedas())}</b>. Ganhe mais cuidando de ${b.nome} ou na Corrida dos Cachinhos!</div>
+      <div class="bichinho-saldo-loja">Você tem <b>${MOEDA} ${fmt(moedas())}</b>. Ganhe mais cuidando de ${b.nome} ou na Corrida dos Cachinhos!</div>
       <div class="bichinho-loja-itens">${conteudoLoja()}</div>
       <button class="bichinho-link bichinho-trocar">${confirmarTroca ? 'Tem certeza? Toque de novo para adotar outro bichinho' : '🐾 Adotar outro bichinho'}</button>`;
     painel.querySelectorAll('[data-aba]').forEach((x) => { x.onclick = () => { abaLoja = x.dataset.aba; confirmarTroca = false; ctl.som('clique'); painelLoja(painel); }; });
