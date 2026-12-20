@@ -6,6 +6,13 @@ import { el } from '../comum.js';
 import { prefs, guardar } from '../dados.js';
 import * as dr from '../doramas.js';
 
+// Moeda dourada desenhada: o emoji de moeda aparece cinza no iPhone.
+const MOEDA = '<svg class="dr-moeda" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10.5" fill="#f2b81f"/><circle cx="12" cy="12" r="8" fill="#ffd54a" stroke="#e0a210" stroke-width="1.2"/><path d="M12 7.2l1.4 2.9 3.2.4-2.3 2.2.6 3.2L12 14.4l-2.9 1.5.6-3.2-2.3-2.2 3.2-.4z" fill="#f2b81f"/><ellipse cx="8.6" cy="8" rx="2.2" ry="1.2" fill="#fff6c8" opacity=".8" transform="rotate(-35 8.6 8)"/></svg>';
+// Calendário com a data de hoje (o emoji 📅 do iPhone mostra sempre 17 de julho).
+const MESES = ['JAN', 'FEV', 'MAR', 'ABR', 'MAI', 'JUN', 'JUL', 'AGO', 'SET', 'OUT', 'NOV', 'DEZ'];
+const calendarioHoje = () => { const d = new Date(); return `<span class="dr-cal" aria-hidden="true"><i>${MESES[d.getMonth()]}</i><b>${d.getDate()}</b></span>`; };
+
+
 export const INFO = {
   id: 'doramas',
   nome: 'Quiz de Doramas',
@@ -19,7 +26,7 @@ export const INFO = {
     '⚡ Partida rápida: 10 perguntas do nível escolhido. ⏱️ Contra o relógio: o máximo de acertos em 60 segundos. ❤️ Sobrevivência: 3 vidas, até errar três vezes. 📅 Desafio do dia: 5 perguntas, as mesmas para todo mundo no mesmo dia. 🎯 Treino: escolha a categoria.',
     `Com o relógio ligado, cada pergunta tem ${dr.TEMPO_PERGUNTA} segundos; responder rápido e acertar várias seguidas (combo) dá mais pontos. Dá para desligar o relógio no menu.`,
     'Ajudas: ✂️ eliminar 2 alternativas, ⏭️ pular a pergunta, ⏳ +10 segundos e 🦊 a dica da Raposinha. Você começa com 2 de cada, ganha mais jogando (episódio com 3 estrelas e a cada 10 acertos numa partida) e pode comprar na loja.',
-    `Moedas 🪙: 5 por estrela na primeira vez em cada episódio (3 por estrela nova depois), 3 por acerto no Desafio do dia e 1 a cada 2 acertos nos outros modos, até ${dr.LIMITE_MOEDAS_DIA} por dia. Elas servem na loja do quiz (ajudas e temas) e nos outros jogos do app.`,
+    `Moedas ${MOEDA}: 5 por estrela na primeira vez em cada episódio (3 por estrela nova depois), 3 por acerto no Desafio do dia e 1 a cada 2 acertos nos outros modos, até ${dr.LIMITE_MOEDAS_DIA} por dia. Elas servem na loja do quiz (ajudas e temas) e nos outros jogos do app.`,
     'Ganhe conquistas, figurinhas para o álbum e suba de título: Iniciante, Dorameira(o), Maratonista de Doramas, Oppa/Unnie dos Doramas e Lenda da Hallyu.',
   ],
 };
@@ -126,6 +133,9 @@ export function montar(area, ctl) {
     limpar();
     if (classe !== 'dr-jogando') pararPartida();
     area.replaceChildren();
+    // o botão "Menu do quiz" do app não faz nada quando já estamos no menu: some só nele
+    const acoesApp = area.parentElement?.querySelector(':scope > .acoes');
+    if (acoesApp) acoesApp.hidden = classe === 'dr-inicio';
     raiz = el('div', `dr tema-${dados.tema} ${classe}`);
     area.append(raiz);
     return raiz;
@@ -135,7 +145,7 @@ export function montar(area, ctl) {
     const b = el('button', 'dr-voltar', '‹ Menu');
     b.setAttribute('aria-label', 'Voltar ao menu do quiz');
     b.onclick = () => { ctl.som('clique'); voltar(); };
-    t.append(b, el('h3', 'dr-titulo', titulo), el('span', 'dr-moedas', `🪙 <b>${moedas().toLocaleString('pt-BR')}</b>`));
+    t.append(b, el('h3', 'dr-titulo', titulo), el('span', 'dr-moedas', `${MOEDA} <b>${moedas().toLocaleString('pt-BR')}</b>`));
     raiz.append(t);
   }
   function aviso(texto, tipo = '') {
@@ -162,7 +172,7 @@ export function montar(area, ctl) {
       <div class="dr-titulo-atual"><span class="dr-titulo-ic">${t.icone}</span><span><small>Seu título</small><b>${esc(t.nome)}</b></span></div>
       <div class="dr-progresso" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${prog}"><i style="width:${prog}%"></i></div>
       <small class="dr-prox">${t.proximo ? `Faltam ${t.proximo.min - dados.stats.acertos} acertos para ${esc(t.proximo.nome)} ${t.proximo.icone}` : 'Você chegou ao topo! 👑'}</small>
-      <div class="dr-contas"><span>✅ <b>${dados.stats.acertos}</b> acertos</span><span>⭐ <b>${est}</b></span><span>🪙 <b>${moedas().toLocaleString('pt-BR')}</b></span></div>`));
+      <div class="dr-contas"><span>✅ <b>${dados.stats.acertos}</b> acertos</span><span>⭐ <b>${est}</b></span><span>${MOEDA} <b>${moedas().toLocaleString('pt-BR')}</b></span></div>`));
 
     const menu = el('div', 'dr-menu');
     const botao = (classe, icone, nome, sub, acao) => {
@@ -177,12 +187,12 @@ export function montar(area, ctl) {
     botao('dr-modo-relogio', '⏱️', 'Contra o relógio', '60 segundos', () => escolherNivel('relogio'));
     botao('dr-modo-sobre', '❤️', 'Sobrevivência', '3 vidas', () => escolherNivel('sobrevivencia'));
     const feito = dr.fezDesafioHoje(dados);
-    botao(`dr-modo-dia${feito ? ' feito' : ''}`, '📅', 'Desafio do dia', feito ? `Feito hoje: ${dados.dia.acertos}/${dr.POR_DIA} ✓` : '5 perguntas do dia', desafioDoDia);
+    botao(`dr-modo-dia${feito ? ' feito' : ''}`, calendarioHoje(), 'Desafio do dia', feito ? `Feito hoje: ${dados.dia.acertos}/${dr.POR_DIA} ✓` : '5 perguntas do dia', desafioDoDia);
     botao('dr-modo-treino', '🎯', 'Treino', 'Escolha a categoria', treino);
     raiz.append(menu);
 
     const extras = el('div', 'dr-extras');
-    for (const [ic, nome, acao, sel] of [['🏆', 'Conquistas', conquistas, `${Object.keys(dados.conquistas).length}/${dr.CONQUISTAS.length}`], ['📔', 'Álbum', album, `${Object.keys(dados.figurinhas).length}/${dr.FIGURINHAS.length}`], ['🛍️', 'Loja', loja, '🪙'], ['📊', 'Recordes', recordes, '']]) {
+    for (const [ic, nome, acao, sel] of [['🏆', 'Conquistas', conquistas, `${Object.keys(dados.conquistas).length}/${dr.CONQUISTAS.length}`], ['📔', 'Álbum', album, `${Object.keys(dados.figurinhas).length}/${dr.FIGURINHAS.length}`], ['🛍️', 'Loja', loja, MOEDA], ['📊', 'Recordes', recordes, '']]) {
       const b = el('button', 'dr-extra', `<span>${ic}</span><b>${nome}</b>${sel ? `<small>${sel}</small>` : ''}`);
       b.onclick = () => { ctl.som('clique'); acao(); };
       extras.append(b);
@@ -534,7 +544,7 @@ export function montar(area, ctl) {
         <span><b>${Math.floor(tempo / 60)}:${String(tempo % 60).padStart(2, '0')}</b><small>tempo</small></span>
       </div>
       ${r.recorde ? '<p class="dr-res-recorde">🏆 Novo recorde!</p>' : ''}
-      ${r.moedas ? `<p class="dr-res-moedas">+${r.moedas} 🪙</p>` : r.moedasPrevistas ? '<p class="dr-res-sem">Você já ganhou as moedas de hoje no quiz. Volte amanhã! 🌙</p>' : p.modo === 'episodio' && r.estrelasAntes >= 1 && r.estrelas <= r.estrelasAntes ? '<p class="dr-res-sem">Faça mais estrelas que antes para ganhar moedas</p>' : p.modo === 'diaRepetido' ? '<p class="dr-res-sem">O prêmio do desafio é uma vez por dia 😉</p>' : ''}
+      ${r.moedas ? `<p class="dr-res-moedas">+${r.moedas} ${MOEDA}</p>` : r.moedasPrevistas ? '<p class="dr-res-sem">Você já ganhou as moedas de hoje no quiz. Volte amanhã! 🌙</p>' : p.modo === 'episodio' && r.estrelasAntes >= 1 && r.estrelas <= r.estrelasAntes ? '<p class="dr-res-sem">Faça mais estrelas que antes para ganhar moedas</p>' : p.modo === 'diaRepetido' ? '<p class="dr-res-sem">O prêmio do desafio é uma vez por dia 😉</p>' : ''}
       ${r.ajudasGanhas.length ? `<p class="dr-res-ajudas">Presente: ${r.ajudasGanhas.map((t) => `${dr.AJUDAS[t].icone} ${dr.AJUDAS[t].nome}`).join(', ')}</p>` : ''}`;
     raiz.append(caixa);
     const novos = el('div', 'dr-novidades');
@@ -617,12 +627,12 @@ export function montar(area, ctl) {
     pagina('dr-loja');
     topo('🛍️ Loja do quiz');
     ctl.status('Compre ajudas e temas com as moedas do app');
-    raiz.append(el('div', 'dr-explica', `<div class="dr-mini-raposa">${raposa('feliz')}</div><p>As moedas 🪙 são as mesmas dos outros jogos. Você tem <b>${moedas().toLocaleString('pt-BR')}</b>.</p>`));
+    raiz.append(el('div', 'dr-explica', `<div class="dr-mini-raposa">${raposa('feliz')}</div><p>As moedas ${MOEDA} são as mesmas dos outros jogos. Você tem <b>${moedas().toLocaleString('pt-BR')}</b>.</p>`));
     raiz.append(el('h4', 'dr-secao', 'Ajudas'));
     const lista = el('div', 'dr-loja-lista');
     for (const [tipo, a] of Object.entries(dr.AJUDAS)) {
       const item = el('div', 'dr-item', `<span class="dr-item-ic">${a.icone}</span><span class="dr-item-txt"><b>${a.nome}</b><small>${a.texto}</small><small>Você tem <b>${dados.ajudas[tipo]}</b></small></span>`);
-      const b = el('button', 'botao dr-comprar', `🪙 ${a.preco}`);
+      const b = el('button', 'botao dr-comprar', `${MOEDA} ${a.preco}`);
       b.disabled = moedas() < a.preco;
       b.setAttribute('aria-label', `Comprar ${a.nome} por ${a.preco} moedas`);
       b.onclick = () => {
@@ -646,7 +656,7 @@ export function montar(area, ctl) {
       const tem = dados.temas.includes(t.id);
       const usando = dados.tema === t.id;
       const c = el('div', `dr-tema-cartao${usando ? ' usando' : ''}`, `<span class="dr-tema-amostra" style="background:linear-gradient(135deg, ${t.cores[0]}, ${t.cores[1]})"><i style="background:${t.cores[2]}"></i></span><b>${t.nome}</b>`);
-      const b = el('button', `botao ${tem ? 'secundario' : ''}`, usando ? '✓ Usando' : tem ? 'Usar' : `🪙 ${t.preco}`);
+      const b = el('button', `botao ${tem ? 'secundario' : ''}`, usando ? '✓ Usando' : tem ? 'Usar' : `${MOEDA} ${t.preco}`);
       b.disabled = usando || (!tem && moedas() < t.preco);
       b.onclick = () => {
         if (tem) { dados = { ...dados, tema: t.id }; salvarDados(); ctl.som('clique'); loja(); return; }
