@@ -289,4 +289,3 @@
 @media (prefers-reduced-motion: reduce) {
   .dr *, .dr *::before { animation: none !important; transition: none !important; }
 }
-.acoes[hidden] { display: none; } /* o Quiz esconde o botão do app no menu dele */
