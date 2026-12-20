@@ -32,6 +32,7 @@ import * as telaQuebra from './telas/quebra.js';
 import * as telaCacapalavras from './telas/cacapalavras.js';
 import * as telaForca from './telas/forca.js';
 import * as telaNumeros from './telas/numeros.js';
+import * as telaCera from './telas/cera.js';
 import { DESENHOS } from './pintar-desenhos.js';
 import { retrato } from './personagem.js';
 import { ROSTOS } from './menina-arte.js';
@@ -184,6 +185,7 @@ const JOGOS = [
 const deTela = (tela) => ({ ...tela.INFO, tela, icone: tela.ICONE, ...(tela.resumo ? { resumo: tela.resumo } : {}) });
 JOGOS.splice(JOGOS.findIndex((j) => j.id === 'velha') + 1, 0, ...[telaDomino, telaMancala, telaBatalha, telaCastelos, telaCores].map(deTela));
 JOGOS.push(...[telaMemoria, telaQuebra, telaCacapalavras, telaForca, telaNumeros, telaLabirinto, telaPescaria, telaBichinho, telaDetetive, telaVoo].map(deTela));
+JOGOS.push(deTela(telaCera));
 for (const j of JOGOS) j.icone ??= ICONES[j.id];
 
 let sairDaTela = null;
