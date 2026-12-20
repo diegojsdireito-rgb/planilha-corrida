@@ -35,6 +35,7 @@ import * as telaNumeros from './telas/numeros.js';
 import * as telaDoramas from './telas/doramas.js';
 import * as telaCera from './telas/cera.js';
 import * as telaSlime from './telas/slime.js';
+import * as telaSalao from './telas/salao.js';
 import { DESENHOS } from './pintar-desenhos.js';
 import { retrato } from './personagem.js';
 import { ROSTOS } from './menina-arte.js';
@@ -190,6 +191,7 @@ JOGOS.push(...[telaMemoria, telaQuebra, telaCacapalavras, telaForca, telaNumeros
 JOGOS.push(deTela(telaDoramas));
 JOGOS.push(deTela(telaCera));
 JOGOS.push(deTela(telaSlime));
+JOGOS.push(deTela(telaSalao));
 for (const j of JOGOS) j.icone ??= ICONES[j.id];
 
 let sairDaTela = null;
