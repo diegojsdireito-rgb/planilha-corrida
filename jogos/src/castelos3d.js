@@ -438,6 +438,71 @@ function criarGuarda(lado, balao) {
   return { grupo: g, corpo, escudo, pes, aviso, lado, estado: 'passeando', t: 0, alvoX: 0, dir: 1, fase: Math.random() * 10 };
 }
 
+// O rei de cada castelo, montado no seu cavalo, passeia na frente do castelo. Quando uma bola cai perto,
+// o cavalo empina e o rei segura a coroa. Ele fica fora da faixa do tiro (não atrapalha a física).
+function criarRei(lado) {
+  const c = CORES[lado];
+  const g = new THREE.Group();
+  const pivo = new THREE.Group(); pivo.position.z = -0.5; g.add(pivo); // gira nas patas de trás para empinar
+  const cav = new THREE.Group(); cav.position.z = 0.5; pivo.add(cav);
+  const pelo = toonFixo(lado === 'voce' ? '#f4f1ea' : '#9a6a44'); const crina = toonFixo(lado === 'voce' ? '#d9d2c4' : '#4a2f1e');
+  const casco = toonFixo('#3a2a20');
+  const add = (pai, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz); m.castShadow = true; pai.add(m); return m; };
+  // cavalo
+  add(cav, new THREE.CapsuleGeometry(0.26, 0.62, 6, 14), pelo, 0, 0.82, 0, Math.PI / 2, 0, 0, 1, 1, 0.95);
+  add(cav, new THREE.CapsuleGeometry(0.13, 0.36, 4, 10), pelo, 0, 1.16, 0.46, -0.75);
+  add(cav, new THREE.CapsuleGeometry(0.12, 0.24, 4, 10), pelo, 0, 1.36, 0.66, -1.95);
+  add(cav, new THREE.SphereGeometry(0.1, 10, 8), toonFixo(lado === 'voce' ? '#f1c9c4' : '#7a5236'), 0, 1.29, 0.84, 0, 0, 0, 1, 0.8, 1);
+  for (const x of [-0.07, 0.07]) {
+    add(cav, new THREE.ConeGeometry(0.04, 0.12, 6), pelo, x, 1.55, 0.6, -0.3);
+    add(cav, new THREE.SphereGeometry(0.03, 8, 6), toonFixo('#2b2230'), x * 1.45, 1.42, 0.72);
+  }
+  add(cav, new THREE.BoxGeometry(0.06, 0.12, 0.42), crina, 0, 1.32, 0.42, -0.75);
+  const cauda = new THREE.Group(); cauda.position.set(0, 0.95, -0.55); cav.add(cauda);
+  add(cauda, new THREE.CapsuleGeometry(0.06, 0.38, 4, 8), crina, 0, -0.2, -0.08, 0.4);
+  const pernaG = new THREE.CylinderGeometry(0.06, 0.05, 0.6, 8); const cascoG = new THREE.CylinderGeometry(0.065, 0.07, 0.08, 8);
+  const pernas = [];
+  for (const [x, z] of [[-0.13, 0.32], [0.13, 0.32], [-0.13, -0.34], [0.13, -0.34]]) {
+    const pe = new THREE.Group(); pe.position.set(x, 0.66, z); cav.add(pe);
+    add(pe, pernaG, pelo, 0, -0.3, 0); add(pe, cascoG, casco, 0, -0.62, 0);
+    pernas.push(pe);
+  }
+  // manta e sela com as cores do castelo
+  add(cav, new THREE.BoxGeometry(0.58, 0.04, 0.6), toonFixo(c.almofada), 0, 1.07, -0.02);
+  add(cav, new THREE.BoxGeometry(0.6, 0.18, 0.04), toonFixo(c.almofada), 0, 0.98, 0.28);
+  add(cav, new THREE.BoxGeometry(0.6, 0.18, 0.04), toonFixo(c.almofada), 0, 0.98, -0.32);
+  add(cav, new THREE.SphereGeometry(0.05, 8, 6), toonFixo('#ffe27a'), 0.3, 0.98, 0);
+  add(cav, new THREE.SphereGeometry(0.05, 8, 6), toonFixo('#ffe27a'), -0.3, 0.98, 0);
+  // o rei
+  const rei = new THREE.Group(); rei.position.set(0, 1.1, -0.02); cav.add(rei);
+  add(rei, new THREE.CapsuleGeometry(0.17, 0.22, 4, 10), toonFixo(c.telhado), 0, 0.3, 0);
+  add(rei, new THREE.CylinderGeometry(0.19, 0.19, 0.05, 12), toonFixo('#ffe27a'), 0, 0.2, 0);
+  for (const x of [-0.16, 0.16]) add(rei, new THREE.CapsuleGeometry(0.06, 0.2, 4, 8), toonFixo(c.telhado), x, 0.02, 0.1, 1.3);
+  add(rei, new THREE.BoxGeometry(0.42, 0.5, 0.04), toonFixo('#d9304a'), 0, 0.28, -0.16, 0.12);
+  add(rei, new THREE.SphereGeometry(0.17, 14, 10), toonFixo('#ffd6b0'), 0, 0.66, 0.02);
+  add(rei, new THREE.SphereGeometry(0.13, 12, 8), toonFixo('#f3f0ea'), 0, 0.56, 0.1, 0, 0, 0, 1, 0.9, 0.7); // barba
+  for (const x of [-0.06, 0.06]) {
+    add(rei, new THREE.SphereGeometry(0.028, 8, 6), toonFixo('#2b2230'), x, 0.7, 0.17);
+    add(rei, new THREE.SphereGeometry(0.03, 8, 6), toonFixo('#ff9db4'), x * 1.7, 0.64, 0.14, 0, 0, 0, 1, 1, 0.4);
+  }
+  const braco = new THREE.Group(); braco.position.set(0.2, 0.42, 0); rei.add(braco); // o braço que acena
+  add(braco, new THREE.CapsuleGeometry(0.055, 0.22, 4, 8), toonFixo(c.telhado), 0, -0.13, 0.03);
+  add(braco, new THREE.SphereGeometry(0.06, 8, 6), toonFixo('#ffd6b0'), 0, -0.28, 0.04);
+  add(rei, new THREE.CapsuleGeometry(0.055, 0.22, 4, 8), toonFixo(c.telhado), -0.2, 0.3, 0.08, 0.9);
+  const coroa = new THREE.Group(); coroa.position.y = 0.8; rei.add(coroa);
+  const ouro = toonFixo('#ffcf3a', { emissive: '#ffb000', emissiveIntensity: 0.25 });
+  add(coroa, new THREE.CylinderGeometry(0.13, 0.12, 0.09, 14, 1, true), ouro, 0, 0, 0);
+  for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; add(coroa, new THREE.ConeGeometry(0.035, 0.09, 6), ouro, Math.cos(a) * 0.12, 0.08, Math.sin(a) * 0.12); }
+  add(coroa, new THREE.SphereGeometry(0.03, 8, 6), toonFixo(c.bandeira), 0, 0, 0.13);
+  // junta as peças paradas em poucos desenhos
+  for (const pe of pernas) fundir(pe, malhasDe(pe));
+  fundir(cauda, malhasDe(cauda)); fundir(braco, malhasDe(braco)); fundir(coroa, malhasDe(coroa));
+  fundir(rei, malhasDe(rei).filter((m) => m.parent === rei));
+  fundir(cav, malhasDe(cav).filter((m) => m.parent === cav));
+  g.scale.setScalar(1.7);
+  return { grupo: g, pivo, cav, pernas, cauda, braco, coroa, lado, fase: Math.random() * 10, empina: 0, x: 0, alvoX: 0, espera: 1 };
+}
+
 // ---------- Mundo ----------
 export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false } = {}) {
   let renderer;
@@ -771,6 +836,20 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
       }
     }
 
+    // o rei a cavalo, na frente de cada castelo
+    const reis = [];
+    for (const lado of ['voce', 'robo']) {
+      const r = criarRei(lado);
+      const med = cs.medidasDoCastelo(castelos[lado]);
+      const ua = Math.max(med.u0 + 1, med.u1 - 3.2); const ub = med.u1 - 0.4;
+      r.min = Math.min(cs.xDe(lado, ua), cs.xDe(lado, ub)); r.max = Math.max(cs.xDe(lado, ua), cs.xDe(lado, ub));
+      r.x = r.alvoX = (r.min + r.max) / 2; r.z = med.z1 + 2.4; r.dir = cs.direcaoDe(lado);
+      r.grupo.position.set(r.x, cs.alturaDoChao(T, r.x), r.z);
+      r.grupo.rotation.y = r.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+      cena.add(r.grupo);
+      reis.push(r);
+    }
+
     // neve caindo
     let neve = null;
     if (C.neve) {
@@ -783,7 +862,7 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
       cena.add(neve);
     }
 
-    p = { world, castelos, corpos, mBlocos, mCones, enfeites, coroas, canhoes, guardas, decor, neve, agua, T, hV, altoMax, ref: (T.base.voce + T.base.robo) / 2, bolas: [], vento: 0, acum: 0, cenario, passos: 0, ultimoSom: 0, ultimoDesmorona: 0, removidos: 0, impactos: 0 };
+    p = { world, castelos, corpos, mBlocos, mCones, enfeites, coroas, canhoes, guardas, reis, decor, neve, agua, T, hV, altoMax, ref: (T.base.voce + T.base.robo) / 2, bolas: [], vento: 0, acum: 0, cenario, passos: 0, ultimoSom: 0, ultimoDesmorona: 0, removidos: 0, impactos: 0 };
     sincronizar(true);
     enquadrar();
     cam.alvo.copy(geral.alvo); cam.dist = geral.dist; cam.alvoQuer.copy(geral.alvo); cam.distQuer = geral.dist; cam.modo = 'geral';
@@ -1050,6 +1129,7 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
       descartar(p.canhoes[lado].grupo); cena.remove(p.canhoes[lado].grupo);
     }
     for (const g of p.guardas) { descartar(g.grupo); cena.remove(g.grupo); }
+    for (const r of p.reis) { descartar(r.grupo); cena.remove(r.grupo); }
     for (const b of p.bolas) { cena.remove(b.mesh); }
     if (p.neve) { p.neve.geometry.dispose(); p.neve.material.map?.dispose(); p.neve.material.dispose(); cena.remove(p.neve); }
     if (cena.background?.dispose) cena.background.dispose();
@@ -1435,6 +1515,45 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
       g.aviso.visible = true;
     }
     if (p.guardas.some((g) => g.lado === lado)) setTimeout(() => som('esconder'), 120);
+    for (const r of p.reis) if (r.lado === lado) r.empina = 1.3;
+  }
+
+  function animarReis(dt) {
+    for (const r of p.reis) {
+      r.fase += dt;
+      let andando = false;
+      if (r.empina > 0) {
+        r.empina -= dt;
+        const k = Math.sin(Math.min(1, (1.3 - r.empina) / 1.3) * Math.PI);
+        r.pivo.rotation.x = -0.6 * k;
+        r.pernas[0].rotation.x = r.pernas[1].rotation.x = -1.1 * k + Math.sin(r.fase * 14) * 0.3 * k;
+        r.braco.rotation.x = -2.6 * k; // segura a coroa
+        r.coroa.position.y = 0.8 + Math.abs(Math.sin(r.fase * 12)) * 0.06 * k;
+      } else {
+        r.pivo.rotation.x *= Math.max(0, 1 - dt * 6);
+        r.coroa.position.y = 0.8;
+        r.espera -= dt;
+        if (r.espera <= 0 && Math.abs(r.alvoX - r.x) < 0.05) { r.alvoX = r.min + Math.random() * (r.max - r.min); r.espera = 2 + Math.random() * 3; }
+        andando = !reduzirMovimento && r.espera <= 0 && Math.abs(r.alvoX - r.x) > 0.05;
+        if (andando) {
+          const d = Math.sign(r.alvoX - r.x);
+          r.x += d * Math.min(Math.abs(r.alvoX - r.x), 1.1 * dt);
+          const quer = d > 0 ? Math.PI / 2 : -Math.PI / 2;
+          r.grupo.rotation.y += (quer - r.grupo.rotation.y) * Math.min(1, dt * 6);
+        } else {
+          const quer = r.dir > 0 ? Math.PI / 2 : -Math.PI / 2; // parado, olha para o castelo inimigo
+          r.grupo.rotation.y += (quer - r.grupo.rotation.y) * Math.min(1, dt * 3);
+        }
+        const trote = andando ? Math.sin(r.fase * 11) : 0;
+        r.pernas.forEach((pe, k) => { pe.rotation.x = trote * 0.55 * (k === 0 || k === 3 ? 1 : -1); });
+        const acena = !andando && Math.sin(r.fase * 0.45) > 0.6; // de vez em quando o rei acena
+        const querBraco = acena ? -2.4 + Math.sin(r.fase * 9) * 0.3 : -0.3;
+        r.braco.rotation.x += (querBraco - r.braco.rotation.x) * Math.min(1, dt * 8);
+        r.cav.position.y = Math.abs(trote) * 0.07 + Math.sin(r.fase * 2) * 0.008;
+      }
+      r.cauda.rotation.y = Math.sin(r.fase * 3.1) * 0.35;
+      r.grupo.position.set(r.x, chaoEm(r.x), r.z);
+    }
   }
 
   function animarGuardas(dt) {
@@ -1517,6 +1636,7 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
       p.bolas = p.bolas.filter((b) => b.viva);
       animarParticulas(dt);
       animarGuardas(dt);
+      animarReis(dt);
       animarCanhoes(dt);
       if (!reduzirMovimento) { matEstandarte.userData.tempo.value = tempo; matFlamula.userData.tempo.value = tempo; }
       if (p.decor.userData.nuvem) posicionarNuvens(p.decor.userData.nuvem, tempo);
