@@ -54,6 +54,11 @@
 .dr-contas { display: flex; justify-content: space-around; gap: 6px; font-size: 14px; flex-wrap: wrap; }
 
 .dr-menu { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.dr-menu .dr-modo-treino { grid-column: 1 / -1; } /* sem buraco ao lado do Treino */
+.dr-moeda { width: 1.1em; height: 1.1em; vertical-align: -0.18em; display: inline-block; }
+.dr-cal { display: inline-flex; flex-direction: column; align-items: center; width: 1.25em; border-radius: .18em; overflow: hidden; background: #fff; box-shadow: 0 1px 2px rgba(0,0,0,.25); line-height: 1; font-style: normal; }
+.dr-cal i { display: block; width: 100%; background: #e8455a; color: #fff; font-size: .3em; font-weight: 800; font-style: normal; padding: .12em 0 .08em; letter-spacing: .02em; }
+.dr-cal b { display: block; color: #2b2230; font-size: .62em; font-weight: 800; padding: .06em 0 .1em; }
 .dr-modo {
   display: flex; flex-direction: column; align-items: center; gap: 1px; padding: 12px 8px 11px; border: 0; border-radius: 20px; color: #fff !important; text-align: center;
   box-shadow: 0 4px 0 rgba(0, 0, 0, .16), var(--sombra); transition: transform .1s;
@@ -276,6 +281,7 @@
 @media (min-width: 700px) {
   .dr-menu { grid-template-columns: repeat(3, 1fr); }
   .dr-modo-ep { grid-column: 1 / -1; }
+  .dr-menu .dr-modo-treino { grid-column: auto / span 2; }
   .dr-cats, .dr-grade-conq { grid-template-columns: repeat(3, 1fr); }
   .dr-grade-fig { grid-template-columns: repeat(4, 1fr); }
   .dr-opcoes { grid-template-columns: 1fr 1fr; }
@@ -283,3 +289,4 @@
 @media (prefers-reduced-motion: reduce) {
   .dr *, .dr *::before { animation: none !important; transition: none !important; }
 }
+.acoes[hidden] { display: none; } /* o Quiz esconde o botão do app no menu dele */
