@@ -445,60 +445,91 @@ function criarRei(lado) {
   const g = new THREE.Group();
   const pivo = new THREE.Group(); pivo.position.z = -0.5; g.add(pivo); // gira nas patas de trás para empinar
   const cav = new THREE.Group(); cav.position.z = 0.5; pivo.add(cav);
-  const pelo = toonFixo(lado === 'voce' ? '#f4f1ea' : '#9a6a44'); const crina = toonFixo(lado === 'voce' ? '#d9d2c4' : '#4a2f1e');
-  const casco = toonFixo('#3a2a20');
+  const branco = lado === 'voce';
+  const pelo = toonFixo(branco ? '#fbf7f0' : '#b07a4f'); const pelo2 = toonFixo(branco ? '#efe6d8' : '#9a6741');
+  const crina = toonFixo(branco ? '#ffc6dc' : '#5a3826'); const focinho = toonFixo(branco ? '#ffd9d6' : '#8a5a3a');
+  const casco = toonFixo('#5b4636'); const preto = toonFixo('#2b2230'); const brilhoM = toonFixo('#ffffff');
+  const ouro = toonFixo('#ffcf3a', { emissive: '#ffb000', emissiveIntensity: 0.25 });
+  const esf = (r, a = 20, b = 14) => new THREE.SphereGeometry(r, a, b);
   const add = (pai, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.scale.set(sx, sy, sz); m.castShadow = true; pai.add(m); return m; };
-  // cavalo
-  add(cav, new THREE.CapsuleGeometry(0.26, 0.62, 6, 14), pelo, 0, 0.82, 0, Math.PI / 2, 0, 0, 1, 1, 0.95);
-  add(cav, new THREE.CapsuleGeometry(0.13, 0.36, 4, 10), pelo, 0, 1.16, 0.46, -0.75);
-  add(cav, new THREE.CapsuleGeometry(0.12, 0.24, 4, 10), pelo, 0, 1.36, 0.66, -1.95);
-  add(cav, new THREE.SphereGeometry(0.1, 10, 8), toonFixo(lado === 'voce' ? '#f1c9c4' : '#7a5236'), 0, 1.29, 0.84, 0, 0, 0, 1, 0.8, 1);
-  for (const x of [-0.07, 0.07]) {
-    add(cav, new THREE.ConeGeometry(0.04, 0.12, 6), pelo, x, 1.55, 0.6, -0.3);
-    add(cav, new THREE.SphereGeometry(0.03, 8, 6), toonFixo('#2b2230'), x * 1.45, 1.42, 0.72);
+  // ---- cavalo: corpo redondinho, pescoço curvo, cabeça grande e fofa ----
+  add(cav, esf(0.3, 24, 16), pelo, 0, 0.72, 0, 0, 0, 0, 0.95, 0.92, 1.5); // barriga
+  add(cav, esf(0.27, 20, 14), pelo, 0, 0.75, -0.3, 0, 0, 0, 1, 0.95, 1); // anca
+  add(cav, esf(0.26, 20, 14), pelo, 0, 0.77, 0.3); // peito
+  const pescoco = new THREE.CatmullRomCurve3([new THREE.Vector3(0, 0.82, 0.36), new THREE.Vector3(0, 1.0, 0.48), new THREE.Vector3(0, 1.14, 0.56)]);
+  add(cav, new THREE.TubeGeometry(pescoco, 12, 0.15, 14), pelo, 0, 0, 0);
+  add(cav, esf(0.23, 22, 16), pelo, 0, 1.26, 0.62, 0, 0, 0, 0.88, 0.92, 1); // cabeça
+  add(cav, esf(0.15, 20, 14), focinho, 0, 1.16, 0.82, 0, 0, 0, 0.95, 0.8, 1); // focinho
+  for (const x of [-0.05, 0.05]) add(cav, esf(0.022, 8, 6), preto, x, 1.18, 0.96); // narinas
+  for (const x of [-1, 1]) {
+    add(cav, esf(0.05, 12, 10), preto, x * 0.13, 1.31, 0.75, 0, 0, 0, 0.8, 1.1, 0.8); // olhos grandes
+    add(cav, esf(0.016, 6, 4), brilhoM, x * 0.135 + 0.01, 1.335, 0.79);
+    add(cav, esf(0.035, 8, 6), toonFixo('#ffa8c0'), x * 0.15, 1.2, 0.77, 0, 0, 0, 1, 0.7, 0.5); // bochecha
+    add(cav, new THREE.ConeGeometry(0.055, 0.12, 10), pelo, x * 0.1, 1.46, 0.56, -0.25, 0, x * 0.35); // orelhas
+    add(cav, new THREE.ConeGeometry(0.03, 0.07, 8), crina, x * 0.1, 1.455, 0.575, -0.25, 0, x * 0.35);
   }
-  add(cav, new THREE.BoxGeometry(0.06, 0.12, 0.42), crina, 0, 1.32, 0.42, -0.75);
-  const cauda = new THREE.Group(); cauda.position.set(0, 0.95, -0.55); cav.add(cauda);
-  add(cauda, new THREE.CapsuleGeometry(0.06, 0.38, 4, 8), crina, 0, -0.2, -0.08, 0.4);
-  const pernaG = new THREE.CylinderGeometry(0.06, 0.05, 0.6, 8); const cascoG = new THREE.CylinderGeometry(0.065, 0.07, 0.08, 8);
+  // crina em cachinhos ao longo do pescoço e um topete
+  for (let k = 0; k <= 6; k++) { const q = pescoco.getPoint(0.05 + k * 0.15); add(cav, esf(0.085 - k * 0.003, 12, 10), crina, 0, q.y + 0.11, q.z - 0.08); }
+  add(cav, esf(0.075, 12, 10), crina, 0.03, 1.45, 0.7, 0, 0, 0.3, 1.2, 0.8, 1.1); // topete
+  add(cav, esf(0.06, 12, 10), crina, -0.04, 1.43, 0.74, 0, 0, -0.3, 1.1, 0.8, 1);
+  const cauda = new THREE.Group(); cauda.position.set(0, 0.86, -0.6); cav.add(cauda);
+  for (let k = 0; k < 4; k++) add(cauda, esf(0.08 - k * 0.008, 12, 10), crina, 0, -0.06 - k * 0.11, -0.05 - k * 0.04);
   const pernas = [];
-  for (const [x, z] of [[-0.13, 0.32], [0.13, 0.32], [-0.13, -0.34], [0.13, -0.34]]) {
-    const pe = new THREE.Group(); pe.position.set(x, 0.66, z); cav.add(pe);
-    add(pe, pernaG, pelo, 0, -0.3, 0); add(pe, cascoG, casco, 0, -0.62, 0);
+  for (const [x, z] of [[-0.14, 0.3], [0.14, 0.3], [-0.14, -0.34], [0.14, -0.34]]) {
+    const pe = new THREE.Group(); pe.position.set(x, 0.6, z); cav.add(pe);
+    add(pe, new THREE.CapsuleGeometry(0.085, 0.18, 6, 12), pelo, 0, -0.14, 0);
+    add(pe, new THREE.CapsuleGeometry(0.07, 0.14, 6, 12), pelo2, 0, -0.35, 0);
+    add(pe, new THREE.CylinderGeometry(0.08, 0.095, 0.09, 14), casco, 0, -0.52, 0.01);
     pernas.push(pe);
   }
-  // manta e sela com as cores do castelo
-  add(cav, new THREE.BoxGeometry(0.58, 0.04, 0.6), toonFixo(c.almofada), 0, 1.07, -0.02);
-  add(cav, new THREE.BoxGeometry(0.6, 0.18, 0.04), toonFixo(c.almofada), 0, 0.98, 0.28);
-  add(cav, new THREE.BoxGeometry(0.6, 0.18, 0.04), toonFixo(c.almofada), 0, 0.98, -0.32);
-  add(cav, new THREE.SphereGeometry(0.05, 8, 6), toonFixo('#ffe27a'), 0.3, 0.98, 0);
-  add(cav, new THREE.SphereGeometry(0.05, 8, 6), toonFixo('#ffe27a'), -0.3, 0.98, 0);
-  // o rei
-  const rei = new THREE.Group(); rei.position.set(0, 1.1, -0.02); cav.add(rei);
-  add(rei, new THREE.CapsuleGeometry(0.17, 0.22, 4, 10), toonFixo(c.telhado), 0, 0.3, 0);
-  add(rei, new THREE.CylinderGeometry(0.19, 0.19, 0.05, 12), toonFixo('#ffe27a'), 0, 0.2, 0);
-  for (const x of [-0.16, 0.16]) add(rei, new THREE.CapsuleGeometry(0.06, 0.2, 4, 8), toonFixo(c.telhado), x, 0.02, 0.1, 1.3);
-  add(rei, new THREE.BoxGeometry(0.42, 0.5, 0.04), toonFixo('#d9304a'), 0, 0.28, -0.16, 0.12);
-  add(rei, new THREE.SphereGeometry(0.17, 14, 10), toonFixo('#ffd6b0'), 0, 0.66, 0.02);
-  add(rei, new THREE.SphereGeometry(0.13, 12, 8), toonFixo('#f3f0ea'), 0, 0.56, 0.1, 0, 0, 0, 1, 0.9, 0.7); // barba
-  for (const x of [-0.06, 0.06]) {
-    add(rei, new THREE.SphereGeometry(0.028, 8, 6), toonFixo('#2b2230'), x, 0.7, 0.17);
-    add(rei, new THREE.SphereGeometry(0.03, 8, 6), toonFixo('#ff9db4'), x * 1.7, 0.64, 0.14, 0, 0, 0, 1, 1, 0.4);
+  // manta arredondada e sela nas cores do castelo, com franja dourada
+  const manta = new THREE.Group(); manta.position.set(0, 0.73, -0.02); manta.scale.set(1.02, 0.98, 1.08); cav.add(manta);
+  const th = 1.3; const R = 0.31;
+  add(manta, new THREE.SphereGeometry(R, 28, 10, 0, Math.PI * 2, 0, th), toonFixo(c.almofada), 0, 0, 0, 0, 0, 0, 0.95, 0.92, 1.5);
+  add(manta, new THREE.TorusGeometry(R * Math.sin(th), 0.022, 8, 32), ouro, 0, R * Math.cos(th) * 0.92, 0, Math.PI / 2, 0, 0, 0.95, 1.5, 1);
+  add(cav, esf(0.19, 18, 12), toonFixo('#8a5a3a'), 0, 1.0, -0.04, 0, 0, 0, 1.1, 0.3, 1.25); // sela
+  // ---- rei: fofinho, cabeça grande, barba de nuvem, capa e coroa ----
+  const rei = new THREE.Group(); rei.position.set(0, 1.05, -0.04); cav.add(rei);
+  const roupa = toonFixo(c.telhado); const pele = toonFixo('#ffd6b0');
+  add(rei, esf(0.2, 20, 14), roupa, 0, 0.22, 0, 0, 0, 0, 1, 1.15, 0.95); // corpo
+  add(rei, new THREE.TorusGeometry(0.14, 0.04, 10, 22), toonFixo('#fffaf0'), 0, 0.43, 0, Math.PI / 2); // gola de arminho
+  for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; add(rei, esf(0.012, 6, 4), preto, Math.cos(a) * 0.15, 0.46, Math.sin(a) * 0.15); }
+  add(rei, new THREE.TorusGeometry(0.19, 0.025, 8, 22), ouro, 0, 0.16, 0, Math.PI / 2); // cinto
+  for (const x of [-0.13, 0.13]) add(rei, new THREE.CapsuleGeometry(0.06, 0.16, 6, 10), roupa, x, 0.0, 0.13, 1.4); // pernas sentadas
+  const capa = add(rei, new THREE.CylinderGeometry(0.2, 0.32, 0.55, 20, 1, true, Math.PI * 0.55, Math.PI * 0.9), toonFixo('#d9304a'), 0, 0.17, -0.02);
+  capa.material.side = THREE.DoubleSide;
+  add(rei, esf(0.2, 22, 16), pele, 0, 0.66, 0.02); // cabeça
+  for (const [x, y, z, r] of [[0, 0.53, 0.14, 0.09], [-0.09, 0.56, 0.12, 0.07], [0.09, 0.56, 0.12, 0.07], [-0.05, 0.47, 0.12, 0.07], [0.05, 0.47, 0.12, 0.07], [0, 0.43, 0.11, 0.06]]) add(rei, esf(r, 12, 10), toonFixo('#f6f3ee'), x, y, z); // barba
+  for (const x of [-1, 1]) {
+    add(rei, esf(0.05, 10, 8), toonFixo('#f6f3ee'), x * 0.06, 0.6, 0.17, 0, 0, x * 0.4, 1.3, 0.6, 0.7); // bigode
+    add(rei, esf(0.03, 10, 8), preto, x * 0.07, 0.7, 0.18, 0, 0, 0, 0.9, 1.15, 0.6); // olhos
+    add(rei, esf(0.01, 6, 4), brilhoM, x * 0.07 + 0.01, 0.712, 0.2);
+    add(rei, esf(0.035, 10, 8), toonFixo('#ff9db4'), x * 0.12, 0.63, 0.15, 0, 0, 0, 1, 0.8, 0.4);
+    add(rei, esf(0.045, 10, 8), pele, x * 0.195, 0.66, 0.02, 0, 0, 0, 0.6, 1, 0.8); // orelhas
   }
-  const braco = new THREE.Group(); braco.position.set(0.2, 0.42, 0); rei.add(braco); // o braço que acena
-  add(braco, new THREE.CapsuleGeometry(0.055, 0.22, 4, 8), toonFixo(c.telhado), 0, -0.13, 0.03);
-  add(braco, new THREE.SphereGeometry(0.06, 8, 6), toonFixo('#ffd6b0'), 0, -0.28, 0.04);
-  add(rei, new THREE.CapsuleGeometry(0.055, 0.22, 4, 8), toonFixo(c.telhado), -0.2, 0.3, 0.08, 0.9);
-  const coroa = new THREE.Group(); coroa.position.y = 0.8; rei.add(coroa);
-  const ouro = toonFixo('#ffcf3a', { emissive: '#ffb000', emissiveIntensity: 0.25 });
-  add(coroa, new THREE.CylinderGeometry(0.13, 0.12, 0.09, 14, 1, true), ouro, 0, 0, 0);
-  for (let k = 0; k < 5; k++) { const a = (k / 5) * Math.PI * 2; add(coroa, new THREE.ConeGeometry(0.035, 0.09, 6), ouro, Math.cos(a) * 0.12, 0.08, Math.sin(a) * 0.12); }
-  add(coroa, new THREE.SphereGeometry(0.03, 8, 6), toonFixo(c.bandeira), 0, 0, 0.13);
+  for (const [x, y, z, r] of [[-0.17, 0.62, -0.06, 0.07], [0.17, 0.62, -0.06, 0.07], [-0.12, 0.6, -0.14, 0.075], [0.12, 0.6, -0.14, 0.075], [0, 0.6, -0.17, 0.08]]) add(rei, esf(r, 12, 10), toonFixo('#f6f3ee'), x, y, z); // cabelo branco
+  add(rei, esf(0.035, 10, 8), toonFixo('#ffb59a'), 0, 0.65, 0.2); // nariz
+  add(rei, new THREE.TorusGeometry(0.035, 0.009, 6, 12, Math.PI), toonFixo('#c0485a'), 0, 0.585, 0.205, 0, 0, Math.PI); // sorriso
+  const braco = new THREE.Group(); braco.position.set(0.19, 0.36, 0.02); rei.add(braco); // o braço que acena
+  add(braco, new THREE.CapsuleGeometry(0.055, 0.16, 6, 10), roupa, 0, -0.1, 0.02);
+  add(braco, esf(0.055, 12, 10), pele, 0, -0.22, 0.03);
+  add(rei, new THREE.CapsuleGeometry(0.055, 0.16, 6, 10), roupa, -0.19, 0.27, 0.07, 0.9);
+  add(rei, esf(0.055, 12, 10), pele, -0.19, 0.2, 0.17);
+  const coroa = new THREE.Group(); coroa.position.y = 0.84; rei.add(coroa);
+  add(coroa, new THREE.CylinderGeometry(0.135, 0.125, 0.09, 22, 1, true), ouro, 0, 0, 0).material.side = THREE.DoubleSide;
+  add(coroa, new THREE.CylinderGeometry(0.12, 0.12, 0.03, 18), toonFixo('#d9304a'), 0, -0.01, 0);
+  for (let k = 0; k < 5; k++) {
+    const a = (k / 5) * Math.PI * 2;
+    add(coroa, new THREE.ConeGeometry(0.035, 0.09, 10), ouro, Math.cos(a) * 0.125, 0.085, Math.sin(a) * 0.125);
+    add(coroa, esf(0.02, 8, 6), ouro, Math.cos(a) * 0.125, 0.135, Math.sin(a) * 0.125);
+  }
+  for (const [a, cor] of [[Math.PI / 2, c.bandeira], [Math.PI / 2 + 1.2, '#ff5c8a'], [Math.PI / 2 - 1.2, '#35d07f']]) add(coroa, esf(0.022, 10, 8), toonFixo(cor), Math.cos(a) * 0.132, 0, Math.sin(a) * 0.132);
   // junta as peças paradas em poucos desenhos
   for (const pe of pernas) fundir(pe, malhasDe(pe));
-  fundir(cauda, malhasDe(cauda)); fundir(braco, malhasDe(braco)); fundir(coroa, malhasDe(coroa));
-  fundir(rei, malhasDe(rei).filter((m) => m.parent === rei));
-  fundir(cav, malhasDe(cav).filter((m) => m.parent === cav));
+  fundir(cauda, malhasDe(cauda)); fundir(braco, malhasDe(braco)); fundir(coroa, malhasDe(coroa), { side: THREE.DoubleSide });
+  fundir(manta, malhasDe(manta));
+  fundir(rei, malhasDe(rei), { side: THREE.DoubleSide });
+  fundir(cav, malhasDe(cav), { side: THREE.DoubleSide });
   g.scale.setScalar(1.7);
   return { grupo: g, pivo, cav, pernas, cauda, braco, coroa, lado, fase: Math.random() * 10, empina: 0, x: 0, alvoX: 0, espera: 1 };
 }
