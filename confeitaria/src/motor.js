@@ -132,7 +132,7 @@ export function produzir(db, id, dia) {
   for (const x of p.extras || []) x.custo = est[x.insumo]?.custo || 0;
   for (const it of p.itens) {
     const c = custoProduto(db, porId(db.produtos, it.produto), juntos(db, p.produzir, it.produto) || undefined);
-    it.custo = { ingredientes: c.ingredientes, tempo: c.tempo, fixos: c.fixos + c.forno };
+    it.custo = { ingredientes: c.ingredientes, tempo: c.tempo, fixos: c.fixos + c.forno, ...((c.semPreco.length || c.semForno.length || !porId(db.produtos, it.produto).receita.length) && { falta: true }) };
   }
   for (const k in gasto) db.movs.push({ id: novoId(), data: dia, insumo: k, qtd: -gasto[k], tipo: 'producao', pedido: id });
   p.status = 'produzido';
@@ -254,6 +254,48 @@ export function ultimosMeses(db, mes, n = 6) {
   for (let k = n - 1; k >= 0; k--) { const x = iso(new Date(a, m - 1 - k, 1)).slice(0, 7); l.push({ mes: x, ...financeiro(db, x) }); }
   const i = l.findIndex((x) => x.vendas > 0);
   return l.slice(i < 0 ? -1 : i);
+}
+
+// ---------- Histórico e relatório ----------
+// Quando o pedido foi feito. Os de antes deste registro contam pelo primeiro pagamento ou pelo dia de produzir, o que vier antes.
+export const feitoEm = (p) => p.feitoEm || [...p.pagamentos.map((x) => x.data), p.produzir, p.entrega?.slice(0, 10)].filter(Boolean).sort()[0] || '';
+export const dataPedido = (p) => p.entregueEm || p.entrega.slice(0, 10);
+
+// Tudo de um mês, para o relatório: pedidos, produção, resultado e caixa.
+export function relatorio(db, mes) {
+  const f = financeiro(db, mes), no = (d) => (d || '').slice(0, 7) === mes;
+  const entregues = db.pedidos.filter((p) => p.status === 'entregue' && no(p.entregueEm)).sort((a, b) => a.entregueEm.localeCompare(b.entregueEm) || a.entrega.localeCompare(b.entrega));
+  const produzidos = db.pedidos.filter((p) => p.status !== 'aberto' && no(p.produzidoEm)), prod = {};
+  for (const i of produzidos.flatMap((p) => p.itens)) prod[i.produto] = limpa((prod[i.produto] || 0) + i.qtd);
+  const primeiro = {};
+  for (const p of db.pedidos) if (p.status === 'entregue' && p.clienteId && (!primeiro[p.clienteId] || p.entregueEm < primeiro[p.clienteId])) primeiro[p.clienteId] = p.entregueEm;
+  const cli = [...new Set(entregues.map((p) => p.clienteId).filter(Boolean))];
+  return { ...f, mes, feitos: db.pedidos.filter((p) => no(feitoEm(p))).length, produzidos: produzidos.length, entregues, clientes: cli.length, novos: cli.filter((c) => no(primeiro[c])).length,
+    medio: f.pedidos ? f.vendas / f.pedidos : 0, contas: f.mensais + f.avulsos, pagou: f.compras + f.mensais + f.avulsos,
+    producao: Object.entries(prod).map(([produto, qtd]) => ({ produto, qtd })).sort((a, b) => b.qtd - a.qtd),
+    incompletos: entregues.filter((p) => p.itens.some((i) => !i.custo || i.custo.falta)).length };
+}
+// Linhas do relatório: nome, campo, se é dinheiro e se aumentar é bom (1) ou ruim (-1).
+export const LINHAS = [
+  ['Pedidos', [['Pedidos feitos', 'feitos', 0, 1], ['Pedidos produzidos', 'produzidos', 0, 1], ['Pedidos entregues', 'pedidos', 0, 1], ['Clientes atendidos', 'clientes', 0, 1], ['Clientes novos', 'novos', 0, 1]]],
+  ['Resultado das entregas', [['Faturou', 'vendas', 1, 1], ['Valor médio por pedido', 'medio', 1, 1], ['Ingredientes e embalagens usados', 'ingredientes', 1, -1], ['Perdas', 'perdas', 1, -1], ['Contas e gastos', 'contas', 1, -1], ['Sobrou para você', 'sobra', 1, 1], ['Valor do seu tempo', 'tempo', 1, 0], ['Lucro depois de pagar seu tempo', 'lucro', 1, 1]]],
+  ['Dinheiro no caixa', [['Recebeu dos clientes', 'entrou', 1, 1], ['Pagou em compras', 'compras', 1, -1], ['Pagou em contas e gastos', 'contas', 1, -1], ['Saldo do mês', 'caixa', 1, 1]]],
+];
+// Meses com algum movimento, do atual para trás.
+export function mesesComDados(db, hoje) {
+  const d = [...db.pedidos.flatMap((p) => [feitoEm(p), p.entregueEm, ...p.pagamentos.map((x) => x.data)]), ...db.movs.map((m) => m.data), ...db.custos.map((c) => c.desde || c.data)].filter(Boolean).map((x) => x.slice(0, 7)).sort()[0] || hoje.slice(0, 7), l = [];
+  for (let [a, m] = hoje.split('-').map(Number), x; (x = `${a}-${pad(m)}`) >= d && l.length < 120;) { l.push(x); if (!--m) { m = 12; a--; } }
+  return l.length ? l : [hoje.slice(0, 7)];
+}
+
+// Com que frequência a pessoa compra, só com pedidos entregues.
+// Recorrente: 3 ou mais nos últimos 6 meses. Um pedido só: comprou uma vez. O resto é esporádico.
+export function perfilCliente(db, id, hoje) {
+  const todos = db.pedidos.filter((p) => p.clienteId === id), l = todos.filter((p) => p.status === 'entregue').sort((a, b) => a.entregueEm.localeCompare(b.entregueEm)), n = l.length;
+  const recentes = l.filter((p) => p.entregueEm > somaDias(hoje, -183)).length, dias = n > 1 ? Math.round((dataDe(l[n - 1].entregueEm) - dataDe(l[0].entregueEm)) / 864e5) : 0, q = {};
+  for (const i of l.flatMap((p) => p.itens)) q[i.produto] = (q[i.produto] || 0) + 1;
+  return { tipo: recentes >= 3 ? 'recorrente' : n > 1 ? 'esporadico' : n ? 'um' : 'nenhum', entregues: n, abertos: todos.length - n, total: l.reduce((s, p) => s + totalPedido(p), 0),
+    primeiro: l[0]?.entregueEm, ultimo: l[n - 1]?.entregueEm, cada: dias ? Math.round(dias / (n - 1)) : 0, favorito: Object.entries(q).sort((a, b) => b[1] - a[1])[0]?.[0] };
 }
 
 // Custo guardado quando o pedido foi produzido; null se ainda não foi.

@@ -58,7 +58,7 @@ export function exemplo(hoje) {
     const id = `p${n}`, dia = somaDias(hoje, d), feito = somaDias(dia, -1);
     const itens = its.map(([produto, qtd]) => ({ produto, qtd, preco: db.produtos.find((p) => p.id === produto).preco }));
     const total = itens.reduce((s, i) => s + i.qtd * i.preco, 0);
-    db.pedidos.push({ id, cliente, fone: '', entrega: `${dia}T${hora}`, produzir: feito, itens, obs: n === 6 ? 'Um deles sem castanha por cima. Escrever “Parabéns, Clara”.' : '', status: 'aberto', ...(cliente === 'Aline' && { extras: [{ insumo: 'cesta', qtd: 1 }] }), pagamentos: pago ? [{ data: d < 0 ? dia : somaDias(hoje, -1), valor: total * pago }] : [] });
+    db.pedidos.push({ id, cliente, fone: '', feitoEm: somaDias(hoje, Math.min(-1, d - 6)), entrega: `${dia}T${hora}`, produzir: feito, itens, obs: n === 6 ? 'Um deles sem castanha por cima. Escrever “Parabéns, Clara”.' : '', status: 'aberto', ...(cliente === 'Aline' && { extras: [{ insumo: 'cesta', qtd: 1 }] }), pagamentos: pago ? [{ data: d < 0 ? dia : somaDias(hoje, -1), valor: total * pago }] : [] });
     if (st !== 'aberto') produzir(db, id, feito);
     if (st === 'entregue') entregar(db, id, dia);
   });
@@ -67,7 +67,7 @@ export function exemplo(hoje) {
   [['Marta', [['bolo', 3], ['brig', 2]]], ['Escola Girassol', [['brig', 4], ['choco', 3]]], ['Seu Jorge', [['caruru', 8], ['bolo', 2]]], ['Bia', [['choco', 5], ['bolo', 4]]]].forEach(([cliente, its], n) => {
     const [a, m] = hoje.split('-').map(Number), d = iso(new Date(a, m - 5 + n, 12));
     const itens = its.map(([produto, qtd]) => ({ produto, qtd, preco: db.produtos.find((p) => p.id === produto).preco, custo: custo(produto) }));
-    db.pedidos.push({ id: `h${n}`, cliente, fone: '', entrega: `${d}T15:00`, produzir: d, produzidoEm: d, entregueEm: d, itens, obs: '', status: 'entregue', pagamentos: [{ data: d, valor: itens.reduce((s, i) => s + i.qtd * i.preco, 0) }] });
+    db.pedidos.push({ id: `h${n}`, cliente, fone: '', feitoEm: d, entrega: `${d}T15:00`, produzir: d, produzidoEm: d, entregueEm: d, itens, obs: '', status: 'entregue', pagamentos: [{ data: d, valor: itens.reduce((s, i) => s + i.qtd * i.preco, 0) }] });
   });
   const T = (id, titulo, tipo, d, hora, mais = {}) => db.tarefas.push({ id, titulo, tipo, data: somaDias(hoje, d), hora, obs: '', repetir: '', feita: false, ...mais });
   T('t1', 'Ir ao mercado', 'mercado', 1, '08:00', { cobrir: somaDias(hoje, 8), repetir: 'semanal' });

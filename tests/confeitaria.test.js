@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { numero, estoque, consumo, necessidade, produzir, entregar, reabrir, custoProduto, financeiro, aReceber, somaDias, agenda, concluirTarefa, producao, copiaTexto, lerCopia, ultimosMeses, etapasDe, minutosProduto, custoHora, custoPedido, itensDigitados, semReceita, insta, whats, juntarClientes, contatoDe } from '../confeitaria/src/motor.js';
+import { numero, estoque, consumo, necessidade, produzir, entregar, reabrir, custoProduto, financeiro, aReceber, somaDias, agenda, concluirTarefa, producao, copiaTexto, lerCopia, ultimosMeses, etapasDe, minutosProduto, custoHora, custoPedido, itensDigitados, semReceita, insta, whats, juntarClientes, contatoDe, relatorio, perfilCliente, mesesComDados, LINHAS, financeiro as fin } from '../confeitaria/src/motor.js';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { PADRAO, popups, eventos, ics, linkGoogle } from '../confeitaria/src/avisos.js';
 import { agendaDe, codigo, evento, diferenca } from '../confeitaria/src/google.js';
@@ -235,4 +235,21 @@ test('clientes: instagram e whatsapp viram endereço certo, e pedidos antigos ga
   ped('1', 'Maria'); ped('2', 'maria ', '75 98888-7777'); ped('3', 'Maria', '75 97777-6666'); ped('4', ''); juntarClientes(db); juntarClientes(db);
   assert.equal(db.clientes.length, 2); assert.equal(db.pedidos[0].clienteId, db.pedidos[1].clienteId); assert.notEqual(db.pedidos[2].clienteId, db.pedidos[0].clienteId); assert.equal(db.pedidos[3].clienteId, undefined);
   db.clientes[0].insta = 'maria'; assert.equal(contatoDe(db, db.pedidos[0]), '75 98888-7777, @maria');
+});
+
+test('relatório: mês contra mês, com os mesmos números do financeiro, e aviso de custo incompleto', () => {
+  const db = juntarClientes(exemplo('2026-12-24')), a = relatorio(db, '2026-12'), b = relatorio(db, '2026-09');
+  assert.equal(a.vendas, fin(db, '2026-12').vendas); assert.equal(a.pagou, a.compras + a.contas); assert.ok(Math.abs(a.entrou - a.pagou - a.caixa) < 1e-6);
+  assert.equal(b.pedidos, 1); assert.equal(b.produzidos, 1); assert.equal(b.novos, 1); assert.equal(a.incompletos, 0);
+  assert.equal(a.entregues.length, a.pedidos); assert.ok(LINHAS.flatMap((x) => x[1]).every((l) => Number.isFinite(a[l[1]])));
+  const m = mesesComDados(db, '2026-12-24'); assert.equal(m[0], '2026-12'); assert.ok(m.includes('2026-09')); assert.deepEqual(mesesComDados(vazio(), '2027-01-02'), ['2027-01']);
+  db.produtos[0].receita = []; const p = db.pedidos.find((x) => x.status === 'aberto' && x.itens.some((i) => i.produto === db.produtos[0].id));
+  entregar(db, p.id, '2026-12-24'); assert.equal(relatorio(db, '2026-12').incompletos, 1);
+});
+test('clientes: recorrente, esporádico e um pedido só', () => {
+  const db = vazio(); db.clientes.push({ id: 'c', nome: 'Ana', fone: '', insta: '' });
+  const ped = (d) => db.pedidos.push({ id: d, clienteId: 'c', status: 'entregue', entregueEm: d, entrega: `${d}T10:00`, itens: [{ produto: 'b', qtd: 1, preco: 50 }], pagamentos: [] }), f = () => perfilCliente(db, 'c', '2026-12-24');
+  assert.equal(f().tipo, 'nenhum'); ped('2026-01-10'); assert.equal(f().tipo, 'um'); ped('2026-10-01'); ped('2026-11-01'); assert.equal(f().tipo, 'esporadico');
+  ped('2026-12-01'); assert.equal(f().tipo, 'recorrente'); assert.equal(f().total, 200); assert.equal(f().ultimo, '2026-12-01'); assert.equal(f().cada, 108);
+  assert.equal(perfilCliente(db, 'c', '2027-12-24').tipo, 'esporadico');
 });
