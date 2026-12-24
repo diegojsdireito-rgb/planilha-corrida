@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { numero, estoque, consumo, necessidade, produzir, entregar, reabrir, custoProduto, financeiro, aReceber, somaDias, agenda, concluirTarefa, producao, copiaTexto, lerCopia, ultimosMeses } from '../confeitaria/src/motor.js';
+import { numero, estoque, consumo, necessidade, produzir, entregar, reabrir, custoProduto, financeiro, aReceber, somaDias, agenda, concluirTarefa, producao, copiaTexto, lerCopia, ultimosMeses, etapasDe } from '../confeitaria/src/motor.js';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { PADRAO, popups, eventos, ics, linkGoogle } from '../confeitaria/src/avisos.js';
 import { agendaDe, codigo, evento, diferenca } from '../confeitaria/src/google.js';
@@ -155,4 +155,15 @@ test('painel: últimos meses batem com o financeiro e começam na primeira venda
   assert.deepEqual(l.map((x) => x.mes), ['2026-08', '2026-09', '2026-10', '2026-11', '2026-12']);
   assert.equal(l.at(-1).vendas, financeiro(db, '2026-12').vendas);
   assert.deepEqual(ultimosMeses(vazio(), '2026-01').map((x) => x.mes), ['2026-01']);
+});
+
+test('etapas: custo separado fecha com o total, embalagem entra e produto antigo continua valendo', () => {
+  const db = exemplo('2026-12-24'), p = db.produtos.find((x) => x.id === 'bolo'), c = custoProduto(db, p);
+  assert.deepEqual(etapasDe(p).map((e) => e.nome), ['Massa', 'Recheio', 'Cobertura', 'Embalagem e entrega']);
+  assert.ok(Math.abs(c.etapas.reduce((s, e) => s + e.valor, 0) - c.ingredientes) < 1e-9);
+  assert.equal(c.embalagem, 4.5);
+  assert.equal(consumo(db, [{ produto: 'bolo', qtd: 2 }]).morango, 4); // recheio e cobertura somados
+  const v = base(), [e] = etapasDe(v.produtos[0]);
+  assert.deepEqual([e.nome, e.minutos, e.linhas.length], ['', 120, 2]);
+  assert.equal(lerCopia(copiaTexto(db)).produtos[0].etapas[1].preparo, p.etapas[1].preparo);
 });

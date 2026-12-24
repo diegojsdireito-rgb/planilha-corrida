@@ -1,5 +1,5 @@
 // PDF para o mural, em A4: agenda do período, ingredientes que serão gastos e receitas já multiplicadas.
-import { agenda, necessidade, producao, minutosDe, somaDias, dataDe, iso } from './motor.js';
+import { agenda, necessidade, producao, minutosDe, somaDias, dataDe, iso, etapasDe } from './motor.js';
 
 // Matiz, força da cor, tom forte (botões e destaques), nome, tom claro (faixa do topo).
 export const CORES = { rosa: [0, 1, '#b8446f', 'Rosa', '#ffd3df'], pessego: [45, 0.8, '#a8532c', 'Pêssego', '#ffdcc8'], lilas: [305, 0.85, '#8455a8', 'Lilás', '#ead8f8'], azul: [240, 0.7, '#2f70a0', 'Azul-claro', '#cfe6f8'], menta: [165, 0.6, '#2b7a5c', 'Menta', '#cdeedd'], baunilha: [80, 0.6, '#87621f', 'Baunilha', '#f8e6bf'] };
@@ -113,7 +113,11 @@ export function montarPdf(lib, db, { tipo, de, ate, partes }, fmt) {
     for (const { produto: p, qtd, receitas } of l) {
       if (y > 255) { doc.addPage('a4', 'portrait'); y = 14; }
       tabela({ startY: y, pageBreak: 'avoid', head: [[{ content: `${t(p.nome)}: fazer ${fmt.N(qtd)} ${t(p.un)}${qtd >= 2 && p.un !== 'kg' ? 's' : ''}`, styles: { fontSize: 13 } }, `1 receita (rende ${fmt.N(p.rende)})`, `Total (${fmt.N(receitas)}x)`]],
-        body: [...(p.foto ? [[{ content: '', colSpan: 3, styles: { minCellHeight: 46 } }]] : []), ...p.receita.map((x) => { const i = db.insumos.find((k) => k.id === x.insumo); return [t(i.nome), fmt.Q(x.qtd, i.un), fmt.Q(x.qtd * receitas, i.un)]; })],
+        body: [...(p.foto ? [[{ content: '', colSpan: 3, styles: { minCellHeight: 46 } }]] : []), ...etapasDe(p).flatMap((e) => [
+          ...(e.nome ? [[{ content: t(e.nome) + (e.minutos ? `  (${fmt.horas(e.minutos)} por receita)` : ''), colSpan: 3, styles: { fontStyle: 'bold', fillColor: CLARO } }]] : []),
+          ...e.linhas.map((x) => { const i = db.insumos.find((k) => k.id === x.insumo); return [t(i.nome), fmt.Q(x.qtd, i.un), fmt.Q(x.qtd * receitas, i.un)]; }),
+          ...(t(e.preparo) ? [[{ content: t(e.preparo), colSpan: 3, styles: { fontStyle: 'normal' } }]] : []),
+        ])],
         didDrawCell: (c) => { if (!p.foto || c.section !== 'body' || c.row.index || c.column.index) return; const f = doc.getImageProperties(p.foto), k = Math.min(80 / f.width, 42 / f.height); doc.addImage(p.foto, f.fileType, c.cell.x + 2, c.cell.y + (c.cell.height - f.height * k) / 2, f.width * k, f.height * k); }, columnStyles: { 1: { cellWidth: 42 }, 2: { cellWidth: 42, fontStyle: 'bold' } } });
       y = doc.lastAutoTable.finalY + 7;
     }

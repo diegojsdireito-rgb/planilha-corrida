@@ -132,18 +132,28 @@ export function fixoPorHora(db, mes = iso(new Date()).slice(0, 7)) {
 }
 
 // Custo de uma unidade vendida (um bolo, um litro, um cento).
+// Etapas da receita (massa, recheio, embalagem…). As linhas ficam todas em `receita`, cada uma com o número da sua etapa;
+// produto antigo, sem etapas, aparece como uma etapa só, sem nome.
+export function etapasDe(p) {
+  const e = Array.isArray(p.etapas) && p.etapas.length ? p.etapas : [{ nome: '', minutos: p.minutos || 0, preparo: '' }];
+  return e.map((x, n) => ({ nome: x.nome || '', minutos: x.minutos || 0, preparo: x.preparo || '', linhas: p.receita.filter((l) => (e[l.etapa] ? l.etapa : 0) === n) }));
+}
+
 export function custoProduto(db, p, est = estoque(db)) {
-  let ingredientes = 0;
+  let ingredientes = 0, embalagem = 0; // `ingredientes` é o total de materiais; `embalagem` é a parte dele que serve para entregar
   const semPreco = [];
   for (const x of p.receita) {
     const c = est[x.insumo]?.custo;
-    if (c == null) semPreco.push(x.insumo); else ingredientes += (x.qtd * c) / p.rende;
+    if (c == null) { if (!semPreco.includes(x.insumo)) semPreco.push(x.insumo); continue; }
+    ingredientes += (x.qtd * c) / p.rende;
+    if (porId(db.insumos, x.insumo)?.tipo === 'emb') embalagem += (x.qtd * c) / p.rende;
   }
   const horas = (p.minutos || 0) / 60 / p.rende;
   const tempo = horas * db.config.valorHora, fixos = horas * fixoPorHora(db);
   const total = ingredientes + tempo + fixos;
   const m = Math.min(95, Math.max(0, db.config.margem)) / 100;
-  return { ingredientes, tempo, fixos, total, lucro: p.preco - total, margem: p.preco ? (p.preco - total) / p.preco : null, sugerido: total / (1 - m), semPreco };
+  const etapas = etapasDe(p).map((e) => ({ nome: e.nome, valor: e.linhas.reduce((s, x) => s + (x.qtd * (est[x.insumo]?.custo || 0)) / p.rende, 0) }));
+  return { ingredientes, embalagem, etapas, tempo, fixos, total, lucro: p.preco - total, margem: p.preco ? (p.preco - total) / p.preco : null, sugerido: total / (1 - m), semPreco };
 }
 
 // ---------- Encontro de contas do mês ----------
@@ -248,7 +258,7 @@ export function lerCopia(texto) {
   const listas = ['insumos', 'produtos', 'pedidos', 'tarefas', 'movs', 'custos'];
   if (d?.app !== APP_ID || !d.db || !listas.every((l) => Array.isArray(d.db[l])) || !d.db.config) throw new Error('Este arquivo não é uma cópia deste app.');
   // Fora dos textos livres, só passam códigos, datas e números. Isso barra arquivo adulterado.
-  const LIVRES = ['nome', 'cliente', 'fone', 'obs', 'titulo', 'foto', 'contato', 'logo', 'pessoa'];
+  const LIVRES = ['nome', 'cliente', 'fone', 'obs', 'titulo', 'foto', 'contato', 'logo', 'pessoa', 'preparo'];
   const certo = (v, k) => (Array.isArray(v) ? v.every((x) => certo(x, k)) : v && typeof v === 'object' ? Object.entries(v).every(([n, x]) => certo(x, n)) : typeof v !== 'string' || LIVRES.includes(k) || /^[\p{L}\p{N} _:.@-]*$/u.test(v));
   if (!certo(d.db) || !d.db.insumos.every((i) => UNIDADES[i.un])) throw new Error('Este arquivo está danificado ou foi alterado.');
   for (const p of d.db.produtos) if (p.foto && !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(p.foto)) p.foto = '';
