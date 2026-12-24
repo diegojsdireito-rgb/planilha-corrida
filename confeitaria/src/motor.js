@@ -174,6 +174,14 @@ export function financeiro(db, mes) {
   return r;
 }
 
+// Resultado de cada um dos últimos meses, do mais antigo ao pedido. Os meses anteriores à primeira venda ficam de fora.
+export function ultimosMeses(db, mes, n = 6) {
+  const [a, m] = mes.split('-').map(Number), l = [];
+  for (let k = n - 1; k >= 0; k--) { const x = iso(new Date(a, m - 1 - k, 1)).slice(0, 7); l.push({ mes: x, ...financeiro(db, x) }); }
+  const i = l.findIndex((x) => x.vendas > 0);
+  return l.slice(i < 0 ? -1 : i);
+}
+
 export const aReceber = (db) => db.pedidos.map((p) => ({ p, falta: limpa(totalPedido(p) - recebido(p)) })).filter((x) => x.falta > 0.005).sort((a, b) => a.p.entrega.localeCompare(b.p.entrega));
 
 // ---------- Agenda de trabalho ----------
@@ -240,12 +248,12 @@ export function lerCopia(texto) {
   const listas = ['insumos', 'produtos', 'pedidos', 'tarefas', 'movs', 'custos'];
   if (d?.app !== APP_ID || !d.db || !listas.every((l) => Array.isArray(d.db[l])) || !d.db.config) throw new Error('Este arquivo não é uma cópia deste app.');
   // Fora dos textos livres, só passam códigos, datas e números. Isso barra arquivo adulterado.
-  const LIVRES = ['nome', 'cliente', 'fone', 'obs', 'titulo', 'foto', 'contato', 'logo'];
+  const LIVRES = ['nome', 'cliente', 'fone', 'obs', 'titulo', 'foto', 'contato', 'logo', 'pessoa'];
   const certo = (v, k) => (Array.isArray(v) ? v.every((x) => certo(x, k)) : v && typeof v === 'object' ? Object.entries(v).every(([n, x]) => certo(x, n)) : typeof v !== 'string' || LIVRES.includes(k) || /^[\p{L}\p{N} _:.@-]*$/u.test(v));
   if (!certo(d.db) || !d.db.insumos.every((i) => UNIDADES[i.un])) throw new Error('Este arquivo está danificado ou foi alterado.');
   for (const p of d.db.produtos) if (p.foto && !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(p.foto)) p.foto = '';
   // O logotipo só entra se for mesmo uma imagem embutida.
   const m = d.db.marca || {};
-  d.db.marca = { nome: String(m.nome || ''), contato: String(m.contato || ''), cor: String(m.cor || 'rosa'), logo: /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(m.logo || '') ? m.logo : '' };
+  d.db.marca = { nome: String(m.nome || ''), pessoa: String(m.pessoa || ''), contato: String(m.contato || ''), cor: String(m.cor || 'rosa'), logo: /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(m.logo || '') ? m.logo : '' };
   return d.db;
 }
