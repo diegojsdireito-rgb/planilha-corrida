@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { numero, estoque, consumo, necessidade, produzir, entregar, reabrir, custoProduto, financeiro, aReceber, somaDias, agenda, concluirTarefa, producao, copiaTexto, lerCopia, ultimosMeses, etapasDe, minutosProduto, custoHora, custoPedido, itensDigitados, semReceita } from '../confeitaria/src/motor.js';
+import { numero, estoque, consumo, necessidade, produzir, entregar, reabrir, custoProduto, financeiro, aReceber, somaDias, agenda, concluirTarefa, producao, copiaTexto, lerCopia, ultimosMeses, etapasDe, minutosProduto, custoHora, custoPedido, itensDigitados, semReceita, insta, whats, juntarClientes, contatoDe } from '../confeitaria/src/motor.js';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { PADRAO, popups, eventos, ics, linkGoogle } from '../confeitaria/src/avisos.js';
 import { agendaDe, codigo, evento, diferenca } from '../confeitaria/src/google.js';
@@ -226,4 +226,13 @@ test('receita: medida diferente é barrada quando o item já está em uso, e pre
   db.movs.push({ id: 'x', data: '2027-01-01', insumo: 'm', qtd: 1, preco: 8, tipo: 'compra' });
   assert.match(itensDigitados(db, l).erro, /Manteiga já está em unidade/); assert.equal(estoque(db).m.custo, 8);
   assert.match(itensDigitados(vazio(), [{ nome: 'Leite', qtd: 1, med: 'L' }, { nome: 'leite', qtd: 1, med: 'lata' }]).erro, /Leite/);
+});
+
+test('clientes: instagram e whatsapp viram endereço certo, e pedidos antigos ganham cadastro', () => {
+  assert.deepEqual(['@Maria.Doces', 'https://www.instagram.com/maria_1/?hl=pt', ' ', 'maria silva', 'javascript:alert(1)'].map(insta), ['maria.doces', 'maria_1', '', null, null]);
+  assert.deepEqual(['(75) 98888-7777', '075 98888-7777', '+55 75 98888-7777', '(75) 3622-1111', '', '+351 912 345 678'].map(whats), ['5575988887777', '5575988887777', '5575988887777', '', '', '351912345678']);
+  const db = vazio(), ped = (id, cliente, fone = '') => db.pedidos.push({ id, cliente, fone, itens: [] });
+  ped('1', 'Maria'); ped('2', 'maria ', '75 98888-7777'); ped('3', 'Maria', '75 97777-6666'); ped('4', ''); juntarClientes(db); juntarClientes(db);
+  assert.equal(db.clientes.length, 2); assert.equal(db.pedidos[0].clienteId, db.pedidos[1].clienteId); assert.notEqual(db.pedidos[2].clienteId, db.pedidos[0].clienteId); assert.equal(db.pedidos[3].clienteId, undefined);
+  db.clientes[0].insta = 'maria'; assert.equal(contatoDe(db, db.pedidos[0]), '75 98888-7777, @maria');
 });

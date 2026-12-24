@@ -1,5 +1,5 @@
 // PDF para o mural, em A4: agenda do período, ingredientes que serão gastos e receitas já multiplicadas.
-import { agenda, necessidade, producao, minutosDe, somaDias, dataDe, iso, etapasDe, EQUIP, semReceita } from './motor.js';
+import { agenda, necessidade, producao, minutosDe, somaDias, dataDe, iso, etapasDe, EQUIP, semReceita, contatoDe } from './motor.js';
 
 // Matiz, força da cor, tom forte (botões e destaques), nome, tom claro (faixa do topo).
 export const CORES = { rosa: [0, 1, '#b8446f', 'Rosa', '#ffd3df'], pessego: [45, 0.8, '#a8532c', 'Pêssego', '#ffdcc8'], lilas: [305, 0.85, '#8455a8', 'Lilás', '#ead8f8'], azul: [240, 0.7, '#2f70a0', 'Azul-claro', '#cfe6f8'], menta: [165, 0.6, '#2b7a5c', 'Menta', '#cdeedd'], baunilha: [80, 0.6, '#87621f', 'Baunilha', '#f8e6bf'] };
@@ -83,7 +83,7 @@ export function montarPdf(lib, db, { tipo, de, ate, partes }, fmt) {
     const vistos = dias.map((d) => ({ d, l: [
       ...d.tarefas.filter((k) => !k.feita).map((k) => [k.hora || '', 'Tarefa', t(k.titulo) + obs(k)]),
       ...d.produzir.map((p) => [p.horaProduzir || '', 'Fazer', `${itens(p)}\nPara ${t(p.cliente) || 'sem nome'}, ${curta(p.entrega.slice(0, 10))} às ${p.entrega.slice(11, 16)}. ${fmt.horas(minutosDe(db, p.itens))} de trabalho${obs(p)}`]),
-      ...d.entregar.filter((p) => p.status !== 'entregue').map((p) => [p.entrega.slice(11, 16), 'Entregar', `${t(p.cliente) || 'Sem nome'}${p.fone ? ` (${t(p.fone)})` : ''}\n${itens(p)}`]),
+      ...d.entregar.filter((p) => p.status !== 'entregue').map((p) => [p.entrega.slice(11, 16), 'Entregar', `${t(p.cliente) || 'Sem nome'}${contatoDe(db, p) ? ` (${t(contatoDe(db, p))})` : ''}\n${itens(p)}`]),
     ].sort((a, b) => (a[0] || '00').localeCompare(b[0] || '00')) })).filter((x) => x.l.length);
     if (!vistos.length) { doc.setTextColor(...TINTA); doc.text('Nada marcado neste período.', M, y + 6); }
     for (const { d, l } of vistos) {

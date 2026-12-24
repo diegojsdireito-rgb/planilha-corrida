@@ -318,6 +318,32 @@ export function producao(db, de, ate) {
   return Object.entries(r).map(([id, qtd]) => ({ produto: porId(db.produtos, id), qtd })).filter((x) => x.produto).map((x) => ({ ...x, receitas: limpa(x.qtd / x.produto.rende) }));
 }
 
+// ---------- Clientes ----------
+// Aceita "@fulana", "fulana" ou o endereço do perfil. Vazio vira ''; o que não serve vira null.
+export function insta(v) {
+  const s = String(v ?? '').trim().replace(/^(https?:\/\/)?(www\.|m\.)?instagram\.com\//i, '').replace(/[/?#].*$/, '').replace(/^@\s*/, '');
+  return !s ? '' : /^[A-Za-z0-9._]{1,30}$/.test(s) ? s.toLowerCase() : null;
+}
+// Número para o link do WhatsApp; '' se não parece celular. Sem o código do país, supõe Brasil.
+export function whats(v) {
+  const n = String(v ?? '').replace(/\D/g, '').replace(/^0+/, '');
+  return /^\s*\+(?!55)/.test(String(v ?? '')) ? n : /^[1-9]\d9\d{8}$/.test(n) ? `55${n}` : /^55[1-9]\d9\d{8}$/.test(n) ? n : '';
+}
+const igual = (a, b) => { const c = (x) => String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' '); return c(a) === c(b) && c(a) !== ''; };
+export const clientesDe = (db, nome) => db.clientes.filter((c) => igual(c.nome, nome));
+export const contatoDe = (db, p) => { const c = porId(db.clientes, p.clienteId); return [c?.fone || p.fone, c?.insta && `@${c.insta}`].filter(Boolean).join(', '); };
+// Pedidos de antes do cadastro de clientes ganham um, a partir do nome e do telefone que já tinham.
+export function juntarClientes(db) {
+  const n = (f) => String(f ?? '').replace(/\D/g, '');
+  for (const p of db.pedidos) {
+    if (!p.cliente?.trim() || porId(db.clientes, p.clienteId)) continue;
+    let c = clientesDe(db, p.cliente).find((x) => !n(p.fone) || !n(x.fone) || n(x.fone) === n(p.fone));
+    if (!c) db.clientes.push(c = { id: novoId(), nome: p.cliente.trim(), fone: '', insta: '' });
+    c.fone ||= p.fone || ''; p.clienteId = c.id;
+  }
+  return db;
+}
+
 // ---------- Cópia de segurança ----------
 export const APP_ID = 'caderno-confeitaria';
 export const copiaTexto = (db) => JSON.stringify({ app: APP_ID, criadoEm: new Date().toISOString(), db }, null, 1);
@@ -325,7 +351,7 @@ export function lerCopia(texto) {
   let d;
   try { d = JSON.parse(texto); } catch { throw new Error('Não consegui ler este arquivo. Escolha a cópia salva por este app (.json).'); }
   const listas = ['insumos', 'produtos', 'pedidos', 'tarefas', 'movs', 'custos'];
-  if (d?.app !== APP_ID || !d.db || !listas.every((l) => Array.isArray(d.db[l])) || !d.db.config) throw new Error('Este arquivo não é uma cópia deste app.');
+  if (d?.app !== APP_ID || !d.db || !listas.every((l) => Array.isArray(d.db[l])) || (d.db.clientes && !Array.isArray(d.db.clientes)) || !d.db.config) throw new Error('Este arquivo não é uma cópia deste app.');
   // Fora dos textos livres, só passam códigos, datas e números. Isso barra arquivo adulterado.
   const LIVRES = ['nome', 'cliente', 'fone', 'obs', 'titulo', 'foto', 'contato', 'logo', 'pessoa', 'preparo'];
   const certo = (v, k) => (Array.isArray(v) ? v.every((x) => certo(x, k)) : v && typeof v === 'object' ? Object.entries(v).every(([n, x]) => certo(x, n)) : typeof v !== 'string' || LIVRES.includes(k) || /^[\p{L}\p{N} _:.@-]*$/u.test(v));

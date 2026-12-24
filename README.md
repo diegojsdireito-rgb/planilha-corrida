@@ -172,6 +172,7 @@ App separado, na pasta `confeitaria/`, para quem faz bolos, doces e comidas por 
 - **Nome do negócio:** aparece no topo em letra cursiva (fonte Pacifico, licença OFL, em `confeitaria/vendor/`).
 - **Receita por etapas:** massa, recheio, cobertura, embalagem e outras, cada uma com ingredientes, minutos, modo de preparo e custo. Caixas, forminhas, bandejas e cestas são cadastradas como embalagem e entram no custo, no estoque e na lista de compras.
 - **Produção em lote:** cada etapa pode ser feita uma receita por vez ou em levas de até N unidades, número que cada pessoa define conforme o forno. O tempo, a luz e o gás contam uma vez por leva, e os pedidos do mesmo dia dividem as levas.
+- **Clientes:** nome, telefone e Instagram, preenchidos no próprio pedido e reaproveitados nos seguintes. O @ abre o perfil, e o telefone abre o WhatsApp ou a ligação.
 - **Receita antes do estoque:** o cadastro começa pelo produto. O ingrediente é digitado na receita e entra sozinho na lista de itens, sem quantidade. O estoque é opcional: um item só passa a ser descontado depois da primeira compra ou contagem.
 - **Forno e fogão:** cada etapa pode dizer quanto tempo o forno a gás, o forno elétrico ou a boca do fogão fica ligado. O custo da hora sai do preço do botijão e do consumo, ou da potência e da tarifa. A conta do gás marcada como do forno não entra duas vezes no custo.
 - **Embalagem do pedido:** cesta, bandeja ou sacola que junta vários produtos, com baixa no estoque e custo no pedido.

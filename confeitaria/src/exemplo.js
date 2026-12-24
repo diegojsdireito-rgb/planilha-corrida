@@ -1,7 +1,7 @@
 // Dados inventados, montados em volta da data de hoje, para o app abrir em uso.
 import { iso, somaDias, produzir, entregar } from './motor.js';
 
-export const vazio = () => ({ versao: 1, exemplo: false, insumos: [], produtos: [], pedidos: [], tarefas: [], movs: [], custos: [], config: { valorHora: 20, horasMes: 80, margem: 30 }, forno: { botijao: null, quilos: 13, gasForno: 0.3, gasFogao: 0.15, potencia: null, tarifa: null }, marca: { nome: '', pessoa: '', contato: '', cor: 'rosa', logo: '' } });
+export const vazio = () => ({ versao: 1, exemplo: false, insumos: [], produtos: [], clientes: [], pedidos: [], tarefas: [], movs: [], custos: [], config: { valorHora: 20, horasMes: 80, margem: 30 }, forno: { botijao: null, quilos: 13, gasForno: 0.3, gasFogao: 0.15, potencia: null, tarifa: null }, marca: { nome: '', pessoa: '', contato: '', cor: 'rosa', logo: '' } });
 
 export function exemplo(hoje) {
   const db = { ...vazio(), exemplo: true };
