@@ -2,12 +2,13 @@
 // Pedidos, estoque e logotipo não passam por aqui: ficam no localStorage do aparelho.
 // Ao mudar arquivos do app, troque a VERSAO aqui e em src/app.js.
 
-const VERSAO = 'confeitaria-v1.5';
+const VERSAO = 'confeitaria-v1.6';
 const ARQUIVOS = [
   './',
-  'icones/icone-180.png',
-  'icones/icone-192.png',
-  'icones/icone-512.png',
+  'icones/app-180.png',
+  'icones/app-192.png',
+  'icones/app-512.png',
+  'icones/app-mascara-512.png',
   'index.html',
   'manifest.webmanifest',
   'src/app.js',
