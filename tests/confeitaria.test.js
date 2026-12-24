@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { numero, estoque, consumo, necessidade, produzir, entregar, reabrir, custoProduto, financeiro, aReceber, somaDias, agenda, concluirTarefa, producao, copiaTexto, lerCopia } from '../confeitaria/src/motor.js';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { vencida, nomeArquivo } from '../confeitaria/src/copias.js';
 import { intervalo } from '../confeitaria/src/impressao.js';
 import { exemplo, vazio } from '../confeitaria/src/exemplo.js';
 
@@ -98,4 +99,14 @@ test('sem internet: todo arquivo do app está na lista e existe', () => {
   const lista = [...sw.slice(sw.indexOf('ARQUIVOS'), sw.indexOf('];')).matchAll(/'([^']+)'/g)].map((m) => m[1]);
   for (const a of lista) assert.ok(existsSync(new URL(a, raiz)), a);
   for (const a of readdirSync(new URL('src/', raiz))) assert.ok(lista.includes(`src/${a}`), a);
+});
+test('cópia automática: vence no horário marcado e compensa o que passou com o app fechado', () => {
+  const h = ['20:00', '12:00'], em = (s) => new Date(s);
+  assert.equal(vencida(h, '2026-12-24T12:01', em('2026-12-24T19:59')), false);
+  assert.equal(vencida(h, '2026-12-24T12:01', em('2026-12-24T20:00')), true);
+  assert.equal(vencida(h, '2026-12-23T20:00', em('2026-12-24T08:00')), false);
+  assert.equal(vencida(h, '2026-12-23T12:00', em('2026-12-24T08:00')), true);
+  assert.equal(vencida(h, '', em('2026-12-24T08:00')), true);
+  assert.equal(vencida([], '', em('2026-12-24T08:00')), false);
+  assert.equal(nomeArquivo('2026-12-24T20:05'), 'copia-confeitaria-2026-12-24-20h05.json');
 });

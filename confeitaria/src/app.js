@@ -1,6 +1,7 @@
 // Telas. As contas ficam em motor.js; aqui só se mostra e se recolhe o que a pessoa digita.
 import * as M from './motor.js';
 import { exemplo, vazio } from './exemplo.js';
+import * as C from './copias.js';
 import { montarPdf, intervalo, CORES } from './impressao.js';
 
 const $ = (s) => document.querySelector(s);
@@ -126,7 +127,7 @@ function telaAgenda() {
   const tarde = falta.length && falta[0].faltaEm < (prox?.data || '9');
   return `${topo}${periodo()}${filtro}
   ${falta.length ? `<div class="nota gema"><b>${falta.length > 1 ? `Faltam ${falta.length} ingredientes` : 'Falta 1 ingrediente'} para os pedidos até ${curta(ate)}.</b> O primeiro a faltar é ${h(falta[0].insumo.nome.toLowerCase())}, na produção de ${quando(falta[0].faltaEm)}${prox ? (tarde ? `, e o mercado está marcado só para ${quando(prox.data)}` : '') : ', e não há ida ao mercado marcada'}.<br><button type="button" class="b" data-a="ui" data-k="aba" data-v="comprar">Ver lista de compras</button></div>` : ''}
-  ${atr.length ? `<section class="dia"><header><h2>Ficou para trás</h2></header>${atr.join('')}</section>` : ''}
+  ${avisoCopia()}${atr.length ? `<section class="dia"><header><h2>Ficou para trás</h2></header>${atr.join('')}</section>` : ''}
   ${dias || `<div class="card"><h2>Nada marcado neste período</h2><p>Registre um pedido ou uma tarefa no botão amarelo.</p></div>`}`;
 }
 
@@ -178,7 +179,7 @@ function telaFinanceiro() {
   <div class="card"><h2>A receber: ${R(rec.reduce((s, x) => s + x.falta, 0))}</h2>${rec.length ? `<ul class="lista">${rec.map((x) => `<li><div><b>${h(x.p.cliente || 'Sem nome')}</b><small>${x.p.status === 'entregue' ? 'Já entregue' : 'Entrega'} ${quando(x.p.entrega.slice(0, 10))}</small></div><b class="num">${R(x.falta)}</b><button type="button" class="b s p" data-a="pedido" data-id="${x.p.id}">Abrir</button></li>`).join('')}</ul>` : '<p class="mute">Tudo recebido.</p>'}</div>
   <div class="card"><h2>Contas e gastos</h2><p class="mute">O que não se compra para a receita: energia, gás, internet, consertos, entregas.</p><ul class="lista">${custos.map((c) => `<li><div><b>${h(c.nome)}</b><small>${c.tipo === 'mensal' ? 'Todo mês' : `Avulso, ${curta(c.data)}`}</small></div><b class="num">${R(c.valor)}</b><button type="button" class="b s p" data-a="custo" data-id="${c.id}">Editar</button></li>`).join('')}</ul><button type="button" class="b s" data-a="custo">Adicionar conta ou gasto</button></div>
   <div class="card"><h2>Seu tempo e sua margem</h2><ul class="lista conta"><li><span>Sua hora de trabalho</span><b>${R(db.config.valorHora)}</b></li><li><span>Horas de cozinha por mês</span><b>${N(db.config.horasMes)}h</b></li><li><span>Contas por hora trabalhada</span><b>${R(M.fixoPorHora(db))}</b></li><li><span>Quanto quer que sobre da venda</span><b>${N(db.config.margem)}%</b></li></ul><button type="button" class="b s" data-a="config">Alterar</button></div></div>
-  <p class="ex">${db.exemplo ? 'Os nomes, preços e receitas mostrados são inventados.' : ''} Os dados ficam só neste aparelho. <button type="button" class="b v" data-a="zerar">${db.exemplo ? 'Começar com o caderno vazio' : 'Voltar ao exemplo'}</button></p>`;
+  <p class="ex">${db.exemplo ? 'Os nomes, preços e receitas mostrados são inventados.' : ''} Os dados ficam só neste aparelho. <button type="button" class="b v" data-a="copias">Cópia de segurança</button> <button type="button" class="b v" data-a="zerar">${db.exemplo ? 'Começar com o caderno vazio' : 'Voltar ao exemplo'}</button></p>`;
 }
 
 // ---------- Formulários ----------
@@ -219,7 +220,13 @@ const FORM = {
   marca: (f) => `<h2 id="ft">Seu negócio</h2><p class="mute">Aparece no topo do app e nas folhas impressas. Fica guardado só neste aparelho.</p>${F('nome', 'Nome da doceria', 'autocomplete="off" maxlength="60"')}${F('contato', 'Telefone ou Instagram (opcional)', 'autocomplete="off" maxlength="60"')}
     <div class="amostra">${f.d.logo ? `<img src="${h(f.d.logo)}" alt="Seu logotipo">` : ''}<label class="b s arq">${f.d.logo ? 'Trocar logotipo' : 'Escolher logotipo'}<input type="file" id="arqlogo" accept="image/*"></label>${f.d.logo ? '<button type="button" class="b v" data-a="semlogo">Tirar</button>' : ''}</div>
     <div><h3>Cor do app</h3><div class="cores" style="margin-top:8px">${Object.entries(CORES).map(([k, c]) => `<button type="button" data-a="cor" data-v="${k}" aria-pressed="${f.d.cor === k}"><i style="background:${c[4]};border:2px solid ${c[2]}"></i>${c[3]}</button>`).join('')}</div></div>${rodape('Salvar')}
-    <div><h3>Cópia de segurança</h3><p class="mute">Se o celular se perder ou os dados do navegador forem apagados, só a cópia traz tudo de volta. Guarde uma por semana fora do aparelho.</p><div class="linha" style="justify-content:start;margin-top:8px"><button type="button" class="b s" data-a="copia">Salvar cópia</button><label class="b s arq">Abrir uma cópia<input type="file" id="arqcopia" accept=".json,application/json"></label></div></div>`,
+    <button type="button" class="b s" data-a="copias">Cópia de segurança</button>`,
+  copias: (f) => { const n = cop.horas.length; return `<h2 id="ft">Cópia de segurança</h2><p>${resumoCopia()}</p>
+    <div><h3>Fazer sozinho</h3><div class="seg" role="group" aria-label="Quantas vezes por dia" style="margin-top:8px">${[[0, 'Desligado'], [1, '1 vez'], [2, '2 vezes'], [3, '3 vezes']].map(([v, t]) => `<button type="button" data-a="vezes" data-v="${v}" aria-pressed="${v === n}">${t}</button>`).join('')}</div></div>
+    ${n ? `<div class="g2">${cop.horas.map((x, k) => `<label>${n > 1 ? `${k + 1}º horário` : 'Horário'}<input type="time" id="f-h${k}" data-hora="${k}" value="${x}"></label>`).join('')}</div><p class="mute">Se o app estiver fechado no horário, a cópia sai assim que ele for aberto.</p>` : ''}
+    <div><h3>Onde guardar</h3>${C.pastaPossivel() ? `<p class="mute">${pasta ? `Pasta escolhida: <b>${h(pasta.name)}</b>. Ficam nela as ${C.GUARDA} cópias mais novas.` : 'Escolha uma pasta, e o app grava nela sozinho. Se for uma pasta do Google Drive, OneDrive ou iCloud, a cópia também fica na nuvem.'}</p><div class="linha" style="justify-content:start;margin-top:8px"><button type="button" class="b" data-a="pasta">${pasta ? 'Trocar pasta' : 'Escolher pasta'}</button>${pasta ? '<button type="button" class="b v" data-a="sempasta">Parar de usar</button>' : ''}</div>` : `<p class="mute">${noClaude ? 'Dentro do Claude não dá para gravar em pasta. No app instalado, dá no computador, pelo Chrome ou Edge.' : 'Este navegador não deixa um site gravar em pasta sozinho. No horário marcado, a Agenda mostra um aviso, e com um toque você escolhe onde salvar.'}</p>`}</div>
+    <div class="linha" style="justify-content:start"><button type="button" class="b s" data-a="copia">Salvar cópia agora</button><label class="b s arq">Abrir uma cópia<input type="file" id="arqcopia" accept=".json,application/json"></label></div>
+    ${f.d.lista?.length ? `<div><h3>Guardadas neste aparelho</h3><p class="mute">Servem para voltar atrás num engano. Se o aparelho se perder, elas se perdem junto.</p><ul class="lista">${f.d.lista.slice(0, 10).map((q) => `<li><span>${quando(q.slice(0, 10))}, ${q.slice(11)}</span><button type="button" class="b s p" data-a="voltar" data-id="${q}">Voltar para esta</button></li>`).join('')}</ul></div>` : ''}<p class="erro" id="erro" role="alert"></p><button type="button" class="b v" data-a="fechar">Fechar</button>`; },
   zerar: () => `<h2 id="ft">${db.exemplo ? 'Começar com o caderno vazio?' : 'Voltar ao exemplo?'}</h2><p>${db.exemplo ? 'Os dados de exemplo saem, e você cadastra os seus.' : 'Tudo o que você cadastrou sai da tela e entra o exemplo.'} Dá para desfazer logo em seguida.</p><div class="linha"><button type="button" class="b" data-a="zerarja">${db.exemplo ? 'Esvaziar' : 'Trocar pelo exemplo'}</button><button type="button" class="b v" data-a="fechar">Cancelar</button></div>`,
 };
 function historico(id) {
@@ -307,6 +314,31 @@ document.addEventListener('change', async (e) => {
   if (e.target.id === 'arqlogo' || e.target.id === 'arqfoto') { const logo = e.target.id === 'arqlogo'; try { const l = await lerImagem(arq, logo ? 480 : 640, logo ? 'image/png' : 'image/jpeg'); if (ui.folha === f) { f.d[logo ? 'logo' : 'foto'] = l; folha(); } } catch { $('#erro').textContent = 'Não consegui abrir essa imagem. Tente um arquivo PNG ou JPG.'; } }
   if (e.target.id === 'arqcopia') { try { const novo = M.lerCopia(await arq.text()); fechar(); mudar('Cópia aberta. Ela tomou o lugar do que estava aqui.', () => { db = { ...vazio(), ...novo }; }); } catch (x) { $('#erro').textContent = x.message; } }
 });
+
+// ---------- Cópia automática ----------
+// Preferência deste aparelho, fora do `db`: horários, última cópia interna e última fora do aparelho.
+const CHAVE_COP = 'confeitaria-copia';
+let cop = { horas: C.HORARIOS[2], ligou: false, dentro: '', fora: '' }, pasta = null, copiando = false;
+try { cop = { ...cop, ...JSON.parse(localStorage.getItem(CHAVE_COP)) }; } catch { /* usa o padrão */ }
+const guardarCop = () => { try { localStorage.setItem(CHAVE_COP, JSON.stringify(cop)); } catch { /* sem armazenamento */ } };
+const resumoCopia = () => (cop.fora ? `Última cópia fora do app: ${quando(cop.fora.slice(0, 10))}, às ${cop.fora.slice(11)}.` : 'Ainda não há cópia fora do app. Se o aparelho se perder, os dados vão junto.');
+const faltaFora = () => !db.exemplo && !noClaude && cop.ligou && C.vencida(cop.horas, cop.fora);
+const avisoCopia = () => (faltaFora() ? `<div class="nota"><b>Hora da cópia de segurança.</b> ${pasta ? `O navegador pede sua autorização para gravar na pasta ${h(pasta.name)}.` : 'Escolha onde salvar.'}<br><button type="button" class="b" data-a="copia">${pasta ? 'Autorizar e salvar' : 'Salvar agora'}</button></div>` : '');
+
+async function copiaNaHora() {
+  if (copiando || db.exemplo) return;
+  copiando = true;
+  try {
+    const agora = C.carimbo(new Date());
+    if (C.vencida(cop.horas, cop.dentro)) { await C.guardar(agora, M.copiaTexto(db)); cop.dentro = agora; guardarCop(); }
+    if (pasta && faltaFora() && await C.autorizada(pasta, false)) {
+      const q = C.carimbo(new Date());
+      await C.gravarNaPasta(pasta, q, M.copiaTexto(db)); cop.fora = q; guardarCop(); pintar(); avisar(`Cópia automática salva na pasta ${pasta.name}.`);
+    }
+  } catch { /* fica vencida: o aviso na Agenda oferece salvar */ }
+  copiando = false;
+  if (ui.aba === 'agenda' && !ui.folha && faltaFora() && !$('#tela [data-a=copia]')) pintar();
+}
 
 function abrir(tipo, d = {}, id = null) { ui.folha = { tipo, d, id }; folha(true); }
 function fechar() { ui.folha = null; folha(); }
@@ -435,7 +467,27 @@ const ACAO = {
   cor: (b) => { ui.folha.d.cor = b.dataset.v; folha(); },
   semfoto: () => { ui.folha.d.foto = ''; folha(); },
   semlogo: () => { ui.folha.d.logo = ''; folha(); },
-  copia: async () => { try { if (await guardarArquivo(`copia-confeitaria-${hoje()}.json`, M.copiaTexto(db), 'application/json')) avisar('Cópia salva.'); } catch (e) { avisar(falhou(e)); } },
+  copias: async () => { const l = await C.listar().catch(() => []); abrir('copias', { lista: l }); },
+  vezes: (b) => { cop.horas = [...C.HORARIOS[b.dataset.v]]; cop.ligou = cop.horas.length > 0; guardarCop(); folha(); copiaNaHora(); },
+  pasta: async () => {
+    let p;
+    try { p = await C.escolherPasta(); } catch (e) { if (e.name !== 'AbortError') avisar('Não consegui usar essa pasta. Escolha outra.'); return; }
+    pasta = p;
+    if (!cop.horas.length) cop.horas = [...C.HORARIOS[2]];
+    cop.ligou = true; guardarCop(); await ACAO.copia();
+  },
+  sempasta: async () => { await C.esquecerPasta().catch(() => {}); pasta = null; folha(); avisar('O app não grava mais nessa pasta. As cópias que estão nela continuam lá.'); },
+  copia: async () => {
+    const q = C.carimbo(new Date()), t = M.copiaTexto(db);
+    try {
+      if (pasta) {
+        if (!await C.autorizada(pasta, true)) { avisar('Sem a autorização, a cópia não foi salva.'); return; }
+        await C.gravarNaPasta(pasta, q, t);
+      } else if (!await guardarArquivo(C.nomeArquivo(q), t, 'application/json')) return;
+      cop.fora = q; guardarCop(); pintar(); avisar(pasta ? `Cópia salva na pasta ${pasta.name}.` : 'Cópia salva.');
+    } catch (e) { avisar(pasta ? 'Não consegui gravar nessa pasta. Confira se ela ainda existe ou escolha outra.' : falhou(e)); }
+  },
+  voltar: async (b) => { try { const novo = M.lerCopia(await C.ler(b.dataset.id)); fechar(); mudar('Dados daquele horário de volta.', () => { db = { ...vazio(), ...novo }; }); } catch (e) { $('#erro').textContent = e.message; } },
   imprimir: () => abrir('imprimir', { tipo: ui.modo === 'mes' ? 'mes' : ['0', '1'].includes(ui.per) ? 'dia' : ui.per === 'x' ? 'livre' : ui.per === '30' ? 'mes' : 'semana', ref: ui.modo === 'mes' ? ui.dia : ui.per === '7' ? hoje() : faixa()[0], fim: faixa()[1], agenda: true, ingredientes: true, receitas: false }),
   ptipo: (b) => { ui.folha.d.tipo = b.dataset.v; folha(); },
   pdf: async () => {
@@ -489,6 +541,11 @@ document.addEventListener('input', (e) => {
   }
   calcular();
 });
+document.addEventListener('change', (e) => {
+  const k = e.target.dataset.hora;
+  if (k === undefined || !e.target.value) return;
+  cop.horas[k] = e.target.value; cop.horas = [...new Set(cop.horas)].sort(); cop.ligou = true; guardarCop(); folha(); copiaNaHora();
+});
 document.addEventListener('change', (e) => { if (['de', 'ate'].includes(e.target.dataset.ui)) pintar(); });
 
 // ---------- Pintar ----------
@@ -518,3 +575,10 @@ if (hot?.ready) hot.ready(iniciar); else iniciar(hot?.data);
 
 if (!noClaude && 'serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 if (!noClaude) navigator.storage?.persist?.().catch(() => {});
+// Confere o horário a cada minuto e sempre que o app volta para a tela.
+(async () => {
+  if (C.pastaPossivel()) pasta = await C.lerPasta().catch(() => null) || null;
+  await copiaNaHora();
+  setInterval(copiaNaHora, 6e4);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) copiaNaHora(); });
+})();
