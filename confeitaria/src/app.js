@@ -2,10 +2,12 @@
 import * as M from './motor.js';
 import { exemplo, vazio } from './exemplo.js';
 import * as A from './avisos.js';
+import * as G from './google.js';
+import { CHAVE_GOOGLE } from './chave-google.js';
 import * as C from './copias.js';
 import { montarPdf, intervalo, CORES } from './impressao.js';
 
-const VERSAO = '1.3'; // a mesma de sw.js
+const VERSAO = '1.5'; // a mesma de sw.js
 const $ = (s) => document.querySelector(s);
 const h = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const hoje = () => M.iso(new Date());
@@ -33,7 +35,7 @@ let db;
 try { db = JSON.parse(localStorage.getItem(CHAVE)); } catch { /* sem armazenamento: usa o exemplo */ }
 if (!db?.insumos) db = exemplo(hoje());
 db = { ...vazio(), ...db };
-let ui = { aba: 'agenda', per: '7', de: hoje(), ate: M.somaDias(hoje(), 7), ver: 'tudo', modo: 'lista', mes: hoje().slice(0, 7), dia: hoje(), busca: '', est: 'todos', fin: hoje().slice(0, 7), folha: null };
+let ui = { aba: 'agenda', per: '7', de: hoje(), ate: M.somaDias(hoje(), 7), ver: 'tudo', modo: 'lista', mes: hoje().slice(0, 7), dia: hoje(), busca: '', est: 'todos', fin: hoje().slice(0, 7), folha: null, gasto: '', esc: 'dia' };
 let antes = null, relogio;
 
 const acha = (lista, id) => db[lista].find((x) => x.id === id);
@@ -51,7 +53,7 @@ function mudar(texto, fn) {
   salvar(); pintar(); avisar(typeof r === 'string' ? r : texto, true);
 }
 let guardou = true;
-function salvar() { try { localStorage.setItem(CHAVE, JSON.stringify(db)); guardou = true; } catch { guardou = false; } }
+function salvar() { try { localStorage.setItem(CHAVE, JSON.stringify(db)); guardou = true; } catch { guardou = false; } googleSozinho(); }
 function avisar(t, desfaz) {
   if (!guardou) t = 'Atenção: não coube no aparelho, e a última mudança não ficou guardada. Desfaça ou tire algumas fotos.';
   const a = $('#aviso');
@@ -60,10 +62,11 @@ function avisar(t, desfaz) {
 }
 
 // ---------- Período, usado na Agenda e em Comprar ----------
-const PER = [['0', 'Hoje'], ['1', 'Amanhã'], ['3', '3 dias'], ['7', '7 dias'], ['30', '30 dias'], ['x', 'Escolher datas']];
+const PER = [['0', 'Hoje'], ['1', 'Amanhã'], ['3', '3 dias'], ['7', '7 dias'], ['sem', 'Próxima semana'], ['30', '30 dias'], ['x', 'Escolher datas']];
 function faixa() {
   const t = hoje();
   if (ui.per === 'x') return ui.de <= ui.ate ? [ui.de, ui.ate] : [ui.ate, ui.de];
+  if (ui.per === 'sem') return intervalo('semana', M.somaDias(t, 7));
   return ui.per === '1' ? [M.somaDias(t, 1), M.somaDias(t, 1)] : [t, M.somaDias(t, +ui.per)];
 }
 const escolha = (nome, lista, atual) => lista.map(([v, t]) => `<button type="button" data-a="ui" data-k="${nome}" data-v="${v}" aria-pressed="${v === atual}">${t}</button>`).join('');
@@ -97,39 +100,68 @@ function blocoDia(d) {
   return `<section class="dia"><header><h2>${nome}</h2>${d.minutos && v !== 'entregas' && v !== 'tarefas' ? `<span class="mute">${horas(d.minutos)} de cozinha</span>` : ''}</header>${partes.map((x) => x[1]).join('')}</section>`;
 }
 
+// Quanto a produção do período gasta de cada ingrediente e se o estoque dá, já descontados os pedidos anteriores.
+function gastos(de, ate) {
+  const l = M.necessidade(db, de <= hoje() ? '0' : de, ate).filter((x) => x.usar > 0), f = l.filter((x) => x.comprar > 0).length;
+  const per = de === ate ? `em ${curta(de)}` : `de ${curta(de)} a ${curta(ate)}`;
+  if (!l.length) return { titulo: 'Ingredientes', nota: '', corpo: `<p class="mute">Nada para produzir ${per}.</p>` };
+  return { titulo: `Vai gastar ${per}`, nota: `<p class="nota ${f ? 'ruim' : 'ok'}">${f ? `<b>${f > 1 ? `Faltam ${f} ingredientes` : 'Falta 1 ingrediente'}.</b> Os outros estão no estoque.`.replace(l.length === f ? ' Os outros estão no estoque.' : '', '') : '<b>O estoque dá para tudo.</b>'}</p>`, corpo: `<ul class="lista">${l.sort((a, b) => !!b.comprar - !!a.comprar || a.insumo.nome.localeCompare(b.insumo.nome, 'pt-BR')).map((x) => `<li><div><b>${h(x.insumo.nome)}: ${Q(x.usar, x.insumo.un)}</b><small>Tem ${Q(x.tem, x.insumo.un)}${x.antes ? `, mas pedidos anteriores usam ${Q(x.antes, x.insumo.un)}` : ''}</small></div><span class="selo ${x.comprar ? 'ruim' : 'ok'}">${x.comprar ? `Comprar ${Q(x.comprar, x.insumo.un)}` : 'Tem'}</span></li>`).join('')}</ul><p class="mute">Conta pelo dia de produzir, não pelo de entregar.</p>` };
+}
+
 function atrasados() {
   const t = hoje();
   return [...db.pedidos.filter((p) => p.status !== 'entregue' && (p.entrega.slice(0, 10) < t || (p.status === 'aberto' && p.produzir < t))).map((p) => (p.status === 'aberto' ? liProduzir(p) : liPedido(p))), ...db.tarefas.filter((x) => !x.feita && x.data < t).map(liTarefa)];
 }
 
+const SEMANA = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'].map((x) => `<small>${x}</small>`).join('');
+const calendario = () => ['dia', 'semana', 'mes'].includes(ui.modo);
+function celulas(ini, fim, atributos) {
+  const ag = Object.fromEntries(M.agenda(db, ini, fim).map((d) => [d.data, d]));
+  let c = '';
+  for (let d = ini; d <= fim; d = M.somaDias(d, 1)) {
+    const x = ag[d], ps = x ? [x.entregar.length && 'pe', x.produzir.length && 'pp', x.tarefas.length && 'pt'].filter(Boolean) : [];
+    c += `<button type="button" class="${d === hoje() ? 'hj' : ''}" ${atributos(d)} aria-label="${dt(d)}${x ? `, ${x.entregar.length} entregas, ${x.produzir.length} produções, ${x.tarefas.length} tarefas` : ''}">${+d.slice(8)}<i>${ps.map((k) => `<span class="${k}"></span>`).join('')}</i></button>`;
+  }
+  return c;
+}
+// Um dia ou uma semana por vez, com setas para andar.
+function telaPasso(topo, filtro) {
+  const sem = ui.modo === 'semana', [de, ate] = intervalo(ui.modo, ui.dia), g = gastos(de, ate), aqui = de <= hoje() && hoje() <= ate;
+  const nome = sem ? `${curta(de)} a ${curta(ate)}` : dt(de), que = sem ? ['Semana anterior', 'Próxima semana'] : ['Dia anterior', 'Próximo dia'];
+  const dias = M.agenda(db, de, ate).map(blocoDia).join('');
+  return `${topo}<div class="card"><div class="linha passo"><button type="button" class="b s p" data-a="andar" data-v="-1" aria-label="${que[0]}">‹</button><h2 aria-live="polite">${nome}</h2><button type="button" class="b s p" data-a="andar" data-v="1" aria-label="${que[1]}">›</button></div>
+  ${sem ? `<div class="mes">${SEMANA}${celulas(de, ate, (d) => `data-a="verdia" data-v="${d}"`)}</div><p class="mute">Toque num dia para ver só ele.</p>` : ''}
+  ${aqui ? '' : `<button type="button" class="b v" data-a="andar" data-v="0">Voltar para ${sem ? 'esta semana' : 'hoje'}</button>`}</div>
+  <div class="card"><div class="linha"><h2>${g.titulo}</h2>${g.nota ? `<button type="button" class="b s p" data-a="ui" data-k="gasto" data-v="${ui.gasto ? '' : '1'}" aria-expanded="${!!ui.gasto}">${ui.gasto ? 'Esconder' : 'Ver ingredientes'}</button>` : ''}</div>${g.nota}${ui.gasto || !g.nota ? g.corpo : ''}</div>
+  ${filtro}${dias || `<div class="card"><h2>Nada marcado ${sem ? 'nesta semana' : 'neste dia'}</h2></div>`}`;
+}
+
 function telaAgenda() {
   const [de, ate] = faixa(), b = ui.busca.trim().toLowerCase();
-  const topo = `<div class="linha"><div class="seg" role="group" aria-label="Forma de ver" style="flex:1 1 220px">${escolha('modo', [['lista', 'Lista'], ['mes', 'Mês'], ['busca', 'Pedidos']], ui.modo)}</div><button type="button" class="b s" data-a="imprimir">Imprimir</button><button type="button" class="b s" data-a="avisos">Avisos</button></div>`;
+  const topo = `<div class="linha"><div class="seg" role="group" aria-label="Forma de ver" style="flex:1 1 340px">${escolha('modo', [['lista', 'Lista'], ['dia', 'Dia'], ['semana', 'Semana'], ['mes', 'Mês'], ['busca', 'Pedidos']], ui.modo)}</div><button type="button" class="b s" data-a="imprimir">Imprimir</button><button type="button" class="b s" data-a="avisos">Avisos</button></div>`;
   const filtro = `<div class="chips" role="group" aria-label="O que mostrar">${escolha('ver', [['tudo', 'Tudo'], ['producao', 'Produção'], ['entregas', 'Entregas'], ['tarefas', 'Tarefas']], ui.ver)}</div>`;
   if (ui.modo === 'busca') {
     const l = db.pedidos.filter((p) => !b || `${p.cliente} ${nomes(p)} ${p.obs}`.toLowerCase().includes(b)).sort((x, y) => y.entrega.localeCompare(x.entrega));
     return `${topo}<label>Procurar por cliente ou produto<input id="busca" type="search" data-ui="busca" value="${h(ui.busca)}"></label><div class="dia">${l.map((p) => liPedido(p).replace(/<time>.*?<\/time>/, `<time>${curta(p.entrega.slice(0, 10))}</time>`)).join('') || '<p class="mute">Nenhum pedido encontrado.</p>'}</div>`;
   }
+  if (ui.modo === 'dia' || ui.modo === 'semana') return telaPasso(topo, filtro);
   if (ui.modo === 'mes') {
     const ini = `${ui.mes}-01`, vazios = (M.dataDe(ini).getDay() + 6) % 7, fim = M.somaDias(`${outroMes(ui.mes, 1)}-01`, -1);
-    const ag = Object.fromEntries(M.agenda(db, ini, fim).map((d) => [d.data, d]));
-    let c = '<span></span>'.repeat(vazios);
-    for (let d = ini; d <= fim; d = M.somaDias(d, 1)) {
-      const x = ag[d], ps = x ? [x.entregar.length && 'pe', x.produzir.length && 'pp', x.tarefas.length && 'pt'].filter(Boolean) : [];
-      c += `<button type="button" class="${d === hoje() ? 'hj' : ''}" data-a="ui" data-k="dia" data-v="${d}" aria-pressed="${d === ui.dia}" aria-label="${dt(d)}${x ? `, ${x.entregar.length} entregas, ${x.produzir.length} produções, ${x.tarefas.length} tarefas` : ''}">${+d.slice(8)}<i>${ps.map((k) => `<span class="${k}"></span>`).join('')}</i></button>`;
-    }
-    const d = M.agenda(db, ui.dia, ui.dia)[0];
-    return `${topo}<div class="dois"><div class="card"><div class="linha"><button type="button" class="b s p" data-a="mes" data-k="mes" data-v="-1" aria-label="Mês anterior">‹</button><h2>${nomeMes(ui.mes)}</h2><button type="button" class="b s p" data-a="mes" data-k="mes" data-v="1" aria-label="Próximo mês">›</button></div><div class="mes">${['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'].map((x) => `<small>${x}</small>`).join('')}${c}</div><div class="leg"><span style="--c:#e8365a">Entrega</span><span style="--c:var(--gema)">Produção</span><span style="--c:#4a9bd4">Tarefa</span></div></div>
-    <div class="dia">${filtro}${(d && blocoDia(d)) || `<h2>${dt(ui.dia)}</h2><p class="mute">Nada marcado neste dia.</p>`}</div></div>`;
+    const c = '<span></span>'.repeat(vazios) + celulas(ini, fim, (d) => `data-a="ui" data-k="dia" data-v="${d}" aria-pressed="${d === ui.dia}"`);
+    const d = M.agenda(db, ui.dia, ui.dia)[0], g = gastos(...intervalo(ui.esc, ui.dia));
+    return `${topo}<div class="dois"><div class="card"><div class="linha"><button type="button" class="b s p" data-a="mes" data-k="mes" data-v="-1" aria-label="Mês anterior">‹</button><h2>${nomeMes(ui.mes)}</h2><button type="button" class="b s p" data-a="mes" data-k="mes" data-v="1" aria-label="Próximo mês">›</button></div><div class="mes">${SEMANA}${c}</div><div class="leg"><span style="--c:#e8365a">Entrega</span><span style="--c:var(--gema)">Produção</span><span style="--c:#4a9bd4">Tarefa</span></div></div>
+    <div class="dia">${filtro}${(d && blocoDia(d)) || `<h2>${dt(ui.dia)}</h2><p class="mute">Nada marcado neste dia.</p>`}</div>
+    <div class="card"><h2>${g.titulo}</h2><div class="seg" role="group" aria-label="Somar os ingredientes de">${escolha('esc', [['dia', 'Este dia'], ['semana', 'A semana'], ['mes', 'O mês']], ui.esc)}</div>${g.nota}${g.corpo}</div></div>`;
   }
   const dias = M.agenda(db, de, ate).map(blocoDia).join('');
   const falta = M.necessidade(db, hoje(), ate).filter((x) => x.comprar > 0);
-  const atr = atrasados();
+  const g = gastos(de, ate), atr = atrasados();
   const prox = db.tarefas.filter((t) => t.tipo === 'mercado' && !t.feita && t.data >= hoje()).sort((x, y) => x.data.localeCompare(y.data))[0];
   const tarde = falta.length && falta[0].faltaEm < (prox?.data || '9');
   return `${topo}${periodo()}${filtro}
   ${falta.length ? `<div class="nota gema"><b>${falta.length > 1 ? `Faltam ${falta.length} ingredientes` : 'Falta 1 ingrediente'} para os pedidos até ${curta(ate)}.</b> O primeiro a faltar é ${h(falta[0].insumo.nome.toLowerCase())}, na produção de ${quando(falta[0].faltaEm)}${prox ? (tarde ? `, e o mercado está marcado só para ${quando(prox.data)}` : '') : ', e não há ida ao mercado marcada'}.<br><button type="button" class="b" data-a="ui" data-k="aba" data-v="comprar">Ver lista de compras</button></div>` : ''}
-  ${avisoCopia()}${atr.length ? `<section class="dia"><header><h2>Ficou para trás</h2></header>${atr.join('')}</section>` : ''}
+  <div class="card"><div class="linha"><h2>${g.titulo}</h2><button type="button" class="b s p" data-a="ui" data-k="gasto" data-v="${ui.gasto ? '' : '1'}" aria-expanded="${!!ui.gasto}">${ui.gasto ? 'Esconder' : 'Ver ingredientes'}</button></div>${ui.gasto ? g.nota + g.corpo : ''}</div>
+  ${avisoCopia()}${avisoGoogle()}${atr.length ? `<section class="dia"><header><h2>Ficou para trás</h2></header>${atr.join('')}</section>` : ''}
   ${dias || `<div class="card"><h2>Nada marcado neste período</h2><p>Registre um pedido ou uma tarefa no botão amarelo.</p></div>`}`;
 }
 
@@ -225,6 +257,7 @@ const FORM = {
     <button type="button" class="b s" data-a="copias">Cópia de segurança</button>`,
   avisos: (f) => { const c = avs, liga = (k, t) => `<label class="check"><input type="checkbox" id="f-${k}" data-av="${k}" ${c[k] ? 'checked' : ''}>${t}</label>`, hora = (k) => `<label>Às<input type="time" id="f-${k}" data-av="${k}" value="${c[k]}"></label>`, antes = (k) => `<label>Quanto antes<select id="f-${k}" data-av="${k}">${[[0, 'Na hora'], [15, '15 minutos'], [30, '30 minutos'], [60, '1 hora'], [120, '2 horas'], [240, '4 horas'], [1440, '1 dia']].map(([v, t]) => `<option value="${v}" ${v === +c[k] ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
     return `<h2 id="ft">Avisos</h2><div><h3>Do que lembrar</h3>${liga('amanha', 'A agenda do dia seguinte')}${c.amanha ? hora('horaAmanha') : ''}${liga('tarefas', 'Tarefas e ida ao mercado')}${c.tarefas ? antes('antesTarefa') : ''}${liga('pedidos', 'Hora de produzir e de entregar')}${c.pedidos ? antes('antesPedido') : ''}${liga('estoque', 'Conferir o estoque, toda semana')}${c.estoque ? `<div class="g2"><label>Dia<select id="f-diaEstoque" data-av="diaEstoque">${A.DIAS.map((d, i) => `<option value="${i}" ${i === +c.diaEstoque ? 'selected' : ''}>${d}</option>`).join('')}</select></label>${hora('horaEstoque')}</div>` : ''}</div>
+    ${!CHAVE_GOOGLE || noClaude ? '' : `<div><h3>Google Agenda</h3>${avs.google ? `<p class="nota ok">Ligado. As agendas Pedidos e Tarefas estão na sua conta do Google.${avs.googleEm ? ` Última atualização: ${quando(avs.googleEm.slice(0, 10))}, às ${avs.googleEm.slice(11)}.` : ''}</p><div class="linha" style="justify-content:start;margin-top:8px"><button type="button" class="b" data-a="google">Atualizar agora</button><button type="button" class="b v" data-a="semgoogle">Desligar</button></div>` : '<p class="mute">O app cria duas agendas na sua conta, Pedidos e Tarefas, com alarme, e mantém as duas em dia. Ele não vê suas outras agendas. O nome do cliente e o pedido vão para o seu Google.</p><button type="button" class="b" data-a="google" style="margin-top:8px">Ligar ao Google Agenda</button>'}</div>`}
     <div><h3>Na agenda do celular</h3><p class="mute">É o jeito de receber o pop-up com o app fechado. O arquivo leva os próximos 30 dias, com alarme, e abre na agenda do iPhone, no Outlook e em outras. O Google Agenda recebe o arquivo pelo computador, em Configurações, Importar, e usa os alarmes que você deixou nele.</p><p>${f.d.mudou ? '<b>A agenda mudou desde o último envio.</b> Mande de novo.' : c.enviado ? `Último envio: ${quando(c.enviado.slice(0, 10))}, às ${c.enviado.slice(11)}.` : 'Ainda não foi enviada.'}</p><button type="button" class="b" data-a="ics" style="margin-top:8px">Mandar para a agenda</button><p class="mute" style="margin-top:8px">O que for excluído aqui precisa ser apagado também lá.</p></div>
     ${noClaude ? '' : `<div><h3>Pop-up do próprio app</h3><p class="mute">Aparece com o app aberto. O que passou nas últimas 12 horas aparece quando ele for aberto de novo.</p>${typeof Notification === 'undefined' ? '<p>Neste navegador não há pop-up. No iPhone, instale o app na Tela de Início e abra por lá.</p>' : Notification.permission === 'denied' ? '<p>Os pop-ups estão bloqueados. Libere as notificações deste app nas configurações do aparelho.</p>' : c.popup ? '<p class="nota ok">Ligado.</p><button type="button" class="b v" data-a="popup" data-v="0">Desligar</button>' : '<button type="button" class="b s" data-a="popup" data-v="1" style="margin-top:8px">Ligar pop-ups</button>'}</div>`}
     <button type="button" class="b v" data-a="fechar">Fechar</button>`; },
@@ -334,6 +367,32 @@ function noGoogle(id, dia) {
   const c = dia && A.compromissos(db, avs, dia, fmt).find((x) => x.id === id);
   return c ? `<p><a class="gcal" href="${h(A.linkGoogle(c))}" target="_blank" rel="noopener">Pôr no Google Agenda</a></p>` : '';
 }
+// O que foi mandado por último ao Google: { código: [marca, início] }. Serve para saber se há mudança a enviar.
+const assina = (c) => G.marca(`${c.titulo}|${+c.inicio}|${c.dura}|${c.antes}`);
+const paraGoogle = () => A.eventos(db, avs, hoje(), 60, fmt);
+function googleAtrasado() {
+  if (!avs.google || !CHAVE_GOOGLE || noClaude || db.exemplo) return false;
+  const la = avs.mandado || {}, l = paraGoogle().filter((c) => !/^(amanha|estoque)-/.test(c.id)), tem = new Set(l.map((c) => c.id));
+  // Pedido marcado para longe entra sozinho quando chegar perto: só cobra o que é dos próximos 30 dias.
+  return l.some((c) => la[c.id]?.[0] !== assina(c) && c.inicio - Date.now() < 30 * 864e5) || Object.entries(la).some(([k, v]) => v[1] > Date.now() && !/^(amanha|estoque)-/.test(k) && !tem.has(k));
+}
+const avisoGoogle = () => (googleAtrasado() && !G.temPasse() ? '<div class="nota"><b>Há mudanças para mandar ao Google Agenda.</b><br><button type="button" class="b" data-a="google">Atualizar</button></div>' : '');
+let indo = false, espera;
+async function mandarGoogle(fala) {
+  if (indo) return;
+  indo = true;
+  try {
+    const l = paraGoogle();
+    db.google = await G.sincronizar(db.google || {}, db.marca.nome, l, (ids) => { db.google = { ...ids }; salvar(); });
+    avs.google = true; avs.googleEm = C.carimbo(new Date()); avs.mandado = Object.fromEntries(l.map((c) => [c.id, [assina(c), +c.inicio]])); guardarAvs();
+    if (fala) avisar('Google Agenda atualizado.');
+  } catch (e) { if (fala) avisar(e.status === 403 || e.status === 429 ? 'O Google recusou agora. Espere uns minutos e tente de novo.' : e.status === 401 ? 'A permissão do Google venceu. Toque em Atualizar de novo.' : 'Não consegui falar com o Google. Confira a internet e tente de novo.'); }
+  indo = false;
+  if (ui.folha?.tipo === 'avisos') folha(); else if (!ui.folha) pintar();
+}
+// Enquanto a permissão vale (cerca de uma hora), cada mudança vai sozinha.
+function googleSozinho() { clearTimeout(espera); if (avs.google && G.temPasse() && googleAtrasado()) espera = setTimeout(() => mandarGoogle(false), 3000); }
+
 async function mostrarPopups() {
   if (!avs.popup || db.exemplo || noClaude) return;
   const agora = new Date(), l = A.popups(db, avs, new Date(Math.max(avs.desde, agora - 432e5)), agora, fmt).filter((x) => !avs.vistos.includes(x.id));
@@ -462,14 +521,16 @@ const novoItem = () => { const p = vivos('produtos')[0]; return { produto: p?.id
 const novaLinha = () => { const i = vivos('insumos')[0]; return { insumo: i?.id || '', qtd: '', med: M.MENORES[i?.un] ? 'p' : 'g' }; };
 const ACAO = {
   ui: (b) => { ui[b.dataset.k] = b.dataset.v; if (b.dataset.k === 'aba') scrollTo(0, 0); pintar(); },
+  andar: (b) => { const n = +b.dataset.v; ui.dia = n ? M.somaDias(ui.dia, n * (ui.modo === 'semana' ? 7 : 1)) : hoje(); ui.mes = ui.dia.slice(0, 7); pintar(); },
+  verdia: (b) => { ui.dia = b.dataset.v; ui.mes = ui.dia.slice(0, 7); ui.modo = 'dia'; pintar(); },
   mes: (b) => { ui[b.dataset.k] = outroMes(ui[b.dataset.k], +b.dataset.v); if (b.dataset.k === 'mes') ui.dia = ui.mes === hoje().slice(0, 7) ? hoje() : `${ui.mes}-01`; pintar(); },
   novo: () => ({ agenda: () => abrir('escolher'), comprar: () => ACAO.compra({ dataset: {} }), estoque: () => ACAO.compra({ dataset: {} }), produtos: () => ACAO.produto({ dataset: {} }), financeiro: () => ACAO.custo({ dataset: {} }) })[ui.aba](),
   novopedido: () => {
     if (!vivos('produtos').length) { fechar(); ui.aba = 'produtos'; pintar(); avisar('Cadastre primeiro um produto.'); return; }
-    const dia = ui.modo === 'mes' && ui.dia > hoje() ? ui.dia : M.somaDias(hoje(), 2);
+    const dia = calendario() && ui.dia > hoje() ? ui.dia : M.somaDias(hoje(), 2);
     abrir('pedido', { cliente: '', fone: '', dia, hora: '15:00', produzir: M.somaDias(dia, -1), horaProduzir: '', itens: [novoItem()], obs: '', sinal: '' });
   },
-  novatarefa: (b) => { const t = b.dataset.v, dia = ui.modo === 'mes' && ui.dia >= hoje() ? ui.dia : M.somaDias(hoje(), 1); abrir('tarefa', { titulo: t === 'mercado' ? 'Ir ao mercado' : '', tipo: t, data: dia, hora: '', repetir: '', obs: '', cobrir: M.somaDias(dia, 7) }); },
+  novatarefa: (b) => { const t = b.dataset.v, dia = calendario() && ui.dia >= hoje() ? ui.dia : M.somaDias(hoje(), 1); abrir('tarefa', { titulo: t === 'mercado' ? 'Ir ao mercado' : '', tipo: t, data: dia, hora: '', repetir: '', obs: '', cobrir: M.somaDias(dia, 7) }); },
   marcarmercado: () => { const [, ate] = faixa(), f = M.necessidade(db, '0', ate).find((x) => x.comprar), v = f && f.faltaEm > hoje() ? M.somaDias(f.faltaEm, -1) : hoje(); abrir('tarefa', { titulo: 'Ir ao mercado', tipo: 'mercado', data: v, hora: '08:00', repetir: '', obs: '', cobrir: ate }); },
   tarefa: (b) => { const { id, feita, ...d } = acha('tarefas', b.dataset.id); abrir('tarefa', { cobrir: '', ...d }, id); },
   feita: (b) => { const t = acha('tarefas', b.dataset.id); if (t.feita) mudar('Tarefa reaberta.', () => { t.feita = false; }); else mudar('', () => { const n = M.concluirTarefa(db, t.id, hoje()); return n ? `Feito. A próxima ficou para ${quando(n.data)}.` : 'Tarefa feita.'; }); },
@@ -498,7 +559,16 @@ const ACAO = {
   cor: (b) => { ui.folha.d.cor = b.dataset.v; folha(); },
   semfoto: () => { ui.folha.d.foto = ''; folha(); },
   semlogo: () => { ui.folha.d.logo = ''; folha(); },
-  avisos: () => abrir('avisos', { mudou: !!avs.marca && avs.marca.slice(0, 10) === hoje() && avs.marca !== resumo() }),
+  avisos: () => (CHAVE_GOOGLE && !noClaude && G.preparar().catch(() => {}), abrir('avisos', { mudou: !!avs.marca && avs.marca.slice(0, 10) === hoje() && avs.marca !== resumo() })),
+  google: async () => {
+    if (db.exemplo) { avisar('Os dados ainda são de exemplo. Esvazie o caderno em Financeiro antes de ligar.'); return; }
+    if (!G.temPasse()) {
+      if (!G.pronto()) { G.preparar().then(() => avisar('Pronto. Toque de novo para entrar no Google.'), () => avisar('Sem internet para falar com o Google.')); return; }
+      try { await G.entrar(CHAVE_GOOGLE); } catch (e) { avisar(e.message === 'popup_failed_to_open' ? 'O navegador bloqueou a janela do Google. Libere e tente de novo.' : e.message === 'sem_escopo' ? 'Falta marcar a permissão da agenda na tela do Google.' : 'A entrada no Google não foi concluída.'); return; }
+    }
+    avisar('Mandando para o Google Agenda…'); await mandarGoogle(true);
+  },
+  semgoogle: () => { G.esquecerPasse(); avs.google = false; avs.mandado = {}; guardarAvs(); folha(); avisar('Desligado. As duas agendas continuam no seu Google; apague lá se quiser.'); },
   ics: async () => {
     const l = paraAgenda();
     if (!l.length) { avisar('Nada marcado nos próximos 30 dias.'); return; }
@@ -534,7 +604,7 @@ const ACAO = {
     } catch (e) { avisar(pasta ? 'Não consegui gravar nessa pasta. Confira se ela ainda existe ou escolha outra.' : falhou(e)); }
   },
   voltar: async (b) => { try { const novo = M.lerCopia(await C.ler(b.dataset.id)); fechar(); mudar('Dados daquele horário de volta.', () => { db = { ...vazio(), ...novo }; }); } catch (e) { $('#erro').textContent = e.message; } },
-  imprimir: () => abrir('imprimir', { tipo: ui.modo === 'mes' ? 'mes' : ['0', '1'].includes(ui.per) ? 'dia' : ui.per === 'x' ? 'livre' : ui.per === '30' ? 'mes' : 'semana', ref: ui.modo === 'mes' ? ui.dia : ui.per === '7' ? hoje() : faixa()[0], fim: faixa()[1], agenda: true, ingredientes: true, receitas: false }),
+  imprimir: () => abrir('imprimir', { tipo: calendario() ? ui.modo : ['0', '1'].includes(ui.per) ? 'dia' : ui.per === 'x' ? 'livre' : ui.per === '30' ? 'mes' : 'semana', ref: calendario() ? ui.dia : ui.per === '7' ? hoje() : faixa()[0], fim: faixa()[1], agenda: true, ingredientes: true, receitas: false }),
   ptipo: (b) => { ui.folha.d.tipo = b.dataset.v; folha(); },
   pdf: async () => {
     const d = ui.folha.d, erro = errosPapel(d);
@@ -548,8 +618,8 @@ const ACAO = {
     try { const { doc } = await fazerPdf(d); doc.autoPrint(); const u = URL.createObjectURL(doc.output('blob')); if (w) w.location = u; else avisar('O navegador bloqueou a janela. Use Gerar PDF.'); setTimeout(() => URL.revokeObjectURL(u), 6e5); } catch (e) { w?.close(); avisar(falhou(e)); }
   },
   zerar: () => abrir('zerar'),
-  zerarja: () => { fechar(); const m = db.marca, esvaziar = db.exemplo; mudar('Pronto.', () => { db = { ...(esvaziar ? vazio() : exemplo(hoje())), marca: m }; }); if (esvaziar && !m.nome) ACAO.marca(); },
-  desfazer: () => { if (!antes) return; db = JSON.parse(antes); antes = null; salvar(); if (ui.folha?.id && ui.folha.tipo === 'verpedido' && !acha('pedidos', ui.folha.id)) ui.folha = null; pintar(); avisar('Desfeito.'); },
+  zerarja: () => { fechar(); const m = db.marca, esvaziar = db.exemplo; mudar('Pronto.', () => { db = { ...(esvaziar ? vazio() : exemplo(hoje())), marca: m, ...(db.google && { google: db.google }) }; }); if (esvaziar && !m.nome) ACAO.marca(); },
+  desfazer: () => { if (!antes) return; const g = db.google; db = JSON.parse(antes); if (g) db.google = g; antes = null; salvar(); if (ui.folha?.id && ui.folha.tipo === 'verpedido' && !acha('pedidos', ui.folha.id)) ui.folha = null; pintar(); avisar('Desfeito.'); },
   fechar,
 };
 const errosPapel = (d) => (!d.agenda && !d.ingredientes && !d.receitas ? 'Marque ao menos uma parte para imprimir.' : !d.ref || (d.tipo === 'livre' && !d.fim) ? 'Escolha a data.' : '');
@@ -629,6 +699,7 @@ if (!noClaude && 'serviceWorker' in navigator && location.protocol !== 'file:') 
 if (!noClaude) navigator.storage?.persist?.().catch(() => {});
 // Confere o horário a cada minuto e sempre que o app volta para a tela.
 (async () => {
+  if (avs.google && CHAVE_GOOGLE && !noClaude) G.preparar().catch(() => {});
   if (C.pastaPossivel()) pasta = await C.lerPasta().catch(() => null) || null;
   const conferir = async () => { await copiaNaHora(); await mostrarPopups(); };
   await conferir();

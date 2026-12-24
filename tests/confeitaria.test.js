@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { numero, estoque, consumo, necessidade, produzir, entregar, reabrir, custoProduto, financeiro, aReceber, somaDias, agenda, concluirTarefa, producao, copiaTexto, lerCopia } from '../confeitaria/src/motor.js';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { PADRAO, popups, eventos, ics, linkGoogle } from '../confeitaria/src/avisos.js';
+import { agendaDe, codigo, evento, diferenca } from '../confeitaria/src/google.js';
 import { vencida, nomeArquivo } from '../confeitaria/src/copias.js';
 import { intervalo } from '../confeitaria/src/impressao.js';
 import { exemplo, vazio } from '../confeitaria/src/exemplo.js';
@@ -137,4 +138,14 @@ test('agenda do celular: linhas curtas, texto protegido e alarme', () => {
   assert.match(linkGoogle(c), /dates=20990110T080000Z%2F20990110T083000Z/);
   const db = base(); db.pedidos[0].entrega = '2099-01-11T10:00'; db.pedidos[0].produzir = '2099-01-10';
   assert.deepEqual(eventos(db, { ...PADRAO, estoque: false }, '2099-01-09', 3, FMT).map((e) => e.id), ['amanha-2099-01-09', 'fazer-A', 'amanha-2099-01-10', 'entregar-A']);
+});
+
+test('google: duas agendas, código aceito e só mexe no que mudou', () => {
+  assert.deepEqual(['fazer-1', 'entregar-1', 'tarefa-1', 'amanha-x', 'estoque-x'].map(agendaDe), ['pedidos', 'pedidos', 'tarefas', 'tarefas', 'tarefas']);
+  assert.match(codigo('tarefa-mj3zç'), /^[a-v0-9]{5,1024}$/);
+  const c = (id, titulo, dia = '10') => evento({ id, titulo, texto: '', inicio: new Date(`2099-01-${dia}T10:00Z`), dura: 30, antes: 60 });
+  const velho = { ...c('d', 'D'), start: { dateTime: '2020-01-01T10:00:00Z' } };
+  const d = diferenca([c('a', 'A'), c('b', 'B2'), c('n', 'N')], [c('a', 'A'), c('b', 'B'), c('z', 'Z'), velho], new Date('2026-01-01'));
+  assert.deepEqual([d.criar, d.trocar, d.apagar].map((l) => l.map((e) => e.summary)), [['N'], ['B2'], ['Z']]);
+  assert.deepEqual(c('a', 'A').reminders.overrides, [{ method: 'popup', minutes: 60 }]);
 });

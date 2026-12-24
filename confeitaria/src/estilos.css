@@ -24,6 +24,7 @@ main{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}
 .chips{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin:0 -16px;padding:3px 16px}
 .chips button{flex:none;background:var(--card);border-radius:99px;padding:0 16px;font-weight:700;border:1px solid var(--linha)}
 .chips button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.passo{flex-wrap:nowrap}.passo h2{text-align:center}.passo h2::first-letter{text-transform:uppercase}
 .seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--rosa);border-radius:14px;padding:4px}
 .seg button{font-weight:700;font-size:15px;border-radius:11px;padding:0 4px}.seg button[aria-pressed=true]{background:var(--card)}
 .card{background:var(--card);border-radius:20px;padding:16px;display:grid;gap:12px;align-content:start}
@@ -83,3 +84,4 @@ input[type=date],input[type=time]{-webkit-appearance:none;appearance:none}
 .foto{width:100%;aspect-ratio:16/10;object-fit:cover;border-radius:14px}.amostra img.gr{width:140px;height:110px;object-fit:cover;padding:0}
 .minis{display:flex;gap:6px;margin-top:6px}.minis img{width:52px;height:52px;object-fit:cover;border-radius:10px}
 .fotos{display:flex;gap:10px;overflow-x:auto}.fotos figure{margin:0;flex:0 0 min(240px,70%)}.fotos img{width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:14px}.fotos figcaption{font-size:14px;color:var(--mute)}
+@media(max-width:359px){.seg button{font-size:12px;padding:0}}
