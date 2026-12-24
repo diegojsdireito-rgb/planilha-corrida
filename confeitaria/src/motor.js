@@ -93,7 +93,7 @@ export function produzir(db, id, dia) {
   if (!p || p.status !== 'aberto') return false;
   const gasto = consumo(db, p.itens);
   for (const it of p.itens) {
-    const c = custoProduto(db, porId(db.produtos, it.produto));
+    const c = custoProduto(db, porId(db.produtos, it.produto), juntos(db, p.produzir, it.produto) || undefined);
     it.custo = { ingredientes: c.ingredientes, tempo: c.tempo, fixos: c.fixos };
   }
   for (const k in gasto) db.movs.push({ id: novoId(), data: dia, insumo: k, qtd: -gasto[k], tipo: 'producao', pedido: id });
@@ -136,10 +136,19 @@ export function fixoPorHora(db, mes = iso(new Date()).slice(0, 7)) {
 // produto antigo, sem etapas, aparece como uma etapa só, sem nome.
 export function etapasDe(p) {
   const e = Array.isArray(p.etapas) && p.etapas.length ? p.etapas : [{ nome: '', minutos: p.minutos || 0, preparo: '' }];
-  return e.map((x, n) => ({ nome: x.nome || '', minutos: x.minutos || 0, preparo: x.preparo || '', linhas: p.receita.filter((l) => (e[l.etapa] ? l.etapa : 0) === n) }));
+  return e.map((x, n) => ({ nome: x.nome || '', minutos: x.minutos || 0, preparo: x.preparo || '', lote: x.lote > 0 ? x.lote : 0, linhas: p.receita.filter((l) => (e[l.etapa] ? l.etapa : 0) === n) }));
 }
 
-export function custoProduto(db, p, est = estoque(db)) {
+// Quantas vezes cada etapa é feita para `qtd` unidades. Em lote, conta por leva (até `lote` unidades de uma vez, com o mesmo tempo);
+// sem lote, é proporcional à receita.
+export const vezesDe = (p, e, qtd) => (e.lote ? Math.ceil(qtd / e.lote - 1e-9) : qtd / p.rende);
+export const minutosProduto = (p, qtd) => etapasDe(p).reduce((s, e) => s + e.minutos * vezesDe(p, e, qtd), 0);
+
+// Quanto desse produto será feito no mesmo dia, somando os pedidos: é o que divide o tempo das levas.
+export const juntos = (db, dia, produto, menos = null) => db.pedidos.filter((p) => p.produzir === dia && p.id !== menos).flatMap((p) => p.itens).filter((i) => i.produto === produto).reduce((s, i) => s + i.qtd, 0);
+
+// Custo de cada unidade quando se fazem `qtd` de uma vez. Sem dizer, vale uma receita.
+export function custoProduto(db, p, qtd = p.rende, est = estoque(db)) {
   let ingredientes = 0, embalagem = 0; // `ingredientes` é o total de materiais; `embalagem` é a parte dele que serve para entregar
   const semPreco = [];
   for (const x of p.receita) {
@@ -148,7 +157,7 @@ export function custoProduto(db, p, est = estoque(db)) {
     ingredientes += (x.qtd * c) / p.rende;
     if (porId(db.insumos, x.insumo)?.tipo === 'emb') embalagem += (x.qtd * c) / p.rende;
   }
-  const horas = (p.minutos || 0) / 60 / p.rende;
+  const horas = minutosProduto(p, qtd) / 60 / qtd;
   const tempo = horas * db.config.valorHora, fixos = horas * fixoPorHora(db);
   const total = ingredientes + tempo + fixos;
   const m = Math.min(95, Math.max(0, db.config.margem)) / 100;
@@ -196,10 +205,11 @@ export const aReceber = (db) => db.pedidos.map((p) => ({ p, falta: limpa(totalPe
 
 // ---------- Agenda de trabalho ----------
 // Tempo de fogão e bancada de uma lista de itens, pelo tempo cadastrado em cada receita.
-export const minutosDe = (db, itens) => itens.reduce((s, it) => {
-  const p = porId(db.produtos, it.produto);
-  return s + (p ? ((p.minutos || 0) * it.qtd) / p.rende : 0);
-}, 0);
+export function minutosDe(db, itens) {
+  const q = {};
+  for (const it of itens) q[it.produto] = (q[it.produto] || 0) + it.qtd;
+  return Object.entries(q).reduce((s, [id, n]) => { const p = porId(db.produtos, id); return s + (p && n ? minutosProduto(p, n) : 0); }, 0);
+}
 
 // Tudo o que há entre duas datas, separado por dia: produzir, entregar e tarefas.
 export function agenda(db, de, ate) {
@@ -209,10 +219,11 @@ export function agenda(db, de, ate) {
   for (const p of db.pedidos) {
     const e = p.entrega.slice(0, 10);
     if (dentro(e)) dia(e).entregar.push(p);
-    if (p.status === 'aberto' && dentro(p.produzir)) { const x = dia(p.produzir); x.produzir.push(p); x.minutos += minutosDe(db, p.itens); }
+    if (p.status === 'aberto' && dentro(p.produzir)) { const x = dia(p.produzir); x.produzir.push(p); }
   }
   for (const t of db.tarefas) if (dentro(t.data)) dia(t.data).tarefas.push(t);
   for (const d of Object.values(dias)) {
+    d.minutos = minutosDe(db, d.produzir.flatMap((p) => p.itens)); // pedidos do mesmo dia dividem as levas
     d.entregar.sort((a, b) => a.entrega.localeCompare(b.entrega));
     d.produzir.sort((a, b) => (a.horaProduzir || '99').localeCompare(b.horaProduzir || '99') || a.entrega.localeCompare(b.entrega));
     d.tarefas.sort((a, b) => (a.hora || '99').localeCompare(b.hora || '99'));

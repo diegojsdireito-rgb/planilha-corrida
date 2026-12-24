@@ -18,15 +18,15 @@ export function exemplo(hoje) {
     db.insumos.push({ id, nome, un, min, tipo: ['caixa', 'forminha', 'bandeja', 'pote'].includes(id) ? 'emb' : 'ing' });
     db.movs.push({ id: `c${n}`, data: somaDias(hoje, -16), insumo: id, qtd, preco, tipo: 'compra' });
   });
-  // id, nome, unidade, preço, rende, etapas: [nome, minutos, ingredientes, preparo]
+  // id, nome, unidade, preço, rende, etapas: [nome, minutos, ingredientes, preparo, quantos por leva]
   const P = [
     ['bolo', 'Bolo de morango', 'bolo', 130, 1, [
-      ['Massa', 80, { farinha: 0.5, acucar: 0.4, ovo: 5, leite: 0.3, manteiga: 0.15 }, 'Bater os ovos com o açúcar, juntar o resto e assar por 40 minutos.'],
-      ['Recheio', 35, { condensado: 2, creme: 1, morango: 1 }, 'Cozinhar até desgrudar da panela. Pôr o morango só depois de frio.'],
-      ['Cobertura', 25, { creme: 1, morango: 1 }, ''], ['Embalagem e entrega', 10, { caixa: 1 }, '']]],
+      ['Massa', 60, { farinha: 0.5, acucar: 0.4, ovo: 5, leite: 0.3, manteiga: 0.15 }, 'Bater os ovos com o açúcar, juntar o resto e assar por 40 minutos.', 4],
+      ['Recheio', 25, { condensado: 2, creme: 1, morango: 1 }, 'Cozinhar até desgrudar da panela. Pôr o morango só depois de frio.', 4],
+      ['Cobertura', 15, { creme: 1, morango: 1 }, '', 4], ['Montagem e decoração', 40, {}, 'Montar com o bolo já frio.'], ['Embalagem e entrega', 10, { caixa: 1 }, '']]],
     ['choco', 'Bolo de chocolate', 'bolo', 110, 1, [
-      ['Massa', 60, { farinha: 0.45, acucar: 0.4, ovo: 4, leite: 0.3, manteiga: 0.12, chocolate: 0.15 }, ''],
-      ['Recheio', 25, { condensado: 2, chocolate: 0.05 }, ''], ['Cobertura', 25, { creme: 1, chocolate: 0.05 }, ''], ['Embalagem e entrega', 10, { caixa: 1 }, '']]],
+      ['Massa', 50, { farinha: 0.45, acucar: 0.4, ovo: 4, leite: 0.3, manteiga: 0.12, chocolate: 0.15 }, '', 4],
+      ['Recheio', 20, { condensado: 2, chocolate: 0.05 }, '', 4], ['Cobertura', 15, { creme: 1, chocolate: 0.05 }, '', 4], ['Montagem e decoração', 25, {}, ''], ['Embalagem e entrega', 10, { caixa: 1 }, '']]],
     ['brig', 'Brigadeiro', 'cento', 120, 1, [
       ['Massa do doce', 50, { condensado: 4, chocolate: 0.12, manteiga: 0.06 }, ''], ['Enrolar e confeitar', 50, { granulado: 0.3 }, ''],
       ['Embalagem e entrega', 10, { forminha: 100, bandeja: 1 }, '']]],
@@ -35,7 +35,7 @@ export function exemplo(hoje) {
       ['Embalagem e entrega', 10, { pote: 4 }, '']]],
   ];
   for (const [id, nome, un, preco, rende, ets] of P) {
-    db.produtos.push({ id, nome, un, preco, rende, minutos: ets.reduce((t, e) => t + e[1], 0), etapas: ets.map(([n, minutos, , preparo]) => ({ nome: n, minutos, preparo })), receita: ets.flatMap((e, etapa) => Object.entries(e[2]).map(([insumo, qtd]) => ({ insumo, qtd, etapa }))) });
+    db.produtos.push({ id, nome, un, preco, rende, minutos: ets.reduce((t, e) => t + e[1], 0), etapas: ets.map(([n, minutos, , preparo, lote = 0]) => ({ nome: n, minutos, preparo, lote })), receita: ets.flatMap((e, etapa) => Object.entries(e[2]).map(([insumo, qtd]) => ({ insumo, qtd, etapa }))) });
   }
   const mes = somaDias(hoje, -125).slice(0, 7);
   db.custos.push(

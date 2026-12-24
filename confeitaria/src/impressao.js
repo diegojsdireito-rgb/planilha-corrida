@@ -114,7 +114,7 @@ export function montarPdf(lib, db, { tipo, de, ate, partes }, fmt) {
       if (y > 255) { doc.addPage('a4', 'portrait'); y = 14; }
       tabela({ startY: y, pageBreak: 'avoid', head: [[{ content: `${t(p.nome)}: fazer ${fmt.N(qtd)} ${t(p.un)}${qtd >= 2 && p.un !== 'kg' ? 's' : ''}`, styles: { fontSize: 13 } }, `1 receita (rende ${fmt.N(p.rende)})`, `Total (${fmt.N(receitas)}x)`]],
         body: [...(p.foto ? [[{ content: '', colSpan: 3, styles: { minCellHeight: 46 } }]] : []), ...etapasDe(p).flatMap((e) => [
-          ...(e.nome ? [[{ content: t(e.nome) + (e.minutos ? `  (${fmt.horas(e.minutos)} por receita)` : ''), colSpan: 3, styles: { fontStyle: 'bold', fillColor: CLARO } }]] : []),
+          ...(e.nome ? [[{ content: t(e.nome) + (e.minutos ? `  (${fmt.horas(e.minutos)} ${e.lote ? `por leva de até ${fmt.N(e.lote)}; fazer ${Math.ceil(qtd / e.lote - 1e-9)}` : 'por receita'})` : ''), colSpan: 3, styles: { fontStyle: 'bold', fillColor: CLARO } }]] : []),
           ...e.linhas.map((x) => { const i = db.insumos.find((k) => k.id === x.insumo); return [t(i.nome), fmt.Q(x.qtd, i.un), fmt.Q(x.qtd * receitas, i.un)]; }),
           ...(t(e.preparo) ? [[{ content: t(e.preparo), colSpan: 3, styles: { fontStyle: 'normal' } }]] : []),
         ])],

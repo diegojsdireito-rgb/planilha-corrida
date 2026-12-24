@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { numero, estoque, consumo, necessidade, produzir, entregar, reabrir, custoProduto, financeiro, aReceber, somaDias, agenda, concluirTarefa, producao, copiaTexto, lerCopia, ultimosMeses, etapasDe } from '../confeitaria/src/motor.js';
+import { numero, estoque, consumo, necessidade, produzir, entregar, reabrir, custoProduto, financeiro, aReceber, somaDias, agenda, concluirTarefa, producao, copiaTexto, lerCopia, ultimosMeses, etapasDe, minutosProduto } from '../confeitaria/src/motor.js';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { PADRAO, popups, eventos, ics, linkGoogle } from '../confeitaria/src/avisos.js';
 import { agendaDe, codigo, evento, diferenca } from '../confeitaria/src/google.js';
@@ -159,11 +159,23 @@ test('painel: últimos meses batem com o financeiro e começam na primeira venda
 
 test('etapas: custo separado fecha com o total, embalagem entra e produto antigo continua valendo', () => {
   const db = exemplo('2026-12-24'), p = db.produtos.find((x) => x.id === 'bolo'), c = custoProduto(db, p);
-  assert.deepEqual(etapasDe(p).map((e) => e.nome), ['Massa', 'Recheio', 'Cobertura', 'Embalagem e entrega']);
+  assert.deepEqual(etapasDe(p).map((e) => e.nome), ['Massa', 'Recheio', 'Cobertura', 'Montagem e decoração', 'Embalagem e entrega']);
   assert.ok(Math.abs(c.etapas.reduce((s, e) => s + e.valor, 0) - c.ingredientes) < 1e-9);
   assert.equal(c.embalagem, 4.5);
   assert.equal(consumo(db, [{ produto: 'bolo', qtd: 2 }]).morango, 4); // recheio e cobertura somados
   const v = base(), [e] = etapasDe(v.produtos[0]);
   assert.deepEqual([e.nome, e.minutos, e.linhas.length], ['', 120, 2]);
   assert.equal(lerCopia(copiaTexto(db)).produtos[0].etapas[1].preparo, p.etapas[1].preparo);
+});
+
+test('lote: a leva conta uma vez, a montagem conta por bolo, e pedidos do mesmo dia dividem', () => {
+  const p = { id: 'x', nome: 'X', un: 'bolo', preco: 100, rende: 1, receita: [], etapas: [{ nome: 'Massa', minutos: 60, lote: 4 }, { nome: 'Montagem', minutos: 30 }] };
+  assert.deepEqual([1, 4, 5].map((q) => minutosProduto(p, q)), [90, 180, 270]);
+  const db = { ...vazio(), produtos: [p] }, ped = (id, qtd) => ({ id, cliente: id, entrega: '2026-01-11T10:00', produzir: '2026-01-10', itens: [{ produto: 'x', qtd, preco: 100 }], status: 'aberto', pagamentos: [] });
+  db.pedidos.push(ped('a', 1), ped('b', 3));
+  assert.equal(agenda(db, '2026-01-10', '2026-01-10')[0].minutos, 180);
+  produzir(db, 'a', '2026-01-10'); produzir(db, 'b', '2026-01-10');
+  const [a, b] = db.pedidos.map((x) => x.itens[0]);
+  assert.equal(a.custo.tempo, 15); // 180 min de R$ 20 a hora, divididos por 4 bolos
+  assert.equal(a.custo.tempo * a.qtd + b.custo.tempo * b.qtd, 60);
 });
