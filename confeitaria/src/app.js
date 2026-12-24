@@ -36,7 +36,7 @@ try { db = JSON.parse(localStorage.getItem(CHAVE)); } catch { /* sem armazenamen
 const inteiro = (d) => M.juntarClientes({ ...vazio(), ...d });
 if (!db?.insumos) db = exemplo(hoje());
 db = inteiro(db);
-let ui = { quem: 'pedidos', sub: 'contas', cli: 'todos', sit: 'todos', mais: 1, ra: hoje().slice(0, 7), rb: outroMes(hoje().slice(0, 7), -1), aba: 'inicio', pmes: '', per: '7', de: hoje(), ate: M.somaDias(hoje(), 7), ver: 'tudo', modo: 'lista', mes: hoje().slice(0, 7), dia: hoje(), busca: '', est: 'todos', fin: hoje().slice(0, 7), folha: null, gasto: '', esc: 'dia' };
+let ui = { lado: 'comprar', sub: 'contas', cli: 'todos', sit: 'todos', mais: 1, ra: hoje().slice(0, 7), rb: outroMes(hoje().slice(0, 7), -1), aba: 'inicio', pmes: '', per: '7', de: hoje(), ate: M.somaDias(hoje(), 7), ver: 'tudo', modo: 'lista', mes: hoje().slice(0, 7), dia: hoje(), busca: '', est: 'todos', fin: hoje().slice(0, 7), folha: null, gasto: '', esc: 'dia' };
 let antes = null, relogio;
 
 const acha = (lista, id) => db[lista].find((x) => x.id === id);
@@ -171,7 +171,7 @@ function telaAgenda() {
   const topo = `<div class="linha"><div class="seg" role="group" aria-label="Forma de ver" style="flex:1 1 340px">${escolha('modo', [['lista', 'Lista'], ['dia', 'Dia'], ['semana', 'Semana'], ['mes', 'Mês'], ['busca', 'Pedidos']], ui.modo)}</div><button type="button" class="b s" data-a="imprimir">Imprimir</button><button type="button" class="b s" data-a="avisos">Avisos</button></div>`;
   const filtro = `<div class="chips" role="group" aria-label="O que mostrar">${escolha('ver', [['tudo', 'Tudo'], ['producao', 'Produção'], ['entregas', 'Entregas'], ['tarefas', 'Tarefas']], ui.ver)}</div>`;
   if (ui.modo === 'busca') {
-    return `${topo}<div class="seg" role="group" aria-label="O que ver">${escolha('quem', [['pedidos', 'Todos os pedidos'], ['clientes', 'Clientes']], ui.quem)}</div>${PARTE[ui.quem === 'clientes' ? 'clientes' : 'historico']()}`;
+    return `${topo}${PARTE.historico()}`;
   }
   if (ui.modo === 'dia' || ui.modo === 'semana') return telaPasso(topo, filtro);
   if (ui.modo === 'mes') {
@@ -188,7 +188,7 @@ function telaAgenda() {
   const prox = db.tarefas.filter((t) => t.tipo === 'mercado' && !t.feita && t.data >= hoje()).sort((x, y) => x.data.localeCompare(y.data))[0];
   const tarde = falta.length && falta[0].faltaEm < (prox?.data || '9');
   return `${topo}${periodo()}${filtro}
-  ${falta.length ? `<div class="nota gema"><b>${falta.length > 1 ? `Faltam ${falta.length} itens` : 'Falta 1 item'} para os pedidos até ${curta(ate)}.</b> O primeiro a faltar é ${h(falta[0].insumo.nome.toLowerCase())}, na produção de ${quando(falta[0].faltaEm)}${prox ? (tarde ? `, e o mercado está marcado só para ${quando(prox.data)}` : '') : ', e não há ida ao mercado marcada'}.<br><button type="button" class="b" data-a="ui" data-k="aba" data-v="comprar">Ver lista de compras</button></div>` : ''}
+  ${falta.length ? `<div class="nota gema"><b>${falta.length > 1 ? `Faltam ${falta.length} itens` : 'Falta 1 item'} para os pedidos até ${curta(ate)}.</b> O primeiro a faltar é ${h(falta[0].insumo.nome.toLowerCase())}, na produção de ${quando(falta[0].faltaEm)}${prox ? (tarde ? `, e o mercado está marcado só para ${quando(prox.data)}` : '') : ', e não há ida ao mercado marcada'}.<br><button type="button" class="b" data-a="parte" data-v="comprar">Ver lista de compras</button></div>` : ''}
   <div class="card"><div class="linha"><h2>${g.titulo}</h2><button type="button" class="b s p" data-a="ui" data-k="gasto" data-v="${ui.gasto ? '' : '1'}" aria-expanded="${!!ui.gasto}">${ui.gasto ? 'Esconder' : 'Ver ingredientes'}</button></div>${ui.gasto ? g.nota + g.corpo : ''}</div>
   ${avisoCopia()}${avisoGoogle()}${atr.length ? `<section class="dia"><header><h2>Ficou para trás</h2></header>${atr.join('')}</section>` : ''}
   ${dias || `<div class="card"><h2>Nada marcado neste período</h2><p>Registre um pedido ou uma tarefa no botão amarelo.</p></div>`}`;
@@ -215,7 +215,7 @@ function telaInicio() {
   if (busca && ui.busca.trim()) return `${busca}${achados(ui.busca.trim())}`;
   return `${busca}${comecar()}<div class="card"><h2>Hoje</h2><div class="tri">${n(d?.produzir.length || 0, 'pedido para fazer', 'pedidos para fazer', 'dia')}${n(d?.entregar.filter((p) => p.status !== 'entregue').length || 0, 'entrega', 'entregas', 'dia')}${n(d?.tarefas.filter((x) => !x.feita).length || 0, 'tarefa', 'tarefas', 'dia')}</div></div>
   ${atr ? `<div class="nota ruim"><b>${atr > 1 ? `${atr} coisas ficaram para trás.` : 'Uma coisa ficou para trás.'}</b><br><button type="button" class="b" data-a="ir" data-v="lista">Ver o que ficou</button></div>` : ''}
-  ${falta.length ? `<div class="nota gema"><b>${falta.length > 1 ? `Faltam ${falta.length} itens` : 'Falta 1 item'} para os próximos 7 dias.</b> O primeiro é ${h(falta[0].insumo.nome.toLowerCase())}, na produção de ${quando(falta[0].faltaEm)}.<br><button type="button" class="b" data-a="ui" data-k="aba" data-v="comprar">Ver lista de compras</button></div>` : ''}
+  ${falta.length ? `<div class="nota gema"><b>${falta.length > 1 ? `Faltam ${falta.length} itens` : 'Falta 1 item'} para os próximos 7 dias.</b> O primeiro é ${h(falta[0].insumo.nome.toLowerCase())}, na produção de ${quando(falta[0].faltaEm)}.<br><button type="button" class="b" data-a="parte" data-v="comprar">Ver lista de compras</button></div>` : ''}
   ${avisoCopia()}${avisoGoogle()}
   <div class="dois"><div class="card"><h2>Vendas em ${nm}</h2><p class="grande">${R(f.vendas)}</p><p class="mute">${f.pedidos === 1 ? '1 pedido entregue' : `${f.pedidos} pedidos entregues`}${f.mes === mesAtual ? ' até agora' : ''}.</p>
   ${meses.length > 1 ? `${colunas(meses.map((x) => ({ v: x.vendas, rot: curto(x.vendas), pe: dt(`${x.mes}-15`, { month: 'short' }).replace('.', ''), nome: `${nomeMes(x.mes)}: ${R(x.vendas)}`, atr: `data-a="ui" data-k="pmes" data-v="${x.mes}" aria-pressed="${x === f}"`, on: x === f })), 'Vendas por mês, em reais')}<p class="mute">Em reais. Toque num mês para ver os números dele.</p>` : '<p class="mute">O gráfico por mês aparece a partir do segundo mês com vendas.</p>'}
@@ -240,11 +240,13 @@ function telaComprar() {
 
 // ---------- Estoque ----------
 function telaEstoque() {
+  const lados = `<div class="seg" role="group" aria-label="Parte do estoque">${escolha('lado', [['comprar', 'O que comprar'], ['tenho', 'O que tenho']], ui.lado)}</div>`;
+  if (ui.lado === 'comprar') return `${lados}${telaComprar()}`;
   const est = M.estoque(db), res = M.reservado(db);
   let l = vivos('insumos').map((i) => ({ i, ...est[i.id], res: res[i.id] || 0 })).map((x) => ({ ...x, livre: x.qtd - x.res, baixo: x.qtd < 0 || x.qtd < i0(x.i.min) }));
   const valor = l.reduce((s, x) => s + Math.max(0, x.qtd) * (x.custo || 0), 0), falta = l.filter((x) => x.livre < -1e-6 || x.baixo);
   if (ui.est === 'falta') l = falta; else if (ui.est !== 'todos') l = l.filter((x) => ehEmb(x.i) === (ui.est === 'emb'));
-  return `<div class="card"><p>Parado na prateleira</p><p class="grande">${R(valor)}</p><p class="mute">A entrada é a compra. A saída acontece sozinha quando o pedido é marcado como produzido ou entregue. Um item só começa a ser descontado depois da primeira compra ou contagem dele.</p><div class="linha" style="justify-content:start"><button type="button" class="b" data-a="compra">Registrar compra</button><button type="button" class="b s" data-a="insumo">Novo ingrediente</button><button type="button" class="b s" data-a="insumo" data-v="emb">Nova embalagem</button></div></div>
+  return `${lados}<div class="card"><p>Parado na prateleira</p><p class="grande">${R(valor)}</p><p class="mute">A entrada é a compra. A saída acontece sozinha quando o pedido é marcado como produzido ou entregue. Um item só começa a ser descontado depois da primeira compra ou contagem dele.</p><div class="linha" style="justify-content:start"><button type="button" class="b" data-a="compra">Registrar compra</button><button type="button" class="b s" data-a="insumo">Novo ingrediente</button><button type="button" class="b s" data-a="insumo" data-v="emb">Nova embalagem</button></div></div>
   <div class="chips" role="group" aria-label="Filtro">${escolha('est', [['todos', 'Tudo'], ['ing', 'Ingredientes'], ['emb', 'Embalagens'], ['falta', `Atenção (${falta.length})`]], ui.est)}</div>
   <div class="dois">${l.map((x) => `<div class="card"><div class="linha"><h3>${h(x.i.nome)}</h3>${x.livre < -1e-6 ? '<span class="selo ruim">Falta para pedidos</span>' : x.baixo ? '<span class="selo gema">Abaixo do mínimo</span>' : ''}</div>
   <div class="tri"><div><small>Tem</small><b>${Q(x.qtd, x.i.un)}</b></div><div><small>Reservado</small><b>${Q(x.res, x.i.un)}</b></div><div><small>${x.livre < 0 ? 'Falta' : 'Livre'}</small><b class="${x.livre < -1e-6 ? 'neg' : ''}">${Q(Math.abs(x.livre), x.i.un)}</b></div></div>
@@ -728,17 +730,18 @@ const ultimaLeva = () => vivos('produtos').flatMap((p) => M.etapasDe(p)).map((e)
 // O tamanho da leva já usado em outro produto vem preenchido nas etapas que costumam ser feitas em lote.
 const novaEtapa = (nome = '') => ({ nome, minutos: '', preparo: '', equip: '', forno: '', ...(/^(massa|recheio|cobertura)$/i.test(nome) && ultimaLeva() ? { modo: 'lote', lote: campoN(ultimaLeva()) } : { modo: 'um', lote: '' }), receita: /montagem/i.test(nome) ? [] : [novaLinha(ehEntrega(nome))] });
 const novaLinha = (emb) => ({ nome: '', qtd: '', med: emb ? 'un' : 'g' });
-const vendoClientes = () => ui.aba === 'agenda' && ui.modo === 'busca' && ui.quem === 'clientes';
+// Atalhos para uma parte de uma aba.
+const LUGAR = { pedidos: { aba: 'agenda', modo: 'busca' }, clientes: { aba: 'clientes' }, comprar: { aba: 'estoque', lado: 'comprar' }, tenho: { aba: 'estoque', lado: 'tenho' } };
 const ACAO = {
-  ui: (b) => { const k = b.dataset.k; ui[k] = b.dataset.v; ui.mais = 1; if (k === 'aba' || k === 'sub' || k === 'quem') ui.busca = ''; if (k === 'aba' || k === 'sub') scrollTo(0, 0); if (k === 'aba') ui.sub = 'contas'; pintar(); },
-  parte: (b) => { fechar(); Object.assign(ui, { aba: 'agenda', modo: 'busca', quem: b.dataset.v, busca: b.dataset.q || '', sit: 'todos', cli: 'todos', mais: 1 }); scrollTo(0, 0); pintar(); },
+  ui: (b) => { const k = b.dataset.k; ui[k] = b.dataset.v; ui.mais = 1; if (k === 'aba' || k === 'sub') ui.busca = ''; if (k === 'aba' || k === 'sub') scrollTo(0, 0); if (k === 'aba') { ui.sub = 'contas'; ui.lado = db.pedidos.some((p) => p.status === 'aberto') ? 'comprar' : 'tenho'; } pintar(); },
+  parte: (b) => { fechar(); Object.assign(ui, LUGAR[b.dataset.v], { busca: b.dataset.q || '', sit: 'todos', cli: 'todos', mais: 1 }); scrollTo(0, 0); pintar(); },
   maishist: () => { ui.mais++; pintar(); },
   relatorio: async () => { try { const { doc } = await fazerPdf({ tipo: 'mes', ref: `${ui.ra}-15`, relatorio: { mes: ui.ra, com: ui.rb !== ui.ra && ui.rb } }); if (await guardarArquivo(`relatorio-${ui.ra}${ui.rb && ui.rb !== ui.ra ? `-e-${ui.rb}` : ''}.pdf`, doc.output('blob'), 'application/pdf')) avisar('Relatório pronto.'); } catch (e) { avisar(falhou(e)); } },
-  ir: (b) => { ui.aba = 'agenda'; ui.modo = b.dataset.v; ui.busca = ''; ui.quem = 'pedidos'; ui.dia = b.dataset.dia || hoje(); ui.mes = ui.dia.slice(0, 7); scrollTo(0, 0); pintar(); },
+  ir: (b) => { ui.aba = 'agenda'; ui.modo = b.dataset.v; ui.busca = ''; ui.dia = b.dataset.dia || hoje(); ui.mes = ui.dia.slice(0, 7); scrollTo(0, 0); pintar(); },
   andar: (b) => { const n = +b.dataset.v; ui.dia = n ? M.somaDias(ui.dia, n * (ui.modo === 'semana' ? 7 : 1)) : hoje(); ui.mes = ui.dia.slice(0, 7); pintar(); },
   verdia: (b) => { ui.dia = b.dataset.v; ui.mes = ui.dia.slice(0, 7); ui.modo = 'dia'; pintar(); },
   mes: (b) => { ui[b.dataset.k] = outroMes(ui[b.dataset.k], +b.dataset.v); if (b.dataset.k === 'mes') ui.dia = ui.mes === hoje().slice(0, 7) ? hoje() : `${ui.mes}-01`; pintar(); },
-  novo: () => ({ inicio: () => abrir('escolher'), agenda: () => (vendoClientes() ? ACAO.cliente({ dataset: {} }) : abrir('escolher')), comprar: () => ACAO.compra({ dataset: {} }), estoque: () => ACAO.compra({ dataset: {} }), produtos: () => ACAO.produto({ dataset: {} }), financeiro: () => ACAO.custo({ dataset: {} }) })[ui.aba](),
+  novo: () => ({ inicio: () => abrir('escolher'), agenda: () => abrir('escolher'), clientes: () => ACAO.cliente({ dataset: {} }), estoque: () => ACAO.compra({ dataset: {} }), produtos: () => ACAO.produto({ dataset: {} }), financeiro: () => ACAO.custo({ dataset: {} }) })[ui.aba](),
   cliente: (b) => { const c = acha('clientes', b.dataset.id); abrir('cliente', c ? { nome: c.nome, fone: c.fone, insta: c.insta && `@${c.insta}` } : { nome: '', fone: '', insta: '' }, c?.id); },
   vercliente: (b) => abrir('vercliente', {}, b.dataset.id),
   escolhercliente: (b) => { const d = ui.folha.d; d.fone = d.insta = ''; usarCliente(acha('clientes', b.dataset.id)); calcular(); },
@@ -916,15 +919,15 @@ document.addEventListener('change', (e) => {
 document.addEventListener('change', (e) => { if (['de', 'ate', 'ra', 'rb'].includes(e.target.dataset.ui)) pintar(); });
 
 // ---------- Pintar ----------
-const ABAS = [['inicio', 'Início', 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', 'Registrar'], ['agenda', 'Agenda', 'M5 6h14v14H5zM5 10h14M9 3v4M15 3v4', 'Registrar'], ['produtos', 'Produtos', 'M5 20h14v-8H5zM5 15q3.500 3 7 0t7 0M12 12V8M12 4v1', 'Produto'], ['comprar', 'Comprar', 'M4 5h2l2 10h9l2-7H7M9 19h.01M16 19h.01', 'Compra'], ['estoque', 'Estoque', 'M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9', 'Compra'], ['financeiro', 'Financeiro', 'M12 3a9 9 0 1 0 .01 0M14.500 9q-1-1.500-2.500-1.500-2.500 0-2.500 2t2.500 2.300 2.500 2.200-2.500 2q-1.500 0-2.500-1.500M12 6v12', 'Gasto']];
+const ABAS = [['inicio', 'Início', 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', 'Registrar'], ['agenda', 'Agenda', 'M5 6h14v14H5zM5 10h14M9 3v4M15 3v4', 'Registrar'], ['produtos', 'Produtos', 'M5 20h14v-8H5zM5 15q3.500 3 7 0t7 0M12 12V8M12 4v1', 'Produto'], ['estoque', 'Estoque', 'M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9', 'Compra'], ['clientes', 'Clientes', 'M12 12a4 4 0 1 0-.01 0M4.500 20q0-5 7.500-5t7.500 5', 'Cliente'], ['financeiro', 'Financeiro', 'M12 3a9 9 0 1 0 .01 0M14.500 9q-1-1.500-2.500-1.500-2.500 0-2.500 2t2.500 2.300 2.500 2.200-2.500 2q-1.500 0-2.500-1.500M12 6v12', 'Gasto']];
 const passo = (n, feito, t, txt, bot) => `<li class="${feito ? 'feito' : ''}"><i aria-hidden="true">${feito ? '✓' : n}</i><div><b>${t}</b><small>${txt}</small>${feito ? '' : bot}</div></li>`;
 function comecar() {
   const p = vivos('produtos'), rec = p.length && p.every((x) => x.receita.length), ped = db.pedidos.length, est = db.movs.length;
   if (rec && ped) return '';
-  return `<div class="card"><h2>Por onde começar</h2><ol class="passo">${passo(1, rec, 'Cadastre o que você faz, com a receita', p.length && !rec ? 'Ainda há produto sem receita.' : 'Bolos, doces, salgados. Não precisa ter estoque.', `<button type="button" class="b p" data-a="${p.length ? 'ui' : 'produto'}" data-k="aba" data-v="produtos">${p.length ? 'Ver produtos' : 'Cadastrar produto'}</button>`)}${passo(2, ped, 'Registre os pedidos', 'O app soma as receitas e diz quanto vai de cada ingrediente.', p.length ? '<button type="button" class="b s p" data-a="novopedido">Registrar pedido</button>' : '')}${passo(3, est, 'Registre o estoque, se quiser', 'Com o que você já tem em casa, ele desconta e mostra só o que falta comprar.', vivos('insumos').length ? '<button type="button" class="b s p" data-a="ui" data-k="aba" data-v="estoque">Ver estoque</button>' : '')}</ol></div>`;
+  return `<div class="card"><h2>Por onde começar</h2><ol class="passo">${passo(1, rec, 'Cadastre o que você faz, com a receita', p.length && !rec ? 'Ainda há produto sem receita.' : 'Bolos, doces, salgados. Não precisa ter estoque.', `<button type="button" class="b p" data-a="${p.length ? 'ui' : 'produto'}" data-k="aba" data-v="produtos">${p.length ? 'Ver produtos' : 'Cadastrar produto'}</button>`)}${passo(2, ped, 'Registre os pedidos', 'O app soma as receitas e diz quanto vai de cada ingrediente.', p.length ? '<button type="button" class="b s p" data-a="novopedido">Registrar pedido</button>' : '')}${passo(3, est, 'Registre o estoque, se quiser', 'Com o que você já tem em casa, ele desconta e mostra só o que falta comprar.', vivos('insumos').length ? '<button type="button" class="b s p" data-a="parte" data-v="tenho">Ver estoque</button>' : '')}</ol></div>`;
 }
-const TELA = { inicio: telaInicio, agenda: telaAgenda, comprar: telaComprar, estoque: telaEstoque, produtos: telaProdutos, financeiro: telaFinanceiro };
-const SUB = { inicio: () => { const t = dt(hoje()); return t[0].toUpperCase() + t.slice(1); }, agenda: () => { const d = M.agenda(db, hoje(), hoje())[0], n = (q, s, p) => (q ? `${q} ${q > 1 ? p : s}` : ''); return `Hoje: ${[n(d?.produzir.length, 'pedido para fazer', 'pedidos para fazer'), n(d?.entregar.filter((p) => p.status !== 'entregue').length, 'entrega', 'entregas'), n(d?.tarefas.filter((t) => !t.feita).length, 'tarefa', 'tarefas')].filter(Boolean).join(', ') || 'nada pendente'}`; }, comprar: () => 'O que falta até a data que você escolher', estoque: () => 'O que tem, o que já está reservado', produtos: () => 'Receitas, custo e preço de venda', financeiro: () => 'O que gastou e o que lucrou' };
+const TELA = { inicio: telaInicio, agenda: telaAgenda, estoque: telaEstoque, clientes: () => PARTE.clientes(), produtos: telaProdutos, financeiro: telaFinanceiro };
+const SUB = { inicio: () => { const t = dt(hoje()); return t[0].toUpperCase() + t.slice(1); }, agenda: () => { const d = M.agenda(db, hoje(), hoje())[0], n = (q, s, p) => (q ? `${q} ${q > 1 ? p : s}` : ''); return `Hoje: ${[n(d?.produzir.length, 'pedido para fazer', 'pedidos para fazer'), n(d?.entregar.filter((p) => p.status !== 'entregue').length, 'entrega', 'entregas'), n(d?.tarefas.filter((t) => !t.feita).length, 'tarefa', 'tarefas')].filter(Boolean).join(', ') || 'nada pendente'}`; }, estoque: () => (ui.lado === 'comprar' ? 'O que falta para os pedidos' : 'O que tem e o que já está reservado'), clientes: () => 'Quem compra, quanto e com que frequência', produtos: () => 'Receitas, custo e preço de venda', financeiro: () => 'O que gastou e o que lucrou' };
 const saudacao = () => { const n = new Date().getHours(); return `${n >= 5 && n < 12 ? 'Bom dia' : n >= 12 && n < 18 ? 'Boa tarde' : 'Boa noite'}${db.marca.pessoa ? `, ${db.marca.pessoa}` : ''}!`; };
 const titulo = (a) => (a[0] === 'inicio' ? saudacao() : a[1]);
 function pintar() {
@@ -940,7 +943,7 @@ function pintar() {
   document.querySelectorAll('#tela .chips').forEach((c, i) => { c.scrollLeft = x?.[i] || 0; });
   if (sel) $(sel)?.focus({ preventScroll: true });
   $('#abas').innerHTML = ABAS.map(([k, t, d]) => `<button type="button" data-a="ui" data-k="aba" data-v="${k}" ${k === ui.aba ? 'aria-current="page"' : ''}>${ico(d)}${t}</button>`).join('');
-  $('#mais span').textContent = vendoClientes() ? 'Cliente' : a[3];
+  $('#mais span').textContent = a[3];
   if (ui.folha) folha();
 }
 

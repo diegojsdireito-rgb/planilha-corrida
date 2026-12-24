@@ -174,7 +174,8 @@ App separado, na pasta `confeitaria/`, para quem faz bolos, doces e comidas por 
 - **Produção em lote:** cada etapa pode ser feita uma receita por vez ou em levas de até N unidades, número que cada pessoa define conforme o forno. O tempo, a luz e o gás contam uma vez por leva, e os pedidos do mesmo dia dividem as levas.
 - **Pesquisa:** no topo do Início, por nome, telefone, @ ou produto, com ou sem acento.
 - **Clientes:** nome, telefone e Instagram, preenchidos no próprio pedido e reaproveitados nos seguintes. O @ abre o perfil, e o telefone abre o WhatsApp ou a ligação.
-- **Histórico e clientes (em Agenda, Pedidos) e relatório (no Financeiro):** lista os pedidos por mês, com busca; compara dois meses em pedidos, resultado e caixa, com PDF; e mostra se o cliente é recorrente, esporádico ou fez um pedido só.
+- **Estoque numa aba só:** "O que comprar" sai dos pedidos do período escolhido, e "O que tenho" mostra quantidades, preços e reservas.
+- **Histórico (em Agenda, Pedidos), Clientes e relatório (no Financeiro):** lista os pedidos por mês, com busca; compara dois meses em pedidos, resultado e caixa, com PDF; e mostra se o cliente é recorrente, esporádico ou fez um pedido só.
 - **Receita antes do estoque:** o cadastro começa pelo produto. O ingrediente é digitado na receita e entra sozinho na lista de itens, sem quantidade. O estoque é opcional: um item só passa a ser descontado depois da primeira compra ou contagem.
 - **Forno e fogão:** cada etapa pode dizer quanto tempo o forno a gás, o forno elétrico ou a boca do fogão fica ligado. O custo da hora sai do preço do botijão e do consumo, ou da potência e da tarifa. A conta do gás marcada como do forno não entra duas vezes no custo.
 - **Embalagem do pedido:** cesta, bandeja ou sacola que junta vários produtos, com baixa no estoque e custo no pedido.
