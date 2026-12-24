@@ -1,5 +1,6 @@
 // PDF para o mural, em A4: agenda do período, ingredientes que serão gastos e receitas já multiplicadas.
-import { agenda, necessidade, producao, minutosDe, somaDias, dataDe, iso, etapasDe, EQUIP, semReceita, contatoDe, relatorio, LINHAS } from './motor.js';
+import { pdfMeses, pdfPizza } from './graficos.js';
+import { agenda, necessidade, producao, minutosDe, somaDias, dataDe, iso, etapasDe, EQUIP, semReceita, contatoDe, relatorio, LINHAS, partesMes, DIVISAO, evolucao, custoProduto } from './motor.js';
 
 // Matiz, força da cor, tom forte (botões e destaques), nome, tom claro (faixa do topo).
 export const CORES = { rosa: [0, 1, '#b8446f', 'Rosa', '#ffd3df'], pessego: [45, 0.8, '#a8532c', 'Pêssego', '#ffdcc8'], lilas: [305, 0.85, '#8455a8', 'Lilás', '#ead8f8'], azul: [240, 0.7, '#2f70a0', 'Azul-claro', '#cfe6f8'], menta: [165, 0.6, '#2b7a5c', 'Menta', '#cdeedd'], baunilha: [80, 0.6, '#87621f', 'Baunilha', '#f8e6bf'] };
@@ -18,41 +19,76 @@ const maiuscula = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 // A fonte do PDF só tem as letras do português e sinais comuns: emoji e outros sairiam trocados.
 const t = (s) => String(s ?? '').replace(/−/g, '-').replace(/[^\n\u0020-\u007e\u00a0-\u00ff–—‘’“”•…€]/gu, '').replace(/ +/g, ' ').trim();
 
+export const MOLDURAS = { renda: 'Renda', coracoes: 'Corações', flores: 'Flores', nenhuma: 'Sem moldura' };
+// Moldura de cada folha. Fica entre 4 e 8 mm da beirada, onde a impressora de casa ainda alcança e o texto não chega.
+function moldura(doc, estilo, cor, claro) {
+  const W = doc.internal.pageSize.getWidth(), H = doc.internal.pageSize.getHeight(), linha = (d, l) => { doc.setDrawColor(...cor); doc.setLineWidth(l); doc.rect(d, d, W - 2 * d, H - 2 * d); };
+  // Pontos à volta da folha, a "d" da beirada, com espaço igual e um em cada canto.
+  const volta = (d, passo) => { const p = [], w = W - 2 * d, h = H - 2 * d, nx = Math.round(w / passo), ny = Math.round(h / passo); for (let i = 0; i < nx; i++) p.push([d + (w * i) / nx, d], [W - d - (w * i) / nx, H - d]); for (let i = 0; i < ny; i++) p.push([W - d, d + (h * i) / ny], [d, H - d - (h * i) / ny]); return p; };
+  const coracao = (x, y, r) => { doc.setFillColor(...cor); doc.lines([[-1.1 * r, -1.1 * r, -1.9 * r, -0.4 * r, -1.2 * r, 0.5 * r], [0.3 * r, 0.6 * r, 0.8 * r, r, 1.2 * r, 1.4 * r], [0.4 * r, -0.4 * r, 0.9 * r, -0.8 * r, 1.2 * r, -1.4 * r], [0.7 * r, -0.9 * r, -0.1 * r, -1.6 * r, -1.2 * r, -0.5 * r]], x, y - 0.6 * r, [1, 1], 'F', true); };
+  const flor = (x, y, r) => { doc.setFillColor(...claro); doc.setDrawColor(...cor); doc.setLineWidth(0.2); for (let i = 0; i < 5; i++) { const a = (i * 2 * Math.PI) / 5 - Math.PI / 2; doc.circle(x + r * 0.62 * Math.cos(a), y + r * 0.62 * Math.sin(a), r * 0.46, 'FD'); } doc.setFillColor(...cor); doc.circle(x, y, r * 0.3, 'F'); };
+  if (estilo === 'renda') {
+    doc.setLineWidth(0.25); doc.setDrawColor(...cor); doc.setFillColor(...claro);
+    const p = volta(6.4, 4.6); for (const [x, y] of p) doc.circle(x, y, 2.3, 'FD');
+    doc.setFillColor(255, 255, 255); doc.rect(6.6, 6.6, W - 13.2, H - 13.2, 'F');
+    for (const [x, y] of p) { const k = (v, m) => (v < 7 ? -1 : v > m - 7 ? 1 : 0); doc.circle(x + k(x, W) * 1.05, y + k(y, H) * 1.05, 0.5, 'F'); }
+    linha(6.6, 0.45); linha(7.7, 0.15);
+  } else if (estilo === 'coracoes') {
+    linha(6.2, 0.2);
+    for (const [x, y] of volta(6.2, 15)) { doc.setFillColor(255, 255, 255); doc.circle(x, y, 2.2, 'F'); coracao(x, y, 1.15); }
+  } else if (estilo === 'flores') {
+    linha(6.6, 0.3); linha(7.6, 0.12);
+    doc.setFillColor(...cor); for (const [x, y] of volta(6.6, 12)) doc.circle(x, y, 0.55, 'F');
+    for (const [x, sx] of [[7.4, 1], [W - 7.4, -1]]) for (const [y, sy] of [[7.4, 1], [H - 7.4, -1]]) { flor(x, y, 3.2); flor(x + sx * 6.2, y - sy * 0.8, 1.9); flor(x - sx * 0.8, y + sy * 6.2, 1.9); }
+    for (const [x, y] of [[W / 2, 7], [W / 2, H - 7], [7, H / 2], [W - 7, H / 2]]) flor(x, y, 2);
+  }
+}
+
 // lib: { jsPDF, autoTable(doc, opções) }; op: { tipo, de, ate, partes: { agenda, ingredientes, receitas } }; fmt: { Q, N, nomes, horas }
-export function montarPdf(lib, db, { tipo, de, ate, partes }, fmt) {
+export function montarPdf(lib, db, { tipo, de, ate, partes, nomeImg }, fmt) {
   const paleta = CORES[db.marca.cor] || CORES.rosa, cor = rgb(paleta[2]), claro = rgb(paleta[4]), M = 12;
   const dias = agenda(db, de, ate), larga = partes.agenda && (tipo === 'semana' || tipo === 'mes');
-  const doc = new lib.jsPDF({ unit: 'mm', format: 'a4', orientation: larga ? 'landscape' : 'portrait' });
+  const doc = new lib.jsPDF({ unit: 'mm', format: 'a4', orientation: larga ? 'landscape' : 'portrait', compress: true });
+  const borda = MOLDURAS[db.marca.moldura] ? db.marca.moldura : 'renda', emoldurar = () => moldura(doc, borda, cor, claro);
   const dt = (d, o) => dataDe(d).toLocaleDateString('pt-BR', o);
   const curta = (d) => dt(d, { day: '2-digit', month: '2-digit' });
   const nome = db.marca.nome || 'Caderno da confeitaria';
   const per = tipo === 'dia' || de === ate ? maiuscula(dt(de, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })) : tipo === 'mes' ? maiuscula(dt(de, { month: 'long', year: 'numeric' })) : `De ${curta(de)} a ${dt(ate, { day: '2-digit', month: '2-digit', year: 'numeric' })}`;
-  let primeira = true;
+  let primeira = true; const feitas = new Set();
 
   function folha(titulo, orient) {
     if (!primeira) doc.addPage('a4', orient);
     primeira = false;
     const W = doc.internal.pageSize.getWidth();
-    doc.setFillColor(...claro); doc.rect(0, 0, W, 27, 'F');
-    let x = M;
+    emoldurar();
+    // Faixa do topo com a barra em ondas, igual à do app: logotipo, nome do negócio e, à direita, o que é a folha.
+    const B = 8.6, n = Math.round((W - 2 * B) / 5.5), o = (W - 2 * B) / n;
+    doc.setFillColor(...claro); doc.rect(B, B, W - 2 * B, 23.4, 'F'); for (let i = 0; i < n; i++) doc.ellipse(B + o * (i + 0.5), 32, o / 2, 2.2, 'F');
+    let x = M + 1;
     if (db.marca.logo) {
-      const p = doc.getImageProperties(db.marca.logo), k = Math.min(36 / p.width, 19 / p.height), w = p.width * k, a = p.height * k;
-      doc.setFillColor(255); doc.roundedRect(M, 3, w + 2, 21, 2, 2, 'F');
-      doc.addImage(db.marca.logo, 'PNG', M + 1, 3 + (21 - a) / 2, w, a);
-      x += w + 7;
+      const p = doc.getImageProperties(db.marca.logo), k = Math.min(38 / p.width, 18.4 / p.height), w = p.width * k, a = p.height * k;
+      doc.setFillColor(255, 255, 255); doc.setDrawColor(...cor); doc.setLineWidth(0.3); doc.roundedRect(x, 10.6, w + 2, 20.4, 2.5, 2.5, 'FD');
+      doc.addImage(db.marca.logo, 'PNG', x + 1, 10.6 + (20.4 - a) / 2, w, a);
+      x += w + 6;
     }
-    doc.setTextColor(...TINTA); doc.setFont('helvetica', 'normal'); doc.setFontSize(11);
-    doc.text(t([nome, db.marca.contato].filter(Boolean).join('  •  ')), x, 9);
-    doc.setFont('helvetica', 'bold'); doc.setFontSize(18); doc.text(titulo, x, 17);
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(12); doc.text(per, x, 23.5);
-    return 33;
+    doc.setTextColor(...TINTA); doc.setFont('helvetica', 'bold'); doc.setFontSize(15);
+    const lt = doc.getTextWidth(titulo); doc.text(titulo, W - M - 1, 19, { align: 'right' });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(11);
+    const espaco = W - M - 1 - Math.max(lt, doc.getTextWidth(per)) - 6 - x, contato = t(db.marca.contato); doc.text(per, W - M - 1, 25, { align: 'right' });
+    const meio = contato ? 18.4 : 21;
+    if (nomeImg) { const k = Math.min(espaco / nomeImg.w, 13 / nomeImg.h); doc.addImage(nomeImg.png, 'PNG', x, meio - (nomeImg.h * k) / 2, nomeImg.w * k, nomeImg.h * k); } else { doc.setTextColor(...cor); doc.setFont('times', 'bolditalic'); doc.setFontSize(20); doc.text(doc.splitTextToSize(t(nome), espaco)[0] || '', x, meio + 2); }
+    if (contato) { doc.setTextColor(...TINTA); doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.text(doc.splitTextToSize(contato, espaco)[0], x, 28.6); }
+    doc.setTextColor(...TINTA); doc.setFont('helvetica', 'normal'); doc.setFontSize(12);
+    feitas.add(doc.getNumberOfPages());
+    return 39;
   }
   const quadro = (cell) => { const s = 4.2, { x, y, height } = cell; doc.setDrawColor(...TINTA); doc.setLineWidth(0.4); doc.rect(x + 2, y + (height - s) / 2, s, s); };
   const tabela = (o) => lib.autoTable(doc, {
     theme: 'grid', margin: { left: M, right: M, top: 14, bottom: 14 },
     ...o,
     styles: { font: 'helvetica', fontSize: 11.5, cellPadding: 2.4, textColor: TINTA, lineColor: LINHA, lineWidth: 0.25, overflow: 'linebreak', valign: 'middle', ...o.styles },
-    headStyles: { fillColor: CLARO, textColor: TINTA, fontStyle: 'bold', ...o.headStyles },
+    headStyles: { fillColor: claro, textColor: TINTA, fontStyle: 'bold', ...o.headStyles },
+    willDrawPage: () => { const k = doc.getNumberOfPages(); if (!feitas.has(k)) { feitas.add(k); emoldurar(); } },
   });
   const itens = (p) => t(fmt.nomes(p));
   const obs = (p) => (p.extras?.length ? `\nEmbalagem: ${p.extras.map((x) => { const i = db.insumos.find((k) => k.id === x.insumo); return `${t(i.nome)} ${fmt.Q(x.qtd, i.un)}`; }).join(', ')}` : '') + (p.obs ? `\nObs.: ${t(p.obs)}` : '');
@@ -87,7 +123,7 @@ export function montarPdf(lib, db, { tipo, de, ate, partes }, fmt) {
     ].sort((a, b) => (a[0] || '00').localeCompare(b[0] || '00')) })).filter((x) => x.l.length);
     if (!vistos.length) { doc.setTextColor(...TINTA); doc.text('Nada marcado neste período.', M, y + 6); }
     for (const { d, l } of vistos) {
-      if (y > 262) { doc.addPage('a4', 'portrait'); y = 14; }
+      if (y > 262) { doc.addPage('a4', 'portrait'); feitas.add(doc.getNumberOfPages()); emoldurar(); y = 14; }
       tabela({ startY: y, head: [['', de === ate ? 'Hora' : { content: maiuscula(dt(d.data, { weekday: 'long', day: 'numeric', month: 'long' })), colSpan: 3 }, ...(de === ate ? ['O quê', 'Detalhes'] : [])]], body: l.map((x) => ['', ...x]), rowPageBreak: 'avoid',
         columnStyles: { 0: { cellWidth: 9 }, 1: { cellWidth: 17, fontStyle: 'bold' }, 2: { cellWidth: 24, fontStyle: 'bold' } }, didDrawCell: (c) => { if (c.section === 'body' && c.column.index === 0) quadro(c.cell); } });
       y = doc.lastAutoTable.finalY + 6;
@@ -102,7 +138,7 @@ export function montarPdf(lib, db, { tipo, de, ate, partes }, fmt) {
       didDrawCell: (c) => { if (l.length && c.section === 'body' && c.column.index === 0) quadro(c.cell); } });
     const semR = semReceita(db, db.pedidos.filter((p) => p.status === 'aberto' && p.produzir >= de && p.produzir <= ate).flatMap((p) => p.itens));
     let f = doc.lastAutoTable.finalY + 7;
-    if (f > 280) { doc.addPage('a4', 'portrait'); f = 18; }
+    if (f > 274) { doc.addPage('a4', 'portrait'); feitas.add(doc.getNumberOfPages()); emoldurar(); f = 18; }
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...TINTA);
     doc.text(doc.splitTextToSize(`Conta só o que ainda vai ser produzido.${antes ? ' "Reservado antes" é o que pedidos anteriores a este período vão usar primeiro.' : ''} Estoque de ${new Date().toLocaleDateString('pt-BR')}.${semR.length ? ` Sem receita, fora da conta: ${semR.map((p) => t(p.nome)).join(', ')}.` : ''}`, 186), M, f);
   }
@@ -112,7 +148,7 @@ export function montarPdf(lib, db, { tipo, de, ate, partes }, fmt) {
     const l = producao(db, de, ate);
     if (!l.length) { doc.setTextColor(...TINTA); doc.text('Nenhuma produção em aberto neste período.', M, y + 6); }
     for (const { produto: p, qtd, receitas } of l) {
-      if (y > 255) { doc.addPage('a4', 'portrait'); y = 14; }
+      if (y > 255) { doc.addPage('a4', 'portrait'); feitas.add(doc.getNumberOfPages()); emoldurar(); y = 14; }
       tabela({ startY: y, pageBreak: 'avoid', head: [[{ content: `${t(p.nome)}: fazer ${fmt.N(qtd)} ${t(p.un)}${qtd >= 2 && p.un !== 'kg' ? 's' : ''}`, styles: { fontSize: 13 } }, `1 receita (rende ${fmt.N(p.rende)})`, `Total (${fmt.N(receitas)}x)`]],
         body: [...(p.foto ? [[{ content: '', colSpan: 3, styles: { minCellHeight: 46 } }]] : []), ...etapasDe(p).flatMap((e) => [
           ...(e.nome ? [[{ content: t(e.nome) + (e.minutos ? `  (${fmt.horas(e.minutos)} ${e.lote ? `por leva de até ${fmt.N(e.lote)}; fazer ${Math.ceil(qtd / e.lote - 1e-9)}` : 'por receita'})` : '') + (e.forno ? `  ${EQUIP[e.equip]}: ${fmt.horas(e.forno)}` : ''), colSpan: 3, styles: { fontStyle: 'bold', fillColor: CLARO } }]] : []),
@@ -133,8 +169,23 @@ export function montarPdf(lib, db, { tipo, de, ate, partes }, fmt) {
     if (a.incompletos) { doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...TINTA); doc.text(doc.splitTextToSize(`Atenção: ${a.incompletos} ${a.incompletos > 1 ? 'pedidos entregues estão' : 'pedido entregue está'} sem o custo completo em ${nm(mes)}, então o lucro real é menor.`, 186), M, y); y += 9; }
     if (a.producao.length) { tabela({ startY: y, head: [[`Produzido em ${nm(mes)}`, 'Quantidade', 'Vendas entregues', 'Lucro']], body: a.producao.map((x) => { const f = a.produtos.find((k) => k.produto === x.produto), p = db.produtos.find((k) => k.id === x.produto); return [nomeP(x.produto), `${fmt.N(x.qtd)} ${t(p?.un)}${x.qtd >= 2 && p?.un !== 'kg' ? 's' : ''}`, f ? t(fmt.R(f.vendas)) : '-', f ? t(fmt.R(f.lucro)) : '-']; }), styles: { fontSize: 10.5, cellPadding: 1.9 } }); y = doc.lastAutoTable.finalY + 5; }
     if (a.entregues.length) tabela({ startY: y, head: [[`Entregas de ${nm(mes)}`, 'Cliente', 'Pedido', 'Valor']], body: a.entregues.map((p) => [curta(p.entregueEm), t(p.cliente) || 'Sem nome', itens(p), t(fmt.R(p.itens.reduce((s, i) => s + i.qtd * i.preco, 0)))]), styles: { fontSize: 10.5, cellPadding: 1.9 }, columnStyles: { 3: { halign: 'right', cellWidth: 30 } } });
+    const g = partes.relatorio.graf;
+    if (g) {
+      y = folha('Gráficos', 'portrait') + 2;
+      for (const x of g.meses) { pdfMeses(doc, { x: M, y, larg: 186, alt: 56, tinta: TINTA, ...x, titulo: t(x.titulo), curto: (v) => t(x.curto(v)) }); y += 62; }
+      ['custos', 'vendas', 'contas', 'compras', 'clientes', 'lucro'].slice(0, g.meses.length > 1 ? 4 : 6).forEach((d, i) => pdfPizza(doc, { x: M + (i % 2) * 96, y: y + Math.floor(i / 2) * 58, larg: 90, titulo: `${t(DIVISAO[d])}`, partes: partesMes(db, mes, d).map((p) => ({ ...p, nome: t(p.nome) })), valor: (v) => t(fmt.R(v)), tinta: TINTA }));
+      if (g.precos.length > 1) {
+        const e = evolucao(db, g.precos), mc = g.precos.map((m) => maiuscula(dt(`${m}-15`, { month: 'short', year: '2-digit' }).replace('.', '').replace(' de ', '/'))), pct = (x) => (x == null ? '-' : Math.abs(x) < 0.05 ? 'igual' : `${x > 0 ? '+' : ''}${fmt.N(Math.round(x * 10) / 10)}%`), val = (x) => (x == null ? '-' : t(fmt.R(x)));
+        const alta = (c, n) => { if (c.section === 'body' && c.column.index === n && String(c.cell.raw).startsWith('+')) { c.cell.styles.textColor = cor; c.cell.styles.fontStyle = 'bold'; } };
+        y = folha('Preços e custos', 'portrait');
+        if (e.produtos.length) { tabela({ startY: y, head: [['Custo de cada produto', ...mc, 'Mudou', 'Vende por', 'Sugerido']], body: e.produtos.map((x) => { const p = db.produtos.find((q) => q.id === x.id), c = custoProduto(db, p); return [`${t(x.nome)} (${t(x.un)})`, ...x.custo.map(val), pct(x.dif), val(p.preco || null), c.semPreco.length ? '-' : val(c.sugerido)]; }), styles: { fontSize: mc.length > 3 ? 8.5 : 10, cellPadding: 1.8 }, didParseCell: (c) => alta(c, mc.length + 1) }); y = doc.lastAutoTable.finalY + 6; }
+        tabela({ startY: y, head: [['Preço de cada item', ...mc, 'Mudou']], body: e.itens.map((x) => [`${t(x.nome)} (${x.un})`, ...x.v.map(val), pct(x.dif)]), styles: { fontSize: mc.length > 3 ? 8.5 : 10, cellPadding: 1.5 }, didParseCell: (c) => alta(c, mc.length + 1) });
+        let f = doc.lastAutoTable.finalY + 6; if (f > 272) { doc.addPage('a4', 'portrait'); feitas.add(doc.getNumberOfPages()); emoldurar(); f = 18; }
+        doc.setFont('helvetica', 'normal'); doc.setFontSize(9); doc.setTextColor(...TINTA); doc.text(doc.splitTextToSize('O custo usa a receita de hoje com os preços e as contas de cada mês, e inclui o seu tempo. Em mês sem compra, vale o último preço pago; antes da primeira compra, o custo usa o primeiro.', 186), M, f);
+      }
+    }
   }
   const n = doc.getNumberOfPages();
-  for (let i = 1; i <= n; i++) { doc.setPage(i); const { width: w, height: a } = { width: doc.internal.pageSize.getWidth(), height: doc.internal.pageSize.getHeight() }; doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(120); doc.text(`Página ${i} de ${n}`, w - M, a - 5, { align: 'right' }); }
+  for (let i = 1; i <= n; i++) { doc.setPage(i); const { width: w, height: a } = { width: doc.internal.pageSize.getWidth(), height: doc.internal.pageSize.getHeight() }; doc.setFont('helvetica', 'normal'); doc.setFontSize(8.5); doc.setTextColor(120); doc.text(`Página ${i} de ${n}`, w - M, a - 9.6, { align: 'right' }); }
   return doc;
 }

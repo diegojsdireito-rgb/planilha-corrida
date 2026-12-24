@@ -1,7 +1,7 @@
 // Dados inventados, montados em volta da data de hoje, para o app abrir em uso.
 import { iso, somaDias, produzir, entregar } from './motor.js';
 
-export const vazio = () => ({ versao: 1, exemplo: false, insumos: [], produtos: [], clientes: [], pedidos: [], tarefas: [], movs: [], custos: [], config: { valorHora: 20, horasMes: 80, margem: 30 }, forno: { botijao: null, quilos: 13, gasForno: 0.3, gasFogao: 0.15, potencia: null, tarifa: null }, marca: { nome: '', pessoa: '', contato: '', cor: 'rosa', logo: '' } });
+export const vazio = () => ({ versao: 1, exemplo: false, insumos: [], produtos: [], clientes: [], pedidos: [], tarefas: [], movs: [], custos: [], config: { valorHora: 20, horasMes: 80, margem: 30 }, forno: { botijao: null, quilos: 13, gasForno: 0.3, gasFogao: 0.15, potencia: null, tarifa: null }, marca: { nome: '', pessoa: '', contato: '', cor: 'rosa', logo: '', moldura: 'renda' } });
 
 export function exemplo(hoje) {
   const db = { ...vazio(), exemplo: true };
@@ -18,6 +18,9 @@ export function exemplo(hoje) {
     db.insumos.push({ id, nome, un, min, tipo: ['caixa', 'forminha', 'bandeja', 'pote', 'cesta'].includes(id) ? 'emb' : 'ing' });
     db.movs.push({ id: `c${n}`, data: somaDias(hoje, -16), insumo: id, qtd, preco, tipo: 'compra' });
   });
+  // Compras de meses anteriores, só para mostrar os preços mudando. O saldo zera o estoque delas.
+  [[0.86, -4], [0.91, -3], [0.93, -2], [0.97, -1]].forEach(([k, n]) => { const [a, m] = hoje.split('-').map(Number), data = iso(new Date(a, m - 1 + n, 5)); for (const [id, , , , , preco] of I) if (['condensado', 'chocolate', 'manteiga', 'morango', 'ovo', 'creme'].includes(id)) db.movs.push({ id: `a${n}${id}`, data, insumo: id, qtd: id === 'ovo' ? 30 : id === 'chocolate' || id === 'manteiga' ? 1 : 6, preco: Math.round(preco * (id === 'chocolate' ? 2 * k - 1 : id === 'ovo' ? 2 - k : k) * 100) / 100, tipo: 'compra' }); });
+  for (const id of ['condensado', 'chocolate', 'manteiga', 'morango', 'ovo', 'creme']) db.movs.push({ id: `z${id}`, data: somaDias(hoje, -17), insumo: id, qtd: 0, preco: null, tipo: 'saldo' });
   // id, nome, unidade, preço, rende, etapas: [nome, minutos, ingredientes, preparo, quantos por leva, equipamento, minutos ligado]
   const P = [
     ['bolo', 'Bolo de morango', 'bolo', 130, 1, [
