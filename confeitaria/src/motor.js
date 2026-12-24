@@ -7,6 +7,31 @@ const INTEIRAS = ['un', 'bdj', 'pct', 'lata'];
 // Na receita, quem compra em quilo pode escrever em gramas, e quem compra em litro, em ml.
 export const MENORES = { kg: ['g', 1000], L: ['ml', 1000] };
 
+// Como a pessoa escreve na receita: [unidade do estoque, quantas cabem nela, nome].
+export const MEDIDAS = { g: ['kg', 1000, 'g'], kg: ['kg', 1, 'kg'], ml: ['L', 1000, 'ml'], L: ['L', 1, 'litro'], un: ['un', 1, 'unidade'], lata: ['lata', 1, 'lata'], pct: ['pct', 1, 'pacote'], bdj: ['bdj', 1, 'bandeja'] };
+// "Ovos", "ovo" e " OVO " são o mesmo item.
+export const chave = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().split(/\s+/).map((x) => (x.length > 3 ? x.replace(/s$/, '') : x)).join(' ');
+export const achaItem = (db, nome) => { const c = chave(nome); return c ? db.insumos.find((i) => !i.arquivado && chave(i.nome) === c) : undefined; };
+// A medida de um item só pode mudar enquanto nada mais depende dela.
+export const medidaLivre = (db, id, produto) => !db.movs.some((m) => m.insumo === id) && !db.produtos.some((p) => p.id !== produto && p.receita.some((x) => x.insumo === id)) && !db.pedidos.some((p) => p.extras?.some((x) => x.insumo === id));
+// Transforma nomes digitados em itens. O que ainda não existe é criado sem estoque nenhum: cadastrar a receita não depende dele.
+// Devolve as linhas com o código do item, um `db` que já inclui os novos e, se houver, o que está errado.
+export function itensDigitados(db, linhas, produto) {
+  const insumos = db.insumos.map((i) => ({ ...i })), base = { ...db, insumos }, vistos = {}; let erro = '';
+  const r = linhas.filter((x) => chave(x.nome) && x.qtd > 0).map((x) => {
+    let i = achaItem(base, x.nome); const m = MEDIDAS[x.med] || [i?.un || 'un', 1];
+    if (!i) insumos.push(i = { id: novoId(), nome: x.nome.trim(), un: m[0], min: 0, tipo: x.emb ? 'emb' : 'ing' });
+    else if (i.un !== m[0]) {
+      if (!vistos[i.id] && medidaLivre(db, i.id, produto)) i.un = m[0];
+      else erro ||= `${i.nome} já está em ${UNIDADES[i.un]}. Use a mesma medida.`;
+    }
+    vistos[i.id] = true;
+    return { insumo: i.id, qtd: x.qtd / m[1], ...(x.etapa !== undefined && { etapa: x.etapa }) };
+  });
+  return { linhas: r, db: base, erro };
+}
+export const semReceita = (db, itens) => [...new Set(itens.map((i) => i.produto))].map((id) => porId(db.produtos, id)).filter((p) => p && !p.receita.length);
+
 const pad = (n) => String(n).padStart(2, '0');
 export const iso = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 export const dataDe = (s) => new Date(`${s}T12:00`);
@@ -29,24 +54,30 @@ export function estoque(db) {
   const r = {};
   for (const i of db.insumos) r[i.id] = { qtd: 0, custo: null };
   const ordem = db.movs.map((m, n) => [m, n]).sort((a, b) => (a[0].data < b[0].data ? -1 : a[0].data > b[0].data ? 1 : a[1] - b[1]));
-  for (const [m] of ordem) {
-    const e = r[m.insumo];
+  // Quem não controla o estoque de um item não fica devendo: a saída só conta a partir da primeira compra ou contagem dele.
+  const inicio = {};
+  ordem.forEach(([m], k) => { if (!inicio[m.insumo] && (m.tipo === 'compra' || m.tipo === 'contagem')) inicio[m.insumo] = { data: m.data, k, conta: m.tipo === 'contagem' }; });
+  for (let k = 0; k < ordem.length; k++) {
+    const m = ordem[k][0], e = r[m.insumo], ini = inicio[m.insumo];
     if (!e) continue;
+    if (m.qtd < 0 && m.tipo !== 'contagem' && (!ini || m.data < ini.data || (ini.conta && k < ini.k))) continue;
     if (m.tipo === 'compra') {
       e.custo = e.custo === null || e.qtd <= 0 ? m.preco : (e.qtd * e.custo + m.qtd * m.preco) / (e.qtd + m.qtd);
     }
     e.qtd = limpa(e.qtd + m.qtd);
   }
+  // Sem compra registrada, vale o preço que ela informou no cadastro.
+  for (const i of db.insumos) if (r[i.id].custo === null && i.preco > 0) r[i.id].custo = i.preco;
   return r;
 }
 
-// Quanto cada item da receita gasta para fazer estes produtos.
 // O pedido gasta as receitas e mais a embalagem própria dele (`extras`), como a cesta que junta vários produtos.
 export function consumoPedido(db, p) {
   const r = consumo(db, p.itens);
   for (const x of p.extras || []) r[x.insumo] = limpa((r[x.insumo] || 0) + x.qtd);
   return r;
 }
+// Quanto cada item da receita gasta para fazer estes produtos.
 export function consumo(db, itens) {
   const r = {};
   for (const it of itens) {

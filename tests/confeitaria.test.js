@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { numero, estoque, consumo, necessidade, produzir, entregar, reabrir, custoProduto, financeiro, aReceber, somaDias, agenda, concluirTarefa, producao, copiaTexto, lerCopia, ultimosMeses, etapasDe, minutosProduto, custoHora, custoPedido } from '../confeitaria/src/motor.js';
+import { numero, estoque, consumo, necessidade, produzir, entregar, reabrir, custoProduto, financeiro, aReceber, somaDias, agenda, concluirTarefa, producao, copiaTexto, lerCopia, ultimosMeses, etapasDe, minutosProduto, custoHora, custoPedido, itensDigitados, semReceita } from '../confeitaria/src/motor.js';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { PADRAO, popups, eventos, ics, linkGoogle } from '../confeitaria/src/avisos.js';
 import { agendaDe, codigo, evento, diferenca } from '../confeitaria/src/google.js';
@@ -197,4 +197,33 @@ test('embalagem do pedido: reserva, baixa uma vez, entra no custo e volta ao rea
   assert.ok(Math.abs(custoPedido(p) - custoPedido({ ...p, extras: [] }) - 14) < 1e-9);
   entregar(db, p.id, p.produzir); assert.equal(estoque(db).cesta.qtd, 0);
   reabrir(db, p.id); assert.equal(estoque(db).cesta.qtd, 1); assert.equal(p.extras[0].custo, undefined);
+});
+
+test('receita antes do estoque: ingrediente digitado vira item, e o pedido diz o que comprar', () => {
+  const db = vazio(), l = (nome, qtd, med, etapa = 0) => ({ nome, qtd, med, etapa });
+  const r = itensDigitados(db, [l('Farinha de trigo', 500, 'g'), l('Ovos', 4, 'un'), l(' farinha de trigo ', 0.1, 'kg', 1), l('ovo', 1, 'un', 1), l('', 3, 'g')]);
+  assert.equal(r.erro, ''); assert.equal(db.insumos.length, 0);
+  assert.deepEqual(r.db.insumos.map((i) => [i.nome, i.un, i.tipo]), [['Farinha de trigo', 'kg', 'ing'], ['Ovos', 'un', 'ing']]);
+  assert.deepEqual(r.linhas.map((x) => x.qtd), [0.5, 4, 0.1, 1]);
+  db.insumos = r.db.insumos;
+  db.produtos.push({ id: 'b', nome: 'Bolo', un: 'bolo', preco: 0, rende: 1, minutos: 0, receita: r.linhas, etapas: [] }, { id: 's', nome: 'Bobó', un: 'litro', preco: 0, rende: 1, minutos: 0, receita: [] });
+  const ped = (id, produzir) => db.pedidos.push({ id, cliente: '', entrega: `${produzir}T10:00`, produzir, status: 'aberto', itens: [{ produto: 'b', qtd: 2, preco: 0 }, { produto: 's', qtd: 1, preco: 0 }], pagamentos: [], obs: '' });
+  ped('p1', '2027-01-05'); ped('p2', '2027-01-06');
+  const [f] = db.insumos, comprar = () => necessidade(db, '0', '2027-01-06').find((x) => x.id === f.id).comprar;
+  assert.equal(comprar(), 2.4); assert.deepEqual(semReceita(db, db.pedidos[0].itens).map((p) => p.id), ['s']);
+  // Sem controlar o estoque, produzir não deixa dívida para o pedido seguinte.
+  produzir(db, 'p1', '2027-01-05'); assert.equal(estoque(db)[f.id].qtd, 0); assert.equal(comprar(), 1.2);
+  // Contar depois de produzir vale como ponto de partida; o que vem depois desconta.
+  db.movs.push({ id: 'c', data: '2027-01-05', insumo: f.id, qtd: 2, tipo: 'contagem' }); assert.equal(estoque(db)[f.id].qtd, 2);
+  produzir(db, 'p2', '2027-01-06'); assert.equal(estoque(db)[f.id].qtd, 0.8);
+  // Compra registrada com data anterior à produção desconta normalmente.
+  db.movs.push({ id: 'd', data: '2027-01-04', insumo: db.insumos[1].id, qtd: 30, preco: 1, tipo: 'compra' }); assert.equal(estoque(db)[db.insumos[1].id].qtd, 10);
+});
+test('receita: medida diferente é barrada quando o item já está em uso, e preço informado vale até a compra', () => {
+  const db = vazio(); db.insumos.push({ id: 'm', nome: 'Manteiga', un: 'un', min: 0, tipo: 'ing', preco: 5 });
+  const l = [{ nome: 'manteiga', qtd: 200, med: 'g' }];
+  assert.equal(itensDigitados(db, l).db.insumos[0].un, 'kg'); assert.equal(estoque(db).m.custo, 5);
+  db.movs.push({ id: 'x', data: '2027-01-01', insumo: 'm', qtd: 1, preco: 8, tipo: 'compra' });
+  assert.match(itensDigitados(db, l).erro, /Manteiga já está em unidade/); assert.equal(estoque(db).m.custo, 8);
+  assert.match(itensDigitados(vazio(), [{ nome: 'Leite', qtd: 1, med: 'L' }, { nome: 'leite', qtd: 1, med: 'lata' }]).erro, /Leite/);
 });
