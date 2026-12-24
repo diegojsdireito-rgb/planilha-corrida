@@ -2,7 +2,7 @@
 // Pedidos, estoque e logotipo não passam por aqui: ficam no localStorage do aparelho.
 // Ao mudar arquivos do app, troque a VERSAO aqui e em src/app.js.
 
-const VERSAO = 'confeitaria-v2.0';
+const VERSAO = 'confeitaria-v2.3';
 const ARQUIVOS = [
   './',
   'icones/app-180.png',
@@ -18,7 +18,7 @@ const ARQUIVOS = [
   'src/estilos.css',
   'src/exemplo.js',
   'src/google.js',
-  'src/impressao.js',
+  'src/impressao.js', 'src/graficos.js',
   'src/motor.js',
   'vendor/pacifico.woff2',
   'vendor/jspdf.plugin.autotable.min.js',

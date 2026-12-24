@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { numero, estoque, consumo, necessidade, produzir, entregar, reabrir, custoProduto, financeiro, aReceber, somaDias, agenda, concluirTarefa, producao, copiaTexto, lerCopia, ultimosMeses, etapasDe, minutosProduto, custoHora, custoPedido, itensDigitados, semReceita } from '../confeitaria/src/motor.js';
+import { numero, estoque, consumo, necessidade, produzir, entregar, reabrir, custoProduto, financeiro, aReceber, somaDias, agenda, concluirTarefa, producao, copiaTexto, lerCopia, ultimosMeses, etapasDe, minutosProduto, custoHora, custoPedido, itensDigitados, semReceita, insta, whats, juntarClientes, contatoDe, relatorio, perfilCliente, mesesComDados, LINHAS, financeiro as fin, partesMes, valorMes, POR_MES, limpar, aLimpar, tamanhos, saldoAte, precosMes, custoNoMes, evolucao } from '../confeitaria/src/motor.js';
+import { escala, maiores, fatias } from '../confeitaria/src/graficos.js';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { PADRAO, popups, eventos, ics, linkGoogle } from '../confeitaria/src/avisos.js';
 import { agendaDe, codigo, evento, diferenca } from '../confeitaria/src/google.js';
@@ -226,4 +227,67 @@ test('receita: medida diferente é barrada quando o item já está em uso, e pre
   db.movs.push({ id: 'x', data: '2027-01-01', insumo: 'm', qtd: 1, preco: 8, tipo: 'compra' });
   assert.match(itensDigitados(db, l).erro, /Manteiga já está em unidade/); assert.equal(estoque(db).m.custo, 8);
   assert.match(itensDigitados(vazio(), [{ nome: 'Leite', qtd: 1, med: 'L' }, { nome: 'leite', qtd: 1, med: 'lata' }]).erro, /Leite/);
+});
+
+test('clientes: instagram e whatsapp viram endereço certo, e pedidos antigos ganham cadastro', () => {
+  assert.deepEqual(['@Maria.Doces', 'https://www.instagram.com/maria_1/?hl=pt', ' ', 'maria silva', 'javascript:alert(1)'].map(insta), ['maria.doces', 'maria_1', '', null, null]);
+  assert.deepEqual(['(75) 98888-7777', '075 98888-7777', '+55 75 98888-7777', '(75) 3622-1111', '', '+351 912 345 678'].map(whats), ['5575988887777', '5575988887777', '5575988887777', '', '', '351912345678']);
+  const db = vazio(), ped = (id, cliente, fone = '') => db.pedidos.push({ id, cliente, fone, itens: [] });
+  ped('1', 'Maria'); ped('2', 'maria ', '75 98888-7777'); ped('3', 'Maria', '75 97777-6666'); ped('4', ''); juntarClientes(db); juntarClientes(db);
+  assert.equal(db.clientes.length, 2); assert.equal(db.pedidos[0].clienteId, db.pedidos[1].clienteId); assert.notEqual(db.pedidos[2].clienteId, db.pedidos[0].clienteId); assert.equal(db.pedidos[3].clienteId, undefined);
+  db.clientes[0].insta = 'maria'; assert.equal(contatoDe(db, db.pedidos[0]), '75 98888-7777, @maria');
+});
+
+test('relatório: mês contra mês, com os mesmos números do financeiro, e aviso de custo incompleto', () => {
+  const db = juntarClientes(exemplo('2026-12-24')), a = relatorio(db, '2026-12'), b = relatorio(db, '2026-09');
+  assert.equal(a.vendas, fin(db, '2026-12').vendas); assert.equal(a.pagou, a.compras + a.contas); assert.ok(Math.abs(a.entrou - a.pagou - a.caixa) < 1e-6);
+  assert.equal(b.pedidos, 1); assert.equal(b.produzidos, 1); assert.equal(b.novos, 1); assert.equal(a.incompletos, 0);
+  assert.equal(a.entregues.length, a.pedidos); assert.ok(LINHAS.flatMap((x) => x[1]).every((l) => Number.isFinite(a[l[1]])));
+  const m = mesesComDados(db, '2026-12-24'); assert.equal(m[0], '2026-12'); assert.ok(m.includes('2026-09')); assert.deepEqual(mesesComDados(vazio(), '2027-01-02'), ['2027-01']);
+  db.produtos[0].receita = []; const p = db.pedidos.find((x) => x.status === 'aberto' && x.itens.some((i) => i.produto === db.produtos[0].id));
+  entregar(db, p.id, '2026-12-24'); assert.equal(relatorio(db, '2026-12').incompletos, 1);
+});
+test('clientes: recorrente, esporádico e um pedido só', () => {
+  const db = vazio(); db.clientes.push({ id: 'c', nome: 'Ana', fone: '', insta: '' });
+  const ped = (d) => db.pedidos.push({ id: d, clienteId: 'c', status: 'entregue', entregueEm: d, entrega: `${d}T10:00`, itens: [{ produto: 'b', qtd: 1, preco: 50 }], pagamentos: [] }), f = () => perfilCliente(db, 'c', '2026-12-24');
+  assert.equal(f().tipo, 'nenhum'); ped('2026-01-10'); assert.equal(f().tipo, 'um'); ped('2026-10-01'); ped('2026-11-01'); assert.equal(f().tipo, 'esporadico');
+  ped('2026-12-01'); assert.equal(f().tipo, 'recorrente'); assert.equal(f().total, 200); assert.equal(f().ultimo, '2026-12-01'); assert.equal(f().cada, 108);
+  assert.equal(perfilCliente(db, 'c', '2027-12-24').tipo, 'esporadico');
+});
+
+test('gráficos: as partes somam o total do mês, e faturamento menos custos dá o lucro', () => {
+  const db = juntarClientes(exemplo('2026-12-24'));
+  for (const m of ['2026-12', '2026-11']) {
+    const soma = (k) => partesMes(db, m, k).reduce((s, x) => s + x.v, 0), v = (k) => valorMes(db, m, k), igual = (a, b) => assert.ok(Math.abs(a - b) < 0.01, `${a} ${b}`);
+    for (const k of ['vendas', 'custos', 'contas', 'compras']) igual(soma(k), v(k));
+    igual(soma('clientes'), v('vendas')); igual(v('vendas') - v('custos'), v('lucro')); for (const k of Object.keys(POR_MES)) if (k !== 'resumo') assert.ok(Number.isFinite(v(k)));
+  }
+  const gas = partesMes(db, '2026-12', 'contas').find((x) => x.nome === 'Gás'); assert.equal(valorMes(db, '2026-11', 'contas', gas.id), 115); assert.equal(valorMes(db, '2020-01', 'contas', gas.id), 0);
+});
+test('gráficos: eixo redondo com zero, sobra em Outros e fatias que fecham a volta', () => {
+  assert.deepEqual(escala([920, -101]).marcas, [-500, 0, 500, 1000]); assert.deepEqual(escala([0, 0]).marcas, [0, 1]); assert.equal(escala([1500]).ate, 1500);
+  const p = Array.from({ length: 9 }, (_, i) => ({ id: `${i}`, nome: `n${i}`, v: 9 - i })), l = maiores(p); assert.equal(l.length, 6); assert.equal(l[5].v, 10); assert.equal(maiores(p.slice(0, 6)).length, 6);
+  const f = fatias(l); assert.ok(Math.abs(f.at(-1).ate - 2 * Math.PI) < 1e-9); assert.equal(Math.round(f.reduce((s, x) => s + x.pct, 0)), 100);
+});
+
+test('limpeza: apaga o período sem mudar o estoque, o preço médio nem o que ainda está em aberto', () => {
+  const db = juntarClientes(exemplo('2026-12-24')), antes = estoque(db), tam = tamanhos(db).total, tudo = { pedidos: true, estoque: true, tarefas: true, gastos: true };
+  const abertos = db.pedidos.filter((p) => p.status !== 'entregue').length, falta = aLimpar(db, '0000-01-01', '2026-12-23', tudo).devendo, l = limpar(db, '0000-01-01', '2026-12-23', tudo);
+  assert.ok(l.pedidos.length >= 6 && l.movs.length && tamanhos(db).total < tam); assert.equal(db.pedidos.length, abertos + falta);
+  const depois = estoque(db); for (const k in antes) { assert.ok(Math.abs(antes[k].qtd - depois[k].qtd) < 1e-6, k); assert.ok(Math.abs((antes[k].custo ?? 0) - (depois[k].custo ?? 0)) < 1e-6, k); }
+  assert.equal(saldoAte(db, 'farinha'), '2026-12-23'); assert.deepEqual(lerCopia(copiaTexto(db)), db);
+  limpar(db, '0000-01-01', '2026-12-23', tudo); assert.ok(Math.abs(estoque(db).farinha.qtd - antes.farinha.qtd) < 1e-6);
+});
+test('limpeza: reabrir um pedido produzido antes do saldo devolve os ingredientes', () => {
+  const db = vazio(); db.insumos.push({ id: 'f', nome: 'Farinha', un: 'kg', min: 0, tipo: 'ing' }); db.produtos.push({ id: 'b', nome: 'Bolo', un: 'bolo', preco: 50, rende: 1, minutos: 0, receita: [{ insumo: 'f', qtd: 1, etapa: 0 }], etapas: [{ nome: '', minutos: 0 }] });
+  db.movs.push({ id: 'c', data: '2026-01-01', insumo: 'f', qtd: 10, preco: 4, tipo: 'compra' }); db.pedidos.push({ id: 'p', cliente: 'Ana', entrega: '2026-03-01T10:00', produzir: '2026-01-10', itens: [{ produto: 'b', qtd: 2, preco: 50 }], pagamentos: [], status: 'aberto' });
+  produzir(db, 'p', '2026-01-10'); limpar(db, '2026-01-01', '2026-01-31', { pedidos: true, estoque: true }); assert.equal(estoque(db).f.qtd, 8); assert.equal(db.pedidos.length, 1);
+  reabrir(db, 'p'); assert.equal(estoque(db).f.qtd, 10); assert.equal(estoque(db).f.custo, 4);
+});
+test('preços: média do mês, último preço quando não comprou e custo da receita acompanhando', () => {
+  const db = vazio(); db.config.valorHora = 0; db.insumos.push({ id: 'f', nome: 'Farinha', un: 'kg', min: 0, tipo: 'ing' }); db.produtos.push({ id: 'b', nome: 'Bolo', un: 'bolo', preco: 50, rende: 1, minutos: 0, receita: [{ insumo: 'f', qtd: 2, etapa: 0 }], etapas: [{ nome: '', minutos: 0 }] });
+  const c = (data, qtd, preco) => db.movs.push({ id: data + preco, data, insumo: 'f', qtd, preco, tipo: 'compra' }); c('2026-01-05', 1, 4); c('2026-01-20', 3, 8); c('2026-03-02', 1, 10.5);
+  assert.equal(precosMes(db, '2026-01').f.v, 7); assert.deepEqual(precosMes(db, '2026-02').f, { v: 8, comprou: false, custo: 8 }); assert.equal(precosMes(db, '2025-12').f.v, null);
+  assert.equal(custoNoMes(db, db.produtos[0], '2026-01'), 14); assert.equal(custoNoMes(db, db.produtos[0], '2025-12'), 8);
+  const e = evolucao(db, ['2026-01', '2026-02', '2026-03']); assert.equal(e.itens[0].dif, 50); assert.deepEqual(e.produtos[0].custo, [14, 16, 21]); assert.deepEqual(e.produtos[0].vendido, [null, null, null]);
 });

@@ -44,6 +44,7 @@ export async function guardar(quando, texto) {
   const ks = (await listar()).slice(GUARDA);
   if (ks.length) await usar(COPIAS, 'readwrite', (s) => { ks.forEach((k) => s.delete(k)); });
 }
+export async function manter(n) { const ks = (await listar()).slice(n); if (ks.length) await usar(COPIAS, 'readwrite', (s) => { ks.forEach((k) => s.delete(k)); }); }
 // Da mais nova para a mais antiga.
 export const listar = async () => (await usar(COPIAS, 'readonly', (s) => s.getAllKeys())).sort().reverse();
 export const ler = async (quando) => (await usar(COPIAS, 'readonly', (s) => s.get(quando)))?.texto;

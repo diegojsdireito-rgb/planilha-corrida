@@ -56,10 +56,11 @@ export function estoque(db) {
   const ordem = db.movs.map((m, n) => [m, n]).sort((a, b) => (a[0].data < b[0].data ? -1 : a[0].data > b[0].data ? 1 : a[1] - b[1]));
   // Quem não controla o estoque de um item não fica devendo: a saída só conta a partir da primeira compra ou contagem dele.
   const inicio = {};
-  ordem.forEach(([m], k) => { if (!inicio[m.insumo] && (m.tipo === 'compra' || m.tipo === 'contagem')) inicio[m.insumo] = { data: m.data, k, conta: m.tipo === 'contagem' }; });
+  ordem.forEach(([m], k) => { if (!inicio[m.insumo] && ['compra', 'contagem', 'saldo'].includes(m.tipo)) inicio[m.insumo] = { data: m.data, k, conta: m.tipo === 'contagem' }; });
   for (let k = 0; k < ordem.length; k++) {
     const m = ordem[k][0], e = r[m.insumo], ini = inicio[m.insumo];
     if (!e) continue;
+    if (m.tipo === 'saldo') { e.qtd = m.qtd; e.custo = m.preco; continue; } // resumo do histórico apagado: recomeça daqui
     if (m.qtd < 0 && m.tipo !== 'contagem' && (!ini || m.data < ini.data || (ini.conta && k < ini.k))) continue;
     if (m.tipo === 'compra') {
       e.custo = e.custo === null || e.qtd <= 0 ? m.preco : (e.qtd * e.custo + m.qtd * m.preco) / (e.qtd + m.qtd);
@@ -132,7 +133,7 @@ export function produzir(db, id, dia) {
   for (const x of p.extras || []) x.custo = est[x.insumo]?.custo || 0;
   for (const it of p.itens) {
     const c = custoProduto(db, porId(db.produtos, it.produto), juntos(db, p.produzir, it.produto) || undefined);
-    it.custo = { ingredientes: c.ingredientes, tempo: c.tempo, fixos: c.fixos + c.forno };
+    it.custo = { ingredientes: c.ingredientes, tempo: c.tempo, fixos: c.fixos + c.forno, ...((c.semPreco.length || c.semForno.length || !porId(db.produtos, it.produto).receita.length) && { falta: true }) };
   }
   for (const k in gasto) db.movs.push({ id: novoId(), data: dia, insumo: k, qtd: -gasto[k], tipo: 'producao', pedido: id });
   p.status = 'produzido';
@@ -154,6 +155,8 @@ export function entregar(db, id, dia) {
 export function reabrir(db, id) {
   const p = porId(db.pedidos, id);
   if (!p) return;
+  // Se parte do histórico já virou saldo, a devolução entra depois dele.
+  for (const m of db.movs.filter((x) => x.pedido === id && saldoAte(db, x.insumo) >= x.data)) db.movs.push({ id: novoId(), data: saldoAte(db, m.insumo), insumo: m.insumo, qtd: -m.qtd, tipo: 'contagem' });
   db.movs = db.movs.filter((m) => m.pedido !== id);
   p.status = 'aberto';
   delete p.produzidoEm; delete p.entregueEm;
@@ -256,6 +259,95 @@ export function ultimosMeses(db, mes, n = 6) {
   return l.slice(i < 0 ? -1 : i);
 }
 
+// ---------- Histórico e relatório ----------
+// Quando o pedido foi feito. Os de antes deste registro contam pelo primeiro pagamento ou pelo dia de produzir, o que vier antes.
+export const feitoEm = (p) => p.feitoEm || [...p.pagamentos.map((x) => x.data), p.produzir, p.entrega?.slice(0, 10)].filter(Boolean).sort()[0] || '';
+export const dataPedido = (p) => p.entregueEm || p.entrega.slice(0, 10);
+
+// Tudo de um mês, para o relatório: pedidos, produção, resultado e caixa.
+export function relatorio(db, mes) {
+  const f = financeiro(db, mes), no = (d) => (d || '').slice(0, 7) === mes;
+  const entregues = db.pedidos.filter((p) => p.status === 'entregue' && no(p.entregueEm)).sort((a, b) => a.entregueEm.localeCompare(b.entregueEm) || a.entrega.localeCompare(b.entrega));
+  const produzidos = db.pedidos.filter((p) => p.status !== 'aberto' && no(p.produzidoEm)), prod = {};
+  for (const i of produzidos.flatMap((p) => p.itens)) prod[i.produto] = limpa((prod[i.produto] || 0) + i.qtd);
+  const primeiro = {};
+  for (const p of db.pedidos) if (p.status === 'entregue' && p.clienteId && (!primeiro[p.clienteId] || p.entregueEm < primeiro[p.clienteId])) primeiro[p.clienteId] = p.entregueEm;
+  const cli = [...new Set(entregues.map((p) => p.clienteId).filter(Boolean))];
+  return { ...f, mes, feitos: db.pedidos.filter((p) => no(feitoEm(p))).length, produzidos: produzidos.length, entregues, clientes: cli.length, novos: cli.filter((c) => no(primeiro[c])).length,
+    medio: f.pedidos ? f.vendas / f.pedidos : 0, contas: f.mensais + f.avulsos, pagou: f.compras + f.mensais + f.avulsos,
+    producao: Object.entries(prod).map(([produto, qtd]) => ({ produto, qtd })).sort((a, b) => b.qtd - a.qtd),
+    incompletos: entregues.filter((p) => p.itens.some((i) => !i.custo || i.custo.falta)).length };
+}
+// Linhas do relatório: nome, campo, se é dinheiro e se aumentar é bom (1) ou ruim (-1).
+export const LINHAS = [
+  ['Pedidos', [['Pedidos feitos', 'feitos', 0, 1], ['Pedidos produzidos', 'produzidos', 0, 1], ['Pedidos entregues', 'pedidos', 0, 1], ['Clientes atendidos', 'clientes', 0, 1], ['Clientes novos', 'novos', 0, 1]]],
+  ['Resultado das entregas', [['Faturou', 'vendas', 1, 1], ['Valor médio por pedido', 'medio', 1, 1], ['Ingredientes e embalagens usados', 'ingredientes', 1, -1], ['Perdas', 'perdas', 1, -1], ['Contas e gastos', 'contas', 1, -1], ['Sobrou para você', 'sobra', 1, 1], ['Valor do seu tempo', 'tempo', 1, 0], ['Lucro depois de pagar seu tempo', 'lucro', 1, 1]]],
+  ['Dinheiro no caixa', [['Recebeu dos clientes', 'entrou', 1, 1], ['Pagou em compras', 'compras', 1, -1], ['Pagou em contas e gastos', 'contas', 1, -1], ['Saldo do mês', 'caixa', 1, 1]]],
+];
+// ---------- Números dos gráficos ----------
+export const POR_MES = { resumo: 'Faturamento, custos e lucro', vendas: 'Faturamento', custos: 'Custos', contas: 'Contas e gastos', compras: 'Compras', lucro: 'Lucro depois do seu tempo', sobra: 'Sobrou para você', pedidos: 'Pedidos entregues' };
+export const DIVISAO = { custos: 'Custos por tipo', vendas: 'Faturamento por produto', clientes: 'Faturamento por cliente', lucro: 'Lucro por produto', contas: 'Contas e gastos, um por um', compras: 'Compras por item' };
+// Em que se divide a medida no mês: [{ id, nome, v }], do maior para o menor.
+export function partesMes(db, mes, med) {
+  const no = (d) => (d || '').slice(0, 7) === mes, m = {}, soma = (id, nome, v) => { (m[id] ||= { id, nome, v: 0 }).v += v; };
+  if (med === 'custos') { const f = financeiro(db, mes); soma('ing', 'Ingredientes e embalagens', f.ingredientes); soma('contas', 'Contas e gastos', f.mensais + f.avulsos); soma('tempo', 'Seu tempo', f.tempo); soma('perdas', 'Perdas', f.perdas); }
+  if (med === 'vendas' || med === 'lucro') for (const x of financeiro(db, mes).produtos) soma(x.produto, porId(db.produtos, x.produto)?.nome || 'Produto', x[med]);
+  if (med === 'clientes') for (const p of db.pedidos) if (p.status === 'entregue' && no(p.entregueEm)) soma(p.clienteId || 'sem', porId(db.clientes, p.clienteId)?.nome || p.cliente || 'Sem nome', totalPedido(p));
+  if (med === 'contas') for (const c of db.custos) if (valeNoMes(c, mes)) soma(chave(c.nome), c.nome, c.valor);
+  if (med === 'compras') for (const x of db.movs) if (x.tipo === 'compra' && no(x.data)) soma(x.insumo, porId(db.insumos, x.insumo)?.nome || 'Item', x.qtd * x.preco);
+  return Object.values(m).filter((x) => Math.abs(x.v) > 0.004).sort((a, b) => b.v - a.v);
+}
+// Valor da medida no mês inteiro ou, com "so", de uma parte apenas (uma conta, um produto, um item).
+export function valorMes(db, mes, med, so) {
+  if (so) return partesMes(db, mes, med).find((x) => x.id === so)?.v || 0;
+  const f = financeiro(db, mes);
+  return { custos: f.vendas - f.lucro, contas: f.mensais + f.avulsos }[med] ?? f[med];
+}
+
+// ---------- Evolução de preços ----------
+// Preço de cada item no mês: a média do que pagou nele ou, sem compra, o último preço de antes.
+export function precosMes(db, mes) {
+  const r = {};
+  for (const i of db.insumos) {
+    const l = db.movs.filter((m) => m.insumo === i.id && m.preco > 0 && (m.tipo === 'compra' || m.tipo === 'saldo') && m.data.slice(0, 7) <= mes), no = l.filter((m) => m.tipo === 'compra' && m.data.slice(0, 7) === mes), q = no.reduce((s, m) => s + m.qtd, 0);
+    const ult = l.reduce((a, m) => (!a || m.data >= a.data ? m : a), null);
+    r[i.id] = { v: q > 0 ? no.reduce((s, m) => s + m.qtd * m.preco, 0) / q : ult ? ult.preco : db.movs.some((m) => m.insumo === i.id && m.tipo === 'compra') ? null : i.preco || null, comprou: q > 0 };
+    // Antes da primeira compra não se sabe o preço; no custo da receita vale o primeiro que houver.
+    r[i.id].custo = r[i.id].v ?? db.movs.filter((m) => m.insumo === i.id && m.preco > 0 && (m.tipo === 'compra' || m.tipo === 'saldo')).reduce((a, m) => (!a || m.data < a.data ? m : a), null)?.preco ?? null;
+  }
+  return r;
+}
+// Quanto custaria no mês fazer a receita de hoje, com os preços e as contas daquele mês.
+export function custoNoMes(db, p, mes, precos = precosMes(db, mes)) {
+  if (!p.receita.length) return null;
+  const est = Object.fromEntries(Object.entries(precos).map(([k, x]) => [k, { custo: x.custo }])), c = custoProduto({ ...db, custos: db.custos.filter((x) => x.tipo === 'mensal' && valeNoMes(x, mes)).map((x) => ({ ...x, desde: '', ate: '' })) }, p, undefined, est);
+  return c.semPreco.length ? null : c.total;
+}
+// Mês a mês: preço de cada item; custo e preço médio de venda de cada produto.
+export function evolucao(db, meses) {
+  const ps = meses.map((m) => precosMes(db, m)), fs = meses.map((m) => financeiro(db, m).produtos), dif = (l) => { const c = l.filter((x) => x != null); return c.length > 1 && c[0] > 0 ? (100 * (c.at(-1) - c[0])) / c[0] : null; };
+  const itens = db.insumos.filter((i) => !i.arquivado).map((i) => { const l = ps.map((x) => x[i.id].v); return { id: i.id, nome: i.nome, un: i.un, v: l, comprou: ps.map((x) => x[i.id].comprou), dif: dif(l) }; }).filter((x) => x.v.some((k) => k != null));
+  const produtos = db.produtos.filter((p) => !p.arquivado && p.receita.length).map((p) => { const custo = meses.map((m, k) => custoNoMes(db, p, m, ps[k])), v = fs.map((f) => { const x = f.find((k) => k.produto === p.id); return x ? x.vendas / x.qtd : null; }); return { id: p.id, nome: p.nome, un: p.un, custo, vendido: v, dif: dif(custo) }; });
+  return { itens, produtos };
+}
+
+// Meses com algum movimento, do atual para trás.
+export function mesesComDados(db, hoje) {
+  const d = [...db.pedidos.flatMap((p) => [feitoEm(p), p.entregueEm, ...p.pagamentos.map((x) => x.data)]), ...db.movs.map((m) => m.data), ...db.custos.map((c) => c.desde || c.data)].filter(Boolean).map((x) => x.slice(0, 7)).sort()[0] || hoje.slice(0, 7), l = [];
+  for (let [a, m] = hoje.split('-').map(Number), x; (x = `${a}-${pad(m)}`) >= d && l.length < 120;) { l.push(x); if (!--m) { m = 12; a--; } }
+  return l.length ? l : [hoje.slice(0, 7)];
+}
+
+// Com que frequência a pessoa compra, só com pedidos entregues.
+// Recorrente: 3 ou mais nos últimos 6 meses. Um pedido só: comprou uma vez. O resto é esporádico.
+export function perfilCliente(db, id, hoje) {
+  const todos = db.pedidos.filter((p) => p.clienteId === id), l = todos.filter((p) => p.status === 'entregue').sort((a, b) => a.entregueEm.localeCompare(b.entregueEm)), n = l.length;
+  const recentes = l.filter((p) => p.entregueEm > somaDias(hoje, -183)).length, dias = n > 1 ? Math.round((dataDe(l[n - 1].entregueEm) - dataDe(l[0].entregueEm)) / 864e5) : 0, q = {};
+  for (const i of l.flatMap((p) => p.itens)) q[i.produto] = (q[i.produto] || 0) + 1;
+  return { tipo: recentes >= 3 ? 'recorrente' : n > 1 ? 'esporadico' : n ? 'um' : 'nenhum', entregues: n, abertos: todos.length - n, total: l.reduce((s, p) => s + totalPedido(p), 0),
+    primeiro: l[0]?.entregueEm, ultimo: l[n - 1]?.entregueEm, cada: dias ? Math.round(dias / (n - 1)) : 0, favorito: Object.entries(q).sort((a, b) => b[1] - a[1])[0]?.[0] };
+}
+
 // Custo guardado quando o pedido foi produzido; null se ainda não foi.
 export const custoPedido = (p) => (p.itens.every((i) => i.custo) ? p.itens.reduce((s, i) => s + i.qtd * (i.custo.ingredientes + i.custo.tempo + i.custo.fixos), 0) + (p.extras || []).reduce((s, x) => s + x.qtd * (x.custo || 0), 0) : null);
 
@@ -318,14 +410,65 @@ export function producao(db, de, ate) {
   return Object.entries(r).map(([id, qtd]) => ({ produto: porId(db.produtos, id), qtd })).filter((x) => x.produto).map((x) => ({ ...x, receitas: limpa(x.qtd / x.produto.rende) }));
 }
 
+// ---------- Clientes ----------
+// Aceita "@fulana", "fulana" ou o endereço do perfil. Vazio vira ''; o que não serve vira null.
+export function insta(v) {
+  const s = String(v ?? '').trim().replace(/^(https?:\/\/)?(www\.|m\.)?instagram\.com\//i, '').replace(/[/?#].*$/, '').replace(/^@\s*/, '');
+  return !s ? '' : /^[A-Za-z0-9._]{1,30}$/.test(s) ? s.toLowerCase() : null;
+}
+// Número para o link do WhatsApp; '' se não parece celular. Sem o código do país, supõe Brasil.
+export function whats(v) {
+  const n = String(v ?? '').replace(/\D/g, '').replace(/^0+/, '');
+  return /^\s*\+(?!55)/.test(String(v ?? '')) ? n : /^[1-9]\d9\d{8}$/.test(n) ? `55${n}` : /^55[1-9]\d9\d{8}$/.test(n) ? n : '';
+}
+const igual = (a, b) => { const c = (x) => String(x ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/\s+/g, ' '); return c(a) === c(b) && c(a) !== ''; };
+export const clientesDe = (db, nome) => db.clientes.filter((c) => igual(c.nome, nome));
+export const contatoDe = (db, p) => { const c = porId(db.clientes, p.clienteId); return [c?.fone || p.fone, c?.insta && `@${c.insta}`].filter(Boolean).join(', '); };
+// Pedidos de antes do cadastro de clientes ganham um, a partir do nome e do telefone que já tinham.
+export function juntarClientes(db) {
+  const n = (f) => String(f ?? '').replace(/\D/g, '');
+  for (const p of db.pedidos) {
+    if (!p.cliente?.trim() || porId(db.clientes, p.clienteId)) continue;
+    let c = clientesDe(db, p.cliente).find((x) => !n(p.fone) || !n(x.fone) || n(x.fone) === n(p.fone));
+    if (!c) db.clientes.push(c = { id: novoId(), nome: p.cliente.trim(), fone: '', insta: '' });
+    c.fone ||= p.fone || ''; p.clienteId = c.id;
+  }
+  return db;
+}
+
 // ---------- Cópia de segurança ----------
 export const APP_ID = 'caderno-confeitaria';
-export const copiaTexto = (db) => JSON.stringify({ app: APP_ID, criadoEm: new Date().toISOString(), db }, null, 1);
+export const copiaTexto = (db) => JSON.stringify({ app: APP_ID, criadoEm: new Date().toISOString(), db });
+
+// ---------- Memória ----------
+const letras = (x) => JSON.stringify(x ?? '').length;
+// Quanto cada parte ocupa, em caracteres.
+export function tamanhos(db) {
+  const fotos = db.produtos.reduce((s, p) => s + (p.foto || '').length, 0) + (db.marca.logo || '').length, pedidos = letras(db.pedidos), movs = letras(db.movs), total = letras(db);
+  return { total, fotos, pedidos, movs, resto: total - fotos - pedidos - movs };
+}
+// Até que dia o histórico deste item já virou saldo.
+export const saldoAte = (db, insumo) => db.movs.filter((m) => m.tipo === 'saldo' && m.insumo === insumo).reduce((a, m) => (m.data > a ? m.data : a), '');
+// O que sai do histórico entre duas datas. Pedido por entregar ou com valor a receber nunca sai.
+export function aLimpar(db, de, ate, o) {
+  const no = (d) => !!d && d.slice(0, 10) >= de && d.slice(0, 10) <= ate;
+  const entregues = o.pedidos ? db.pedidos.filter((p) => p.status === 'entregue' && no(p.entregueEm)) : [], pedidos = entregues.filter((p) => recebido(p) >= totalPedido(p) - 0.005), saem = new Set(pedidos.map((p) => p.id)), ficam = new Set(db.pedidos.map((p) => p.id).filter((id) => !saem.has(id)));
+  const r = { pedidos, devendo: entregues.length - pedidos.length, movs: o.estoque ? db.movs.filter((m) => no(m.data) && !ficam.has(m.pedido)) : [], tarefas: o.tarefas ? db.tarefas.filter((t) => t.feita && no(t.data)) : [], custos: o.gastos ? db.custos.filter((c) => c.tipo === 'avulso' && no(c.data)) : [] };
+  return { ...r, letras: [...r.pedidos, ...r.movs, ...r.tarefas, ...r.custos].reduce((s, x) => s + letras(x) + 1, 0) };
+}
+// Apaga e deixa um saldo por item no último dia, para o estoque e o preço médio continuarem iguais.
+export function limpar(db, de, ate, o) {
+  const l = aLimpar(db, de, ate, o), fora = new Set([...l.pedidos, ...l.movs, ...l.tarefas, ...l.custos]), antes = db.movs.filter((m) => m.data <= ate), est = estoque({ insumos: db.insumos.map((i) => ({ id: i.id })), movs: antes });
+  const itens = [...new Set(l.movs.map((m) => m.insumo))].filter((id) => est[id] && antes.some((m) => m.insumo === id && ['compra', 'contagem', 'saldo'].includes(m.tipo)));
+  for (const k of ['pedidos', 'movs', 'tarefas', 'custos']) db[k] = db[k].filter((x) => !fora.has(x));
+  for (const id of itens) db.movs.push({ id: novoId(), data: ate, insumo: id, qtd: est[id].qtd, preco: est[id].custo, tipo: 'saldo' });
+  return l;
+}
 export function lerCopia(texto) {
   let d;
   try { d = JSON.parse(texto); } catch { throw new Error('Não consegui ler este arquivo. Escolha a cópia salva por este app (.json).'); }
   const listas = ['insumos', 'produtos', 'pedidos', 'tarefas', 'movs', 'custos'];
-  if (d?.app !== APP_ID || !d.db || !listas.every((l) => Array.isArray(d.db[l])) || !d.db.config) throw new Error('Este arquivo não é uma cópia deste app.');
+  if (d?.app !== APP_ID || !d.db || !listas.every((l) => Array.isArray(d.db[l])) || (d.db.clientes && !Array.isArray(d.db.clientes)) || !d.db.config) throw new Error('Este arquivo não é uma cópia deste app.');
   // Fora dos textos livres, só passam códigos, datas e números. Isso barra arquivo adulterado.
   const LIVRES = ['nome', 'cliente', 'fone', 'obs', 'titulo', 'foto', 'contato', 'logo', 'pessoa', 'preparo'];
   const certo = (v, k) => (Array.isArray(v) ? v.every((x) => certo(x, k)) : v && typeof v === 'object' ? Object.entries(v).every(([n, x]) => certo(x, n)) : typeof v !== 'string' || LIVRES.includes(k) || /^[\p{L}\p{N} _:.@-]*$/u.test(v));
@@ -333,6 +476,6 @@ export function lerCopia(texto) {
   for (const p of d.db.produtos) if (p.foto && !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(p.foto)) p.foto = '';
   // O logotipo só entra se for mesmo uma imagem embutida.
   const m = d.db.marca || {};
-  d.db.marca = { nome: String(m.nome || ''), pessoa: String(m.pessoa || ''), contato: String(m.contato || ''), cor: String(m.cor || 'rosa'), logo: /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(m.logo || '') ? m.logo : '' };
+  d.db.marca = { nome: String(m.nome || ''), pessoa: String(m.pessoa || ''), contato: String(m.contato || ''), cor: String(m.cor || 'rosa'), moldura: String(m.moldura || 'renda'), logo: /^data:image\/png;base64,[A-Za-z0-9+/=]+$/.test(m.logo || '') ? m.logo : '' };
   return d.db;
 }
