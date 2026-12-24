@@ -1,0 +1,520 @@
+// Telas. As contas ficam em motor.js; aqui só se mostra e se recolhe o que a pessoa digita.
+import * as M from './motor.js';
+import { exemplo, vazio } from './exemplo.js';
+import { montarPdf, intervalo, CORES } from './impressao.js';
+
+const $ = (s) => document.querySelector(s);
+const h = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
+const hoje = () => M.iso(new Date());
+const R = (v) => (Math.abs(v) < 0.005 ? 0 : v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const N = (v) => v.toLocaleString('pt-BR', { maximumFractionDigits: 3 });
+const campoN = (v) => (v == null ? '' : String(Math.round(v * 1e4) / 1e4).replace('.', ','));
+const PL = { un: ['unidade', 'unidades'], bdj: ['bandeja', 'bandejas'], pct: ['pacote', 'pacotes'], lata: ['lata', 'latas'], L: ['litro', 'litros'], kg: ['kg', 'kg'] };
+const Q = (v, un) => {
+  const m = M.MENORES[un];
+  if (m && v && Math.abs(v) < 1) return `${N(Math.round(v * m[1]))} ${m[0]}`;
+  return `${N(v)} ${PL[un][Math.abs(v) >= 2 || v === 0 ? 1 : 0]}`;
+};
+const dt = (s, o = { weekday: 'long', day: 'numeric', month: 'long' }) => M.dataDe(s).toLocaleDateString('pt-BR', o);
+const curta = (s) => dt(s, { day: '2-digit', month: '2-digit' });
+const quando = (s) => { const n = Math.round((M.dataDe(s) - M.dataDe(hoje())) / 864e5); return n === 0 ? 'hoje' : n === 1 ? 'amanhã' : n === -1 ? 'ontem' : dt(s, { weekday: 'short', day: '2-digit', month: '2-digit' }).replace('.', ''); };
+const horas = (m) => { const t = Math.round(m); return t < 60 ? `${t} min` : `${Math.floor(t / 60)}h${t % 60 ? String(t % 60).padStart(2, '0') : ''}`; };
+const nomeMes = (m) => dt(`${m}-15`, { month: 'long', year: 'numeric' });
+const outroMes = (m, n) => { const d = M.dataDe(`${m}-15`); d.setMonth(d.getMonth() + n); return M.iso(d).slice(0, 7); };
+const ico = (d) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>`;
+const VISTO = ico('M5 12.5l4.5 4.5L19 7.5');
+
+// ---------- Guardar ----------
+const CHAVE = 'confeitaria-v1';
+let db;
+try { db = JSON.parse(localStorage.getItem(CHAVE)); } catch { /* sem armazenamento: usa o exemplo */ }
+if (!db?.insumos) db = exemplo(hoje());
+db = { ...vazio(), ...db };
+let ui = { aba: 'agenda', per: '7', de: hoje(), ate: M.somaDias(hoje(), 7), ver: 'tudo', modo: 'lista', mes: hoje().slice(0, 7), dia: hoje(), busca: '', est: 'todos', fin: hoje().slice(0, 7), folha: null };
+let antes = null, relogio;
+
+const acha = (lista, id) => db[lista].find((x) => x.id === id);
+const prod = (id) => acha('produtos', id) || { nome: 'Produto', un: '', receita: [], rende: 1 };
+const vivos = (l) => db[l].filter((x) => !x.arquivado).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+const nomes = (p) => p.itens.map((i) => `${N(i.qtd)} ${unv(prod(i.produto), i.qtd)}`).join(' + ');
+// "3 bolo de morango" soa mal: bolos aparecem como "3× Bolo de morango", e litro ou cento com a unidade.
+function unv(p, q) { return /^(litro|cento|kg|fatia|pote|bandeja|unidade)$/.test(p.un) ? `${p.un}${q >= 2 && p.un !== 'kg' ? 's' : ''} de ${p.nome.toLowerCase()}` : `× ${p.nome.toLowerCase()}`; }
+
+function mudar(texto, fn) {
+  const foto = JSON.stringify(db);
+  const r = fn();
+  if (r === false) return;
+  antes = foto;
+  salvar(); pintar(); avisar(typeof r === 'string' ? r : texto, true);
+}
+let guardou = true;
+function salvar() { try { localStorage.setItem(CHAVE, JSON.stringify(db)); guardou = true; } catch { guardou = false; } }
+function avisar(t, desfaz) {
+  if (!guardou) t = 'Atenção: não coube no aparelho, e a última mudança não ficou guardada. Desfaça ou tire algumas fotos.';
+  const a = $('#aviso');
+  a.innerHTML = `<span>${h(t)}</span>${desfaz ? '<button type="button" data-a="desfazer">Desfazer</button>' : ''}`;
+  a.classList.add('on'); clearTimeout(relogio); relogio = setTimeout(() => a.classList.remove('on'), 7000);
+}
+
+// ---------- Período, usado na Agenda e em Comprar ----------
+const PER = [['0', 'Hoje'], ['1', 'Amanhã'], ['3', '3 dias'], ['7', '7 dias'], ['30', '30 dias'], ['x', 'Escolher datas']];
+function faixa() {
+  const t = hoje();
+  if (ui.per === 'x') return ui.de <= ui.ate ? [ui.de, ui.ate] : [ui.ate, ui.de];
+  return ui.per === '1' ? [M.somaDias(t, 1), M.somaDias(t, 1)] : [t, M.somaDias(t, +ui.per)];
+}
+const escolha = (nome, lista, atual) => lista.map(([v, t]) => `<button type="button" data-a="ui" data-k="${nome}" data-v="${v}" aria-pressed="${v === atual}">${t}</button>`).join('');
+const periodo = () => `<div class="chips" role="group" aria-label="Período">${escolha('per', PER, ui.per)}</div>
+${ui.per === 'x' ? `<div class="g2"><label>De<input type="date" id="pde" data-ui="de" value="${ui.de}"></label><label>Até<input type="date" id="pate" data-ui="ate" value="${ui.ate}"></label></div>` : ''}`;
+
+// ---------- Agenda ----------
+const SIT = { aberto: ['A produzir', ''], produzido: ['Pronto', 'gema'], entregue: ['Entregue', 'ok'] };
+const selo = (p) => { const atraso = p.status !== 'entregue' && p.entrega.slice(0, 10) < hoje(); return `<span class="selo ${atraso ? 'ruim' : SIT[p.status][1]}">${atraso ? 'Atrasado' : SIT[p.status][0]}</span>`; };
+const mini = (p) => { const l = p.itens.map((i) => prod(i.produto)).filter((x) => x.foto); return l.length ? `<span class="minis">${l.slice(0, 3).map((x) => `<img src="${h(x.foto)}" alt="${h(x.nome)}">`).join('')}</span>` : ''; };
+const TIPO = { mercado: 'Mercado', producao: 'Cozinha', outro: 'Tarefa' };
+
+const liPedido = (p) => `<div class="item"><time>${p.entrega.slice(11, 16)}</time><button type="button" class="abrir" data-a="pedido" data-id="${p.id}"><b>${h(p.cliente || 'Sem nome')}</b><small>Entregar ${h(nomes(p))}</small>${mini(p)}</button>${selo(p)}</div>`;
+const liProduzir = (p) => `<div class="item"><time>${p.horaProduzir || 'Fazer'}</time><button type="button" class="abrir" data-a="pedido" data-id="${p.id}"><b>${h(nomes(p))}</b><small>Para ${h(p.cliente || 'sem nome')}, ${quando(p.entrega.slice(0, 10))} às ${p.entrega.slice(11, 16)}. ${horas(M.minutosDe(db, p.itens))} de trabalho</small>${mini(p)}</button><button type="button" class="marcar" data-a="produzir" data-id="${p.id}" aria-label="Marcar ${h(nomes(p))} como produzido">${VISTO}</button></div>`;
+function liTarefa(t) {
+  let extra = TIPO[t.tipo] || 'Tarefa';
+  if (t.tipo === 'mercado' && t.cobrir && !t.feita) { const l = listaMercado(t); extra = l.length ? `${l.length} ${l.length > 1 ? 'itens' : 'item'} na lista, para os pedidos até ${curta(t.cobrir)}` : `Nada falta para os pedidos até ${curta(t.cobrir)}`; }
+  return `<div class="item ${t.feita ? 'feita' : ''}"><time>${t.hora || 'Tarefa'}</time><button type="button" class="abrir" data-a="tarefa" data-id="${t.id}"><b>${h(t.titulo)}</b><small>${extra}${t.repetir ? `. Repete ${t.repetir === 'mensal' ? 'todo mês' : 'toda semana'}` : ''}</small></button><button type="button" class="marcar" data-a="feita" data-id="${t.id}" aria-pressed="${!!t.feita}" aria-label="${t.feita ? 'Reabrir' : 'Concluir'} ${h(t.titulo)}">${VISTO}</button></div>`;
+}
+const listaMercado = (t) => M.necessidade(db, hoje(), t.cobrir).filter((x) => x.comprar > 0);
+
+function blocoDia(d) {
+  const v = ui.ver, partes = [];
+  if (v !== 'entregas' && v !== 'producao') partes.push(...d.tarefas.map((t) => [t.hora || '00', liTarefa(t)]));
+  if (v === 'producao') partes.push(...d.tarefas.filter((t) => t.tipo === 'producao').map((t) => [t.hora || '00', liTarefa(t)]));
+  if (v === 'tudo' || v === 'producao') partes.push(...d.produzir.map((p) => [p.horaProduzir || '00', liProduzir(p)]));
+  if (v === 'tudo' || v === 'entregas') partes.push(...d.entregar.map((p) => [p.entrega.slice(11), liPedido(p)]));
+  if (!partes.length) return '';
+  partes.sort((a, b) => a[0].localeCompare(b[0]));
+  const t = quando(d.data), nome = ['hoje', 'amanhã'].includes(t) ? `${t}, ${dt(d.data, { day: 'numeric', month: 'long' })}` : dt(d.data);
+  return `<section class="dia"><header><h2>${nome}</h2>${d.minutos && v !== 'entregas' && v !== 'tarefas' ? `<span class="mute">${horas(d.minutos)} de cozinha</span>` : ''}</header>${partes.map((x) => x[1]).join('')}</section>`;
+}
+
+function atrasados() {
+  const t = hoje();
+  return [...db.pedidos.filter((p) => p.status !== 'entregue' && (p.entrega.slice(0, 10) < t || (p.status === 'aberto' && p.produzir < t))).map((p) => (p.status === 'aberto' ? liProduzir(p) : liPedido(p))), ...db.tarefas.filter((x) => !x.feita && x.data < t).map(liTarefa)];
+}
+
+function telaAgenda() {
+  const [de, ate] = faixa(), b = ui.busca.trim().toLowerCase();
+  const topo = `<div class="linha"><div class="seg" role="group" aria-label="Forma de ver" style="flex:1 1 220px">${escolha('modo', [['lista', 'Lista'], ['mes', 'Mês'], ['busca', 'Pedidos']], ui.modo)}</div><button type="button" class="b s" data-a="imprimir">Imprimir</button></div>`;
+  const filtro = `<div class="chips" role="group" aria-label="O que mostrar">${escolha('ver', [['tudo', 'Tudo'], ['producao', 'Produção'], ['entregas', 'Entregas'], ['tarefas', 'Tarefas']], ui.ver)}</div>`;
+  if (ui.modo === 'busca') {
+    const l = db.pedidos.filter((p) => !b || `${p.cliente} ${nomes(p)} ${p.obs}`.toLowerCase().includes(b)).sort((x, y) => y.entrega.localeCompare(x.entrega));
+    return `${topo}<label>Procurar por cliente ou produto<input id="busca" type="search" data-ui="busca" value="${h(ui.busca)}"></label><div class="dia">${l.map((p) => liPedido(p).replace(/<time>.*?<\/time>/, `<time>${curta(p.entrega.slice(0, 10))}</time>`)).join('') || '<p class="mute">Nenhum pedido encontrado.</p>'}</div>`;
+  }
+  if (ui.modo === 'mes') {
+    const ini = `${ui.mes}-01`, vazios = (M.dataDe(ini).getDay() + 6) % 7, fim = M.somaDias(`${outroMes(ui.mes, 1)}-01`, -1);
+    const ag = Object.fromEntries(M.agenda(db, ini, fim).map((d) => [d.data, d]));
+    let c = '<span></span>'.repeat(vazios);
+    for (let d = ini; d <= fim; d = M.somaDias(d, 1)) {
+      const x = ag[d], ps = x ? [x.entregar.length && 'pe', x.produzir.length && 'pp', x.tarefas.length && 'pt'].filter(Boolean) : [];
+      c += `<button type="button" class="${d === hoje() ? 'hj' : ''}" data-a="ui" data-k="dia" data-v="${d}" aria-pressed="${d === ui.dia}" aria-label="${dt(d)}${x ? `, ${x.entregar.length} entregas, ${x.produzir.length} produções, ${x.tarefas.length} tarefas` : ''}">${+d.slice(8)}<i>${ps.map((k) => `<span class="${k}"></span>`).join('')}</i></button>`;
+    }
+    const d = M.agenda(db, ui.dia, ui.dia)[0];
+    return `${topo}<div class="dois"><div class="card"><div class="linha"><button type="button" class="b s p" data-a="mes" data-k="mes" data-v="-1" aria-label="Mês anterior">‹</button><h2>${nomeMes(ui.mes)}</h2><button type="button" class="b s p" data-a="mes" data-k="mes" data-v="1" aria-label="Próximo mês">›</button></div><div class="mes">${['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'].map((x) => `<small>${x}</small>`).join('')}${c}</div><div class="leg"><span style="--c:#e8365a">Entrega</span><span style="--c:var(--gema)">Produção</span><span style="--c:#4a9bd4">Tarefa</span></div></div>
+    <div class="dia">${filtro}${(d && blocoDia(d)) || `<h2>${dt(ui.dia)}</h2><p class="mute">Nada marcado neste dia.</p>`}</div></div>`;
+  }
+  const dias = M.agenda(db, de, ate).map(blocoDia).join('');
+  const falta = M.necessidade(db, hoje(), ate).filter((x) => x.comprar > 0);
+  const atr = atrasados();
+  const prox = db.tarefas.filter((t) => t.tipo === 'mercado' && !t.feita && t.data >= hoje()).sort((x, y) => x.data.localeCompare(y.data))[0];
+  const tarde = falta.length && falta[0].faltaEm < (prox?.data || '9');
+  return `${topo}${periodo()}${filtro}
+  ${falta.length ? `<div class="nota gema"><b>${falta.length > 1 ? `Faltam ${falta.length} ingredientes` : 'Falta 1 ingrediente'} para os pedidos até ${curta(ate)}.</b> O primeiro a faltar é ${h(falta[0].insumo.nome.toLowerCase())}, na produção de ${quando(falta[0].faltaEm)}${prox ? (tarde ? `, e o mercado está marcado só para ${quando(prox.data)}` : '') : ', e não há ida ao mercado marcada'}.<br><button type="button" class="b" data-a="ui" data-k="aba" data-v="comprar">Ver lista de compras</button></div>` : ''}
+  ${atr.length ? `<section class="dia"><header><h2>Ficou para trás</h2></header>${atr.join('')}</section>` : ''}
+  ${dias || `<div class="card"><h2>Nada marcado neste período</h2><p>Registre um pedido ou uma tarefa no botão amarelo.</p></div>`}`;
+}
+
+// ---------- Comprar ----------
+function telaComprar() {
+  const [de0, ate] = faixa(), de = de0 <= hoje() ? '0' : de0, l = M.necessidade(db, de, ate);
+  const c = l.filter((x) => x.comprar > 0), ok = l.filter((x) => !x.comprar && (x.usar || x.antes));
+  const total = c.reduce((s, x) => s + (x.valor || 0), 0), sem = c.filter((x) => x.valor === null).length;
+  const n = db.pedidos.filter((p) => p.status === 'aberto' && p.produzir <= ate).length;
+  const det = (x) => `Vai usar ${Q(x.usar, x.insumo.un)}${x.antes ? `, mais ${Q(x.antes, x.insumo.un)} em pedidos anteriores` : ''}. Tem ${Q(x.tem, x.insumo.un)}`;
+  return `${periodo()}
+  <div class="card"><p>Para produzir ${n === 1 ? '1 pedido' : `${n} pedidos`} até ${dt(ate, { weekday: 'long', day: 'numeric', month: 'long' })}, ${c.length ? 'ainda falta comprar cerca de' : 'não falta comprar nada.'}</p>${c.length ? `<p class="grande">${R(total)}</p><p class="mute">Pelo preço médio das compras já registradas.${sem ? ` ${sem} sem preço, fora da soma.` : ''}</p><div class="linha" style="justify-content:start"><button type="button" class="b" data-a="marcarmercado">Marcar ida ao mercado</button><button type="button" class="b s" data-a="copiar">Copiar lista</button></div>` : ''}</div>
+  <div class="dois">${c.length ? `<div class="card"><h2>Comprar</h2><ul class="lista">${c.map((x) => `<li><div><b>${h(x.insumo.nome)}: ${Q(x.comprar, x.insumo.un)}</b><small>${det(x)}. Falta a partir de ${quando(x.faltaEm)}</small></div><button type="button" class="b s p" data-a="compra" data-id="${x.id}" data-q="${x.comprar}">Comprei</button></li>`).join('')}</ul></div>` : ''}
+  ${ok.length ? `<div class="card"><h2>Já tem o bastante</h2><ul class="lista">${ok.map((x) => `<li><div><b>${h(x.insumo.nome)}</b><small>${det(x)}</small></div></li>`).join('')}</ul></div>` : ''}</div>`;
+}
+
+// ---------- Estoque ----------
+function telaEstoque() {
+  const est = M.estoque(db), res = M.reservado(db);
+  let l = vivos('insumos').map((i) => ({ i, ...est[i.id], res: res[i.id] || 0 })).map((x) => ({ ...x, livre: x.qtd - x.res, baixo: x.qtd < 0 || x.qtd < i0(x.i.min) }));
+  const valor = l.reduce((s, x) => s + Math.max(0, x.qtd) * (x.custo || 0), 0), falta = l.filter((x) => x.livre < -1e-6 || x.baixo);
+  if (ui.est === 'falta') l = falta;
+  return `<div class="card"><p>Parado na prateleira</p><p class="grande">${R(valor)}</p><p class="mute">A entrada é a compra. A saída acontece sozinha quando o pedido é marcado como produzido ou entregue.</p><div class="linha" style="justify-content:start"><button type="button" class="b" data-a="compra">Registrar compra</button><button type="button" class="b s" data-a="insumo">Novo ingrediente</button></div></div>
+  <div class="seg" role="group" aria-label="Filtro">${escolha('est', [['todos', 'Tudo'], ['falta', `Atenção (${falta.length})`]], ui.est)}</div>
+  <div class="dois">${l.map((x) => `<div class="card"><div class="linha"><h3>${h(x.i.nome)}</h3>${x.livre < -1e-6 ? '<span class="selo ruim">Falta para pedidos</span>' : x.baixo ? '<span class="selo gema">Abaixo do mínimo</span>' : ''}</div>
+  <div class="tri"><div><small>Tem</small><b>${Q(x.qtd, x.i.un)}</b></div><div><small>Reservado</small><b>${Q(x.res, x.i.un)}</b></div><div><small>${x.livre < 0 ? 'Falta' : 'Livre'}</small><b class="${x.livre < -1e-6 ? 'neg' : ''}">${Q(Math.abs(x.livre), x.i.un)}</b></div></div>
+  <p class="mute">${x.custo == null ? 'Sem preço registrado' : `Preço médio ${R(x.custo)} por ${M.UNIDADES[x.i.un]}`}${x.i.min ? `. Mínimo ${Q(x.i.min, x.i.un)}` : ''}</p>
+  <div class="linha" style="justify-content:start"><button type="button" class="b s p" data-a="compra" data-id="${x.i.id}">Comprei</button><button type="button" class="b s p" data-a="acerto" data-id="${x.i.id}">Perda ou contagem</button><button type="button" class="b v" data-a="insumo" data-id="${x.i.id}">Abrir</button></div></div>`).join('') || '<p class="mute">Nada por aqui.</p>'}</div>`;
+}
+const i0 = (v) => v || 0;
+
+// ---------- Produtos ----------
+const contaPreco = (c, preco, un) => `<ul class="lista conta"><li><span>Ingredientes</span><b>${R(c.ingredientes)}</b></li><li><span>Seu tempo</span><b>${R(c.tempo)}</b></li><li><span>Luz, gás e outras contas</span><b>${R(c.fixos)}</b></li><li><span>Custa para fazer</span><b class="t">${R(c.total)}</b></li><li><span>Vende por${un ? ` ${h(un)}` : ''}</span><b class="t">${R(preco)}</b></li><li><span>${c.lucro < 0 ? 'Prejuízo' : 'Lucro'}</span><b class="t ${c.lucro < 0 ? 'neg' : 'pos'}">${R(Math.abs(c.lucro))}</b></li></ul>
+${c.semPreco.length ? `<p class="erro">Sem preço registrado: ${h(c.semPreco.map((i) => acha('insumos', i)?.nome).join(', '))}. O custo está incompleto.</p>` : c.total ? `<p class="mute">Para sobrar ${N(db.config.margem)}% da venda, o preço seria ${R(c.sugerido)}.</p>` : ''}`;
+function telaProdutos() {
+  const l = vivos('produtos');
+  return `<div class="dois">${l.map((p) => { const c = M.custoProduto(db, p); return `<div class="card">${p.foto ? `<img class="foto" src="${h(p.foto)}" alt="Foto de ${h(p.nome)}">` : ''}<div class="linha"><h2>${h(p.nome)}</h2><button type="button" class="b s p" data-a="produto" data-id="${p.id}">Editar receita</button></div><p class="mute">A receita rende ${N(p.rende)} ${h(p.un)}${p.rende >= 2 && p.un !== 'kg' ? 's' : ''} e leva ${horas(p.minutos)}: ${h(p.receita.map((x) => { const i = acha('insumos', x.insumo); return `${i.nome.toLowerCase()} ${Q(x.qtd, i.un)}`; }).join(', '))}.</p>${contaPreco(c, p.preco, p.un)}</div>`; }).join('')}</div>${l.length ? '' : `<div class="card"><h2>Cadastre o que você vende</h2><p>Diga o preço de venda e o que vai na receita. Os ingredientes vêm do Estoque, então cadastre-os primeiro.</p></div>`}`;
+}
+
+// ---------- Financeiro ----------
+function telaFinanceiro() {
+  const f = M.financeiro(db, ui.fin), rec = M.aReceber(db), custos = db.custos.filter((c) => (c.tipo === 'mensal' ? c.desde <= ui.fin && (!c.ate || c.ate >= ui.fin) : c.data.slice(0, 7) === ui.fin));
+  const li = (t, v, s = '−', k = '') => `<li><span>${t}</span><b class="${k}">${s}${R(Math.abs(v))}</b></li>`;
+  const sinal = (v) => (v < -0.005 ? '−' : '');
+  return `<div class="linha"><button type="button" class="b s p" data-a="mes" data-k="fin" data-v="-1" aria-label="Mês anterior">‹</button><h2>${nomeMes(ui.fin)}</h2><button type="button" class="b s p" data-a="mes" data-k="fin" data-v="1" aria-label="Próximo mês">›</button></div>
+  <div class="dois"><div class="card"><h2>Encontro de contas</h2><p class="mute">${f.pedidos === 1 ? '1 pedido entregue' : `${f.pedidos} pedidos entregues`} no mês.</p><ul class="lista conta">${li('Vendas entregues', f.vendas, '')}${li('Ingredientes usados', f.ingredientes)}${f.perdas ? li('Perdas', f.perdas) : ''}${li('Contas do mês', f.mensais)}${f.avulsos ? li('Gastos avulsos', f.avulsos) : ''}${li('Sobrou para você', f.sobra, sinal(f.sobra), `t ${f.sobra < 0 ? 'neg' : 'pos'}`)}${li('Valor do seu tempo', f.tempo)}${li('Lucro depois de pagar seu tempo', f.lucro, sinal(f.lucro), `t ${f.lucro < 0 ? 'neg' : 'pos'}`)}</ul></div>
+  <div class="card"><h2>Dinheiro no caixa</h2><p class="mute">O que entrou e saiu de fato, com sinais recebidos e compras que ainda estão na prateleira.</p><ul class="lista conta">${li('Recebido de clientes', f.entrou, '')}${li('Compras de ingredientes', f.compras)}${li('Contas e gastos', f.mensais + f.avulsos)}${li('Saldo do mês', f.caixa, sinal(f.caixa), `t ${f.caixa < 0 ? 'neg' : 'pos'}`)}</ul></div>
+  <div class="card"><h2>O que mais dá lucro</h2>${f.produtos.length ? `<ul class="lista">${f.produtos.map((x) => `<li><div><b>${h(prod(x.produto).nome)}</b><small>${N(x.qtd)} vendidos por ${R(x.vendas)}, custo de ${R(x.custo)}</small></div><b class="num ${x.lucro < 0 ? 'neg' : 'pos'}">${sinal(x.lucro)}${R(Math.abs(x.lucro))}</b></li>`).join('')}</ul><p class="mute">O custo já inclui ingredientes, tempo e a parte das contas.</p>` : '<p class="mute">Nenhuma entrega neste mês.</p>'}</div>
+  <div class="card"><h2>A receber: ${R(rec.reduce((s, x) => s + x.falta, 0))}</h2>${rec.length ? `<ul class="lista">${rec.map((x) => `<li><div><b>${h(x.p.cliente || 'Sem nome')}</b><small>${x.p.status === 'entregue' ? 'Já entregue' : 'Entrega'} ${quando(x.p.entrega.slice(0, 10))}</small></div><b class="num">${R(x.falta)}</b><button type="button" class="b s p" data-a="pedido" data-id="${x.p.id}">Abrir</button></li>`).join('')}</ul>` : '<p class="mute">Tudo recebido.</p>'}</div>
+  <div class="card"><h2>Contas e gastos</h2><p class="mute">O que não se compra para a receita: energia, gás, internet, consertos, entregas.</p><ul class="lista">${custos.map((c) => `<li><div><b>${h(c.nome)}</b><small>${c.tipo === 'mensal' ? 'Todo mês' : `Avulso, ${curta(c.data)}`}</small></div><b class="num">${R(c.valor)}</b><button type="button" class="b s p" data-a="custo" data-id="${c.id}">Editar</button></li>`).join('')}</ul><button type="button" class="b s" data-a="custo">Adicionar conta ou gasto</button></div>
+  <div class="card"><h2>Seu tempo e sua margem</h2><ul class="lista conta"><li><span>Sua hora de trabalho</span><b>${R(db.config.valorHora)}</b></li><li><span>Horas de cozinha por mês</span><b>${N(db.config.horasMes)}h</b></li><li><span>Contas por hora trabalhada</span><b>${R(M.fixoPorHora(db))}</b></li><li><span>Quanto quer que sobre da venda</span><b>${N(db.config.margem)}%</b></li></ul><button type="button" class="b s" data-a="config">Alterar</button></div></div>
+  <p class="ex">${db.exemplo ? 'Os nomes, preços e receitas mostrados são inventados.' : ''} Os dados ficam só neste aparelho. <button type="button" class="b v" data-a="zerar">${db.exemplo ? 'Começar com o caderno vazio' : 'Voltar ao exemplo'}</button></p>`;
+}
+
+// ---------- Formulários ----------
+// ui.folha = { tipo, id, d } — `d` guarda o que está sendo digitado, para não se perder.
+const F = (k, rot, mais = '', v = ui.folha.d[k]) => `<label>${rot}<input id="f-${k}" data-f="${k}" value="${h(v)}" ${mais}></label>`;
+const num = 'inputmode="decimal" autocomplete="off"';
+const S = (k, rot, ops, v = ui.folha.d[k]) => `<label>${rot}<select id="f-${k.replace(/\./g, '-')}" data-f="${k}">${ops.map(([o, t]) => `<option value="${h(o)}" ${o === v ? 'selected' : ''}>${h(t)}</option>`).join('')}</select></label>`;
+const insOps = () => vivos('insumos').map((i) => [i.id, `${i.nome} (${M.UNIDADES[i.un]})`]);
+const rodape = (t, apagar) => `<p class="erro" id="erro" role="alert"></p><div class="linha"><button type="button" class="b" data-a="gravar">${t}</button><span>${apagar ? `<button type="button" class="b v" data-a="apagar">${apagar}</button>` : ''}<button type="button" class="b v" data-a="fechar">Fechar</button></span></div>`;
+
+const FORM = {
+  escolher: () => `<h2 id="ft">O que você quer registrar?</h2><button type="button" class="b" data-a="novopedido">Pedido de cliente</button><button type="button" class="b s" data-a="novatarefa" data-v="mercado">Ida ao mercado</button><button type="button" class="b s" data-a="novatarefa" data-v="producao">Tarefa da cozinha</button><button type="button" class="b s" data-a="novatarefa" data-v="outro">Outra tarefa</button><button type="button" class="b v" data-a="fechar">Fechar</button>`,
+  pedido: (f) => `<h2 id="ft">${f.id ? 'Editar pedido' : 'Novo pedido'}</h2><div class="g2">${F('cliente', 'Cliente', 'autocomplete="off"')}${F('fone', 'Telefone (opcional)', 'type="tel"')}</div>
+    <div class="g2">${F('dia', 'Entregar em', 'type="date"')}${F('hora', 'Horário da entrega', 'type="time"')}</div><div class="g2">${F('produzir', 'Produzir em', 'type="date"')}${F('horaProduzir', 'Começar às (opcional)', 'type="time"')}</div>
+    <h3>Produtos</h3>${f.d.itens.map((i, n) => `<div class="li">${S(`itens.${n}.produto`, 'Produto', vivos('produtos').map((p) => [p.id, `${p.nome} (${p.un})`]), i.produto)}<label>Quantos<input id="f-q${n}" data-f="itens.${n}.qtd" value="${h(i.qtd)}" ${num}></label><label>Preço de cada<input id="f-p${n}" data-f="itens.${n}.preco" value="${h(i.preco)}" ${num}></label><button type="button" data-a="tirar" data-v="${n}" aria-label="Tirar produto">×</button></div>`).join('')}<div><button type="button" class="b s p" data-a="somar">Mais um produto</button></div>
+    <label>Observações<textarea id="f-obs" data-f="obs" rows="2">${h(f.d.obs)}</textarea></label>${f.id ? '' : F('sinal', 'Sinal já recebido (R$)', num)}<div id="calc" aria-live="polite"></div>${rodape('Salvar pedido', f.id && 'Excluir')}`,
+  verpedido: (f) => {
+    const p = acha('pedidos', f.id), falta = M.totalPedido(p) - M.recebido(p), custo = p.itens.every((i) => i.custo) ? p.itens.reduce((s, i) => s + i.qtd * (i.custo.ingredientes + i.custo.tempo + i.custo.fixos), 0) : null;
+    return `<div class="linha"><h2 id="ft">${h(p.cliente || 'Sem nome')}</h2>${selo(p)}</div><p>Entregar ${quando(p.entrega.slice(0, 10))}, ${dt(p.entrega.slice(0, 10), { day: 'numeric', month: 'long' })}, às ${p.entrega.slice(11, 16)}. ${p.status === 'aberto' ? `Produzir ${quando(p.produzir)}${p.horaProduzir ? ` às ${p.horaProduzir}` : ''}.` : `Produzido ${quando(p.produzidoEm)}.`}${p.fone ? `<br>Telefone: ${h(p.fone)}` : ''}</p>${p.obs ? `<p class="nota">${h(p.obs)}</p>` : ''}
+    ${p.itens.some((i) => prod(i.produto).foto) ? `<div class="fotos">${p.itens.filter((i) => prod(i.produto).foto).map((i) => `<figure><img src="${h(prod(i.produto).foto)}" alt=""><figcaption>${h(prod(i.produto).nome)}</figcaption></figure>`).join('')}</div>` : ''}
+    <ul class="lista conta">${p.itens.map((i) => `<li><span>${N(i.qtd)} ${h(unv(prod(i.produto), i.qtd))}</span><b>${R(i.qtd * i.preco)}</b></li>`).join('')}<li><span>Total</span><b class="t">${R(M.totalPedido(p))}</b></li><li><span>Recebido</span><b>${R(M.recebido(p))}</b></li>${custo === null ? '' : `<li><span>Lucro deste pedido</span><b>${R(M.totalPedido(p) - custo)}</b></li>`}</ul>
+    ${p.status === 'aberto' ? avisoEstoque(p) : ''}<div class="linha" style="justify-content:start">${p.status === 'aberto' ? `<button type="button" class="b" data-a="produzir" data-id="${p.id}">Marcar como produzido</button>` : ''}${p.status === 'entregue' ? '' : `<button type="button" class="b ${p.status === 'aberto' ? 's' : ''}" data-a="entregar" data-id="${p.id}">Marcar como entregue</button>`}</div>
+    ${falta > 0.005 ? `<div class="g2">${F('valor', 'Registrar pagamento (R$)', num, f.d.valor ?? campoN(falta))}<button type="button" class="b s" data-a="pagar">Recebi</button></div>` : '<p class="nota ok">Pedido todo pago.</p>'}
+    <p class="erro" id="erro" role="alert"></p><div class="linha">${p.status === 'aberto' ? `<button type="button" class="b v" data-a="editarpedido" data-id="${p.id}">Editar pedido</button>` : `<button type="button" class="b v" data-a="reabrir" data-id="${p.id}">Voltar para “a produzir”</button>`}<button type="button" class="b v" data-a="fechar">Fechar</button></div>`;
+  },
+  tarefa: (f) => `<h2 id="ft">${f.id ? 'Tarefa' : f.d.tipo === 'mercado' ? 'Ida ao mercado' : 'Nova tarefa'}</h2>${F('titulo', 'O que fazer', 'autocomplete="off"')}<div class="g2">${F('data', 'Dia', 'type="date"')}${F('hora', 'Horário (opcional)', 'type="time"')}</div><div class="g2">${S('tipo', 'Tipo', [['mercado', 'Mercado e compras'], ['producao', 'Cozinha e produção'], ['outro', 'Outra coisa']])}${S('repetir', 'Repetir', [['', 'Não repete'], ['semanal', 'Toda semana'], ['mensal', 'Todo mês']])}</div>${f.d.tipo === 'mercado' ? F('cobrir', 'Comprar para os pedidos produzidos até', 'type="date"') : ''}<label>Observações<textarea id="f-obs" data-f="obs" rows="2">${h(f.d.obs)}</textarea></label><div id="calc" aria-live="polite"></div>${rodape('Salvar tarefa', f.id && 'Excluir')}`,
+  compra: () => `<h2 id="ft">Registrar compra</h2>${S('insumo', 'O que comprou', insOps())}<div class="g2"><label><span>Quantidade <span id="un"></span></span><input id="f-qtd" data-f="qtd" value="${h(ui.folha.d.qtd)}" ${num}></label>${F('data', 'Data', 'type="date"')}</div><div class="g2">${F('preco', 'Preço de cada (R$)', num)}${F('total', 'ou valor total pago (R$)', num)}</div><div id="calc" aria-live="polite"></div>${rodape('Salvar compra')}`,
+  insumo: (f) => `<h2 id="ft">${f.id ? h(acha('insumos', f.id).nome) : 'Novo ingrediente'}</h2>${F('nome', 'Nome', 'autocomplete="off"')}<div class="g2">${f.id ? '' : S('un', 'Como você compra', Object.entries(M.UNIDADES))}${F('min', 'Avisar quando tiver menos de', num)}</div>${f.id ? historico(f.id) : `<p class="mute">Vale também para embalagem: caixa, fita, forminha.</p><div class="g2">${F('qtd', 'Quanto tem agora', num)}${F('preco', 'Preço de cada (R$)', num)}</div>`}${rodape('Salvar', f.id && 'Excluir')}`,
+  acerto: (f) => { const i = acha('insumos', f.id), q = M.estoque(db)[f.id].qtd; return `<h2 id="ft">${h(i.nome)}</h2><p>O caderno diz que há ${Q(q, i.un)}.</p>${S('tipo', 'O que aconteceu', [['perda', 'Estragou, quebrou ou usei em casa'], ['contagem', 'Contei e o número é outro']])}<label>${f.d.tipo === 'perda' ? 'Quanto perdeu' : 'Quanto tem de verdade'} (${M.UNIDADES[i.un]})<input id="f-qtd" data-f="qtd" value="${h(f.d.qtd)}" ${num}></label>${rodape('Salvar')}`; },
+  produto: (f) => `<h2 id="ft">${f.id ? 'Editar produto' : 'Novo produto'}</h2>${F('nome', 'Nome', 'autocomplete="off"')}<div class="amostra">${f.d.foto ? `<img class="gr" src="${h(f.d.foto)}" alt="Foto do produto">` : ''}<label class="b s arq">${f.d.foto ? 'Trocar foto' : 'Pôr foto do produto'}<input type="file" id="arqfoto" accept="image/*"></label>${f.d.foto ? '<button type="button" class="b v" data-a="semfoto">Remover foto</button>' : ''}</div><div class="g2">${F('un', 'Vendido por (bolo, litro, cento…)', 'autocomplete="off"')}${F('preco', 'Preço de venda (R$)', num)}</div><div class="g2">${F('rende', 'A receita rende quantos', num)}${F('minutos', 'Minutos de trabalho por receita', num)}</div><h3>O que vai na receita</h3>
+    ${f.d.receita.map((x, n) => { const i = acha('insumos', x.insumo), m = i && M.MENORES[i.un]; return `<div class="li r">${S(`receita.${n}.insumo`, 'Ingrediente', insOps(), x.insumo)}<label>Quanto<input id="f-q${n}" data-f="receita.${n}.qtd" value="${h(x.qtd)}" ${num}></label>${S(`receita.${n}.med`, 'Medida', m ? [['p', m[0]], ['g', M.UNIDADES[i.un]]] : [['g', i ? M.UNIDADES[i.un] : '']], x.med)}<button type="button" data-a="tirar" data-v="${n}" aria-label="Tirar ingrediente">×</button></div>`; }).join('')}<div><button type="button" class="b s p" data-a="somar">Mais um ingrediente</button></div><div id="calc" aria-live="polite"></div>${rodape('Salvar produto', f.id && 'Excluir')}`,
+  custo: (f) => `<h2 id="ft">${f.id ? 'Editar gasto' : 'Conta ou gasto'}</h2>${F('nome', 'Nome', 'placeholder="Energia, gás, entrega…"')}<div class="g2">${F('valor', 'Valor (R$)', num)}${S('tipo', 'Quando', [['mensal', 'Todo mês'], ['avulso', 'Só uma vez']])}</div>${f.d.tipo === 'avulso' ? F('data', 'Data', 'type="date"') : '<p class="mute">Na energia e no gás da casa, lance só a parte da cozinha. Se o valor mudar, os meses anteriores ficam como estavam.</p>'}${rodape('Salvar', f.id && (f.d.tipo === 'mensal' ? 'Encerrar' : 'Excluir'))}`,
+  config: () => `<h2 id="ft">Seu tempo e sua margem</h2>${F('valorHora', 'Quanto vale sua hora (R$)', num)}${F('horasMes', 'Horas de cozinha por mês', num)}<p class="mute">As contas do mês são divididas por essas horas. Um bolo que leva mais tempo carrega uma parte maior de luz e gás.</p>${F('margem', 'Quanto quer que sobre de cada venda (%)', num)}${rodape('Salvar')}`,
+  imprimir: (f) => { const p = f.d; return `<h2 id="ft">Imprimir para o mural</h2><div class="seg" role="group" aria-label="Período">${[['dia', 'Dia'], ['semana', 'Semana'], ['mes', 'Mês'], ['livre', 'Datas']].map(([v, t]) => `<button type="button" data-a="ptipo" data-v="${v}" aria-pressed="${p.tipo === v}">${t}</button>`).join('')}</div>
+    <div class="g2">${F('ref', p.tipo === 'livre' ? 'De' : p.tipo === 'dia' ? 'Dia' : p.tipo === 'semana' ? 'Um dia dessa semana' : 'Um dia desse mês', 'type="date"')}${p.tipo === 'livre' ? F('fim', 'Até', 'type="date"') : ''}</div>
+    <div><h3>O que sai no papel</h3>${[['agenda', 'Agenda: tarefas, produção e entregas'], ['ingredientes', 'Ingredientes: quanto vai gastar no período'], ['receitas', 'Receitas já multiplicadas pela quantidade']].map(([k, t]) => `<label class="check"><input type="checkbox" id="f-${k}" data-f="${k}" ${p[k] ? 'checked' : ''}>${t}</label>`).join('')}</div>
+    <div id="calc" aria-live="polite"></div><p class="erro" id="erro" role="alert"></p><div class="linha"><span><button type="button" class="b" data-a="pdf">Gerar PDF</button> ${!noClaude && matchMedia('(pointer:fine)').matches ? '<button type="button" class="b s" data-a="papel">Imprimir direto</button>' : ''}</span><button type="button" class="b v" data-a="fechar">Fechar</button></div>`; },
+  marca: (f) => `<h2 id="ft">Seu negócio</h2><p class="mute">Aparece no topo do app e nas folhas impressas. Fica guardado só neste aparelho.</p>${F('nome', 'Nome da doceria', 'autocomplete="off" maxlength="60"')}${F('contato', 'Telefone ou Instagram (opcional)', 'autocomplete="off" maxlength="60"')}
+    <div class="amostra">${f.d.logo ? `<img src="${h(f.d.logo)}" alt="Seu logotipo">` : ''}<label class="b s arq">${f.d.logo ? 'Trocar logotipo' : 'Escolher logotipo'}<input type="file" id="arqlogo" accept="image/*"></label>${f.d.logo ? '<button type="button" class="b v" data-a="semlogo">Tirar</button>' : ''}</div>
+    <div><h3>Cor do app</h3><div class="cores" style="margin-top:8px">${Object.entries(CORES).map(([k, c]) => `<button type="button" data-a="cor" data-v="${k}" aria-pressed="${f.d.cor === k}"><i style="background:${c[4]};border:2px solid ${c[2]}"></i>${c[3]}</button>`).join('')}</div></div>${rodape('Salvar')}
+    <div><h3>Cópia de segurança</h3><p class="mute">Se o celular se perder ou os dados do navegador forem apagados, só a cópia traz tudo de volta. Guarde uma por semana fora do aparelho.</p><div class="linha" style="justify-content:start;margin-top:8px"><button type="button" class="b s" data-a="copia">Salvar cópia</button><label class="b s arq">Abrir uma cópia<input type="file" id="arqcopia" accept=".json,application/json"></label></div></div>`,
+  zerar: () => `<h2 id="ft">${db.exemplo ? 'Começar com o caderno vazio?' : 'Voltar ao exemplo?'}</h2><p>${db.exemplo ? 'Os dados de exemplo saem, e você cadastra os seus.' : 'Tudo o que você cadastrou sai da tela e entra o exemplo.'} Dá para desfazer logo em seguida.</p><div class="linha"><button type="button" class="b" data-a="zerarja">${db.exemplo ? 'Esvaziar' : 'Trocar pelo exemplo'}</button><button type="button" class="b v" data-a="fechar">Cancelar</button></div>`,
+};
+function historico(id) {
+  const i = acha('insumos', id), l = db.movs.filter((m) => m.insumo === id).map((m, n) => [m, n]).sort((a, b) => b[0].data.localeCompare(a[0].data) || b[1] - a[1]).slice(0, 15);
+  const T = { compra: 'Compra', producao: 'Produção', perda: 'Perda', contagem: 'Contagem' };
+  return `<h3>Últimas entradas e saídas</h3><ul class="lista conta">${l.map(([m]) => `<li><span>${T[m.tipo]}${m.pedido ? ` para ${h(acha('pedidos', m.pedido)?.cliente || 'sem nome')}` : ''}<small>${curta(m.data)}${m.preco ? `, ${R(m.preco)} cada` : ''}</small></span><b class="${m.qtd < 0 ? 'neg' : 'pos'}">${m.qtd < 0 ? '−' : '+'}${Q(Math.abs(m.qtd), i.un)}</b></li>`).join('') || '<li>Nada ainda.</li>'}</ul>`;
+}
+function avisoEstoque(p) {
+  if (!p.produzir || !p.itens.length) return '';
+  const seu = M.consumo(db, p.itens), l = M.necessidade(db, '0', p.produzir, p).filter((x) => x.comprar > 0 && seu[x.id]);
+  return l.length ? `<div class="nota ruim"><b>Falta comprar até ${quando(p.produzir)}:</b> ${h(l.map((x) => `${x.insumo.nome.toLowerCase()} ${Q(x.comprar, x.insumo.un)}`).join(', '))}. Já conta o que os pedidos anteriores vão usar.</div>` : '<p class="nota ok">O estoque dá para este pedido, já contando os anteriores.</p>';
+}
+
+const itensDe = (d) => d.itens.map((i) => ({ produto: i.produto, qtd: M.numero(i.qtd) || 0, preco: M.numero(i.preco) || 0 }));
+const receitaDe = (d) => d.receita.map((x) => { const i = acha('insumos', x.insumo), q = M.numero(x.qtd) || 0; return { insumo: x.insumo, qtd: x.med === 'p' && M.MENORES[i?.un] ? q / M.MENORES[i.un][1] : q }; }).filter((x) => x.insumo && x.qtd > 0);
+
+// Contas que mudam enquanto se digita.
+function calcular() {
+  const f = ui.folha, c = $('#calc');
+  if (!f || !c) return;
+  if (f.tipo === 'pedido') {
+    const itens = itensDe(f.d).filter((i) => i.qtd > 0), tot = itens.reduce((s, i) => s + i.qtd * i.preco, 0), custo = itens.reduce((s, i) => s + i.qtd * M.custoProduto(db, prod(i.produto)).total, 0);
+    c.innerHTML = itens.length ? `<ul class="lista conta"><li><span>Total do pedido</span><b class="t">${R(tot)}</b></li><li><span>Custo previsto</span><b>${R(custo)}</b></li><li><span>${tot < custo ? 'Prejuízo previsto' : 'Lucro previsto'}</span><b class="${tot < custo ? 'neg' : 'pos'}">${R(Math.abs(tot - custo))}</b></li></ul>${avisoEstoque({ id: f.id || 'novo', status: 'aberto', produzir: f.d.produzir, itens })}` : '';
+  } else if (f.tipo === 'produto') {
+    const p = { preco: M.numero(f.d.preco) || 0, rende: M.numero(f.d.rende) || 1, minutos: M.numero(f.d.minutos) || 0, receita: receitaDe(f.d) };
+    c.innerHTML = p.receita.length ? `<h3>Quanto custa cada um</h3>${contaPreco(M.custoProduto(db, p), p.preco, f.d.un)}` : '';
+  } else if (f.tipo === 'compra') {
+    const i = acha('insumos', f.d.insumo), q = M.numero(f.d.qtd), t = M.numero(f.d.total), u = M.numero(f.d.preco) ?? (q && t != null ? t / q : null);
+    $('#un').textContent = i ? `(${M.UNIDADES[i.un]})` : '';
+    const at = i && M.estoque(db)[i.id].custo;
+    c.innerHTML = i && q > 0 && u != null ? `<p class="nota">${Q(q, i.un)} a ${R(u)} cada, total de ${R(u * q)}.${at ? ` O preço médio até aqui era ${R(at)}.` : ''}</p>` : '';
+  } else if (f.tipo === 'imprimir') {
+    if (!f.d.ref || (f.d.tipo === 'livre' && !f.d.fim)) { c.innerHTML = ''; return; }
+    const [de, ate] = intervalo(f.d.tipo, f.d.ref, f.d.fim), l = M.necessidade(db, de, ate).filter((x) => x.usar > 0);
+    c.innerHTML = `<h3>Vai gastar ${de === ate ? `em ${curta(de)}` : `de ${curta(de)} a ${curta(ate)}`}</h3>${l.length ? `<ul class="lista conta">${l.map((x) => `<li><span>${h(x.insumo.nome)}<small>${x.comprar ? `Comprar ${Q(x.comprar, x.insumo.un)}` : 'Já tem'}</small></span><b>${Q(x.usar, x.insumo.un)}</b></li>`).join('')}</ul>` : '<p class="mute">Nenhuma produção em aberto nesse período.</p>'}`;
+  } else if (f.tipo === 'tarefa') {
+    if (f.d.tipo !== 'mercado' || !f.d.cobrir) { c.innerHTML = ''; return; }
+    const l = listaMercado(f.d);
+    c.innerHTML = l.length ? `<h3>Lista para levar</h3><ul class="lista">${l.map((x) => `<li><div><b>${h(x.insumo.nome)}: ${Q(x.comprar, x.insumo.un)}</b><small>Falta a partir de ${quando(x.faltaEm)}${x.faltaEm < f.d.data ? ', antes desta ida ao mercado' : ''}</small></div></li>`).join('')}</ul>` : '<p class="nota ok">Nada falta para os pedidos até essa data.</p>';
+  }
+}
+
+// ---------- Papel e arquivos ----------
+const noClaude = !!globalThis.claude?.use;
+const baixar = noClaude ? claude.use('downloads') : null;
+const fmt = { Q, N, nomes, horas };
+const roteiro = (nome) => new Promise((ok, no) => { const e = document.createElement('script'); e.src = nome; e.onload = ok; e.onerror = () => { e.remove(); no(new Error(nome)); }; document.head.append(e); });
+async function fazerPdf(d) {
+  if (!globalThis.jspdf) await roteiro('vendor/jspdf.umd.min.js');
+  if (!globalThis.jspdf_autotable && !jspdf.jsPDF.API.autoTable) await roteiro('vendor/jspdf.plugin.autotable.min.js');
+  const [de, ate] = intervalo(d.tipo, d.ref, d.fim), aT = globalThis.jspdf_autotable?.autoTable;
+  return { doc: montarPdf({ jsPDF: jspdf.jsPDF, autoTable: (x, o) => (aT ? aT(x, o) : x.autoTable(o)) }, db, { tipo: d.tipo, de, ate, partes: d }, fmt), nome: `agenda-${de}${de === ate ? '' : `-a-${ate}`}.pdf` };
+}
+// true: entregue; false: a pessoa desistiu.
+async function guardarArquivo(nome, dados, tipo) {
+  if (noClaude) {
+    const dl = await baixar;
+    if (!dl) throw new Error('indisponível');
+    await dl.save({ filename: nome, data: dados }); return true;
+  }
+  const arq = new File([dados], nome, { type: tipo });
+  if (matchMedia('(pointer:coarse)').matches && navigator.canShare?.({ files: [arq] })) {
+    try { await navigator.share({ files: [arq] }); return true; } catch (e) { if (e.name === 'AbortError') return false; }
+  }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(arq); a.download = nome; document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
+  return true;
+}
+const falhou = (e) => (['declined', 'denied', 'user_declined'].includes(e?.code) ? 'O arquivo não foi salvo.' : 'Não consegui gerar o arquivo agora. Tente de novo.');
+// Reduz a imagem para caber no aparelho: logotipo em PNG (fundo transparente), foto em JPEG.
+async function lerImagem(arq, maior, tipo) {
+  const url = URL.createObjectURL(arq), img = new Image();
+  try { img.src = url; await img.decode(); } finally { URL.revokeObjectURL(url); }
+  const w = img.naturalWidth || 480, a = img.naturalHeight || 480, k = Math.min(1, maior / Math.max(w, a)), c = document.createElement('canvas');
+  c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(a * k));
+  const x = c.getContext('2d');
+  if (tipo === 'image/jpeg') { x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); }
+  x.drawImage(img, 0, 0, c.width, c.height);
+  return c.toDataURL(tipo, 0.75);
+}
+document.addEventListener('change', async (e) => {
+  const arq = e.target.files?.[0];
+  if (!arq) return;
+  const f = ui.folha;
+  if (e.target.id === 'arqlogo' || e.target.id === 'arqfoto') { const logo = e.target.id === 'arqlogo'; try { const l = await lerImagem(arq, logo ? 480 : 640, logo ? 'image/png' : 'image/jpeg'); if (ui.folha === f) { f.d[logo ? 'logo' : 'foto'] = l; folha(); } } catch { $('#erro').textContent = 'Não consegui abrir essa imagem. Tente um arquivo PNG ou JPG.'; } }
+  if (e.target.id === 'arqcopia') { try { const novo = M.lerCopia(await arq.text()); fechar(); mudar('Cópia aberta. Ela tomou o lugar do que estava aqui.', () => { db = { ...vazio(), ...novo }; }); } catch (x) { $('#erro').textContent = x.message; } }
+});
+
+function abrir(tipo, d = {}, id = null) { ui.folha = { tipo, d, id }; folha(true); }
+function fechar() { ui.folha = null; folha(); }
+let foco;
+function folha(novo) {
+  const f = ui.folha, el = $('#folha'), sec = el.firstElementChild;
+  if (novo && el.hidden) foco = document.activeElement;
+  el.hidden = !f; document.body.style.overflow = f ? 'hidden' : '';
+  if (!f) { sec.innerHTML = ''; if (foco?.isConnected) foco.focus(); return; }
+  const y = sec.scrollTop;
+  sec.innerHTML = FORM[f.tipo](f); calcular();
+  sec.scrollTop = novo ? 0 : y;
+  if (novo) sec.focus();
+}
+
+// ---------- Gravar cada formulário ----------
+const GRAVAR = {
+  pedido(d, id) {
+    const itens = itensDe(d).filter((i) => i.produto && i.qtd > 0);
+    if (!itens.length) return 'Escolha ao menos um produto e a quantidade.';
+    if (!d.dia || !d.hora || !d.produzir) return 'Preencha o dia e o horário da entrega e o dia de produzir.';
+    if (d.produzir > d.dia) return 'O dia de produzir está depois da entrega.';
+    const x = { cliente: d.cliente.trim(), fone: d.fone.trim(), entrega: `${d.dia}T${d.hora}`, produzir: d.produzir, horaProduzir: d.horaProduzir, itens, obs: d.obs.trim() };
+    if (id) Object.assign(acha('pedidos', id), x);
+    else { const s = M.numero(d.sinal); db.pedidos.push({ id: M.novoId(), ...x, status: 'aberto', pagamentos: s > 0 ? [{ data: hoje(), valor: s }] : [] }); }
+  },
+  tarefa(d, id) {
+    if (!d.titulo.trim() || !d.data) return 'Diga o que fazer e em que dia.';
+    const x = { ...d, titulo: d.titulo.trim(), cobrir: d.tipo === 'mercado' ? d.cobrir : '' };
+    if (id) Object.assign(acha('tarefas', id), x); else db.tarefas.push({ ...x, id: M.novoId(), feita: false });
+  },
+  compra(d) {
+    const q = M.numero(d.qtd), t = M.numero(d.total), u = M.numero(d.preco) ?? (q && t != null ? t / q : null);
+    if (!d.insumo || !(q > 0) || !d.data) return 'Diga o que comprou, a quantidade e a data.';
+    if (!(u >= 0)) return 'Diga o preço de cada um ou o total pago.';
+    db.movs.push({ id: M.novoId(), data: d.data, insumo: d.insumo, qtd: q, preco: u, tipo: 'compra' });
+  },
+  insumo(d, id) {
+    const nome = d.nome.trim(), min = M.numero(d.min) || 0;
+    if (!nome) return 'Dê um nome ao ingrediente.';
+    if (db.insumos.some((i) => i.id !== id && !i.arquivado && i.nome.toLowerCase() === nome.toLowerCase())) return 'Já existe um ingrediente com esse nome.';
+    if (id) { Object.assign(acha('insumos', id), { nome, min }); return; }
+    const q = M.numero(d.qtd), p = M.numero(d.preco), n = M.novoId();
+    if (q > 0 && p == null) return 'Diga o preço do que já tem, para o custo sair certo.';
+    db.insumos.push({ id: n, nome, un: d.un, min });
+    if (q > 0) db.movs.push({ id: M.novoId(), data: hoje(), insumo: n, qtd: q, preco: p, tipo: 'compra' });
+  },
+  acerto(d, id) {
+    const q = M.numero(d.qtd), e = M.estoque(db)[id];
+    if (q == null || q < 0 || (d.tipo === 'perda' && q === 0)) return 'Diga a quantidade.';
+    db.movs.push({ id: M.novoId(), data: hoje(), insumo: id, qtd: d.tipo === 'perda' ? -q : q - e.qtd, tipo: d.tipo, custo: e.custo || 0 });
+  },
+  produto(d, id) {
+    const x = { nome: d.nome.trim(), un: d.un.replace(/[^\p{L}\p{N} _:.-]/gu, ' ').trim().toLowerCase() || 'unidade', preco: M.numero(d.preco), rende: M.numero(d.rende), minutos: M.numero(d.minutos) || 0, receita: receitaDe(d), foto: d.foto || '' };
+    if (!x.nome || !(x.preco > 0)) return 'Preencha o nome e o preço de venda.';
+    if (!(x.rende > 0)) return 'Diga quanto a receita rende (1 bolo, 4 litros…).';
+    if (!x.receita.length) return 'Coloque ao menos um ingrediente com a quantidade.';
+    if (id) Object.assign(acha('produtos', id), x); else db.produtos.push({ id: M.novoId(), ...x });
+  },
+  custo(d, id) {
+    const valor = M.numero(d.valor), nome = d.nome.trim(), mes = hoje().slice(0, 7), c = id && acha('custos', id);
+    if (!nome || !(valor > 0) || (d.tipo === 'avulso' && !d.data)) return 'Preencha o nome, o valor e a data.';
+    if (c && c.tipo === 'mensal' && d.tipo === 'mensal' && c.desde < mes && c.valor !== valor && !c.ate) { c.ate = outroMes(mes, -1); db.custos.push({ id: M.novoId(), nome, tipo: 'mensal', valor, desde: mes }); return; }
+    const x = { nome, valor, tipo: d.tipo, data: d.data, desde: c?.desde || mes };
+    if (c) Object.assign(c, x); else db.custos.push({ id: M.novoId(), ...x });
+  },
+  marca(d) { db.marca = { nome: d.nome.trim(), contato: d.contato.trim(), cor: d.cor, logo: d.logo }; },
+  config(d) {
+    const v = M.numero(d.valorHora), q = M.numero(d.horasMes), m = M.numero(d.margem);
+    if (!(v >= 0) || !(q > 0) || !(m >= 0 && m < 95)) return 'Confira os números. A margem vai de 0 a 94%.';
+    db.config = { valorHora: v, horasMes: q, margem: m };
+  },
+};
+const FEITO = { pedido: 'Pedido salvo.', tarefa: 'Tarefa salva.', compra: 'Compra somada ao estoque.', insumo: 'Ingrediente salvo.', acerto: 'Estoque acertado.', produto: 'Produto salvo.', custo: 'Gasto salvo.', config: 'Valores atualizados.', marca: 'Seu negócio foi atualizado.' };
+
+function apagar({ tipo, id }) {
+  if (tipo === 'insumo') {
+    const u = db.produtos.filter((p) => !p.arquivado && p.receita.some((x) => x.insumo === id)).map((p) => p.nome);
+    if (u.length) return `Está na receita de ${u.join(', ')}. Tire de lá primeiro.`;
+    acha('insumos', id).arquivado = true;
+  } else if (tipo === 'produto') {
+    if (db.pedidos.some((p) => p.status === 'aberto' && p.itens.some((i) => i.produto === id))) return 'Há pedido em aberto com este produto.';
+    acha('produtos', id).arquivado = true;
+  } else if (tipo === 'custo' && acha('custos', id).tipo === 'mensal' && acha('custos', id).desde < hoje().slice(0, 7)) acha('custos', id).ate = outroMes(hoje().slice(0, 7), -1);
+  else { const l = `${tipo}s`; db[l] = db[l].filter((x) => x.id !== id); }
+}
+
+// ---------- Toques ----------
+const novoItem = () => { const p = vivos('produtos')[0]; return { produto: p?.id || '', qtd: '1', preco: campoN(p?.preco) }; };
+const novaLinha = () => { const i = vivos('insumos')[0]; return { insumo: i?.id || '', qtd: '', med: M.MENORES[i?.un] ? 'p' : 'g' }; };
+const ACAO = {
+  ui: (b) => { ui[b.dataset.k] = b.dataset.v; if (b.dataset.k === 'aba') scrollTo(0, 0); pintar(); },
+  mes: (b) => { ui[b.dataset.k] = outroMes(ui[b.dataset.k], +b.dataset.v); if (b.dataset.k === 'mes') ui.dia = ui.mes === hoje().slice(0, 7) ? hoje() : `${ui.mes}-01`; pintar(); },
+  novo: () => ({ agenda: () => abrir('escolher'), comprar: () => ACAO.compra({ dataset: {} }), estoque: () => ACAO.compra({ dataset: {} }), produtos: () => ACAO.produto({ dataset: {} }), financeiro: () => ACAO.custo({ dataset: {} }) })[ui.aba](),
+  novopedido: () => {
+    if (!vivos('produtos').length) { fechar(); ui.aba = 'produtos'; pintar(); avisar('Cadastre primeiro um produto.'); return; }
+    const dia = ui.modo === 'mes' && ui.dia > hoje() ? ui.dia : M.somaDias(hoje(), 2);
+    abrir('pedido', { cliente: '', fone: '', dia, hora: '15:00', produzir: M.somaDias(dia, -1), horaProduzir: '', itens: [novoItem()], obs: '', sinal: '' });
+  },
+  novatarefa: (b) => { const t = b.dataset.v, dia = ui.modo === 'mes' && ui.dia >= hoje() ? ui.dia : M.somaDias(hoje(), 1); abrir('tarefa', { titulo: t === 'mercado' ? 'Ir ao mercado' : '', tipo: t, data: dia, hora: '', repetir: '', obs: '', cobrir: M.somaDias(dia, 7) }); },
+  marcarmercado: () => { const [, ate] = faixa(), f = M.necessidade(db, '0', ate).find((x) => x.comprar), v = f && f.faltaEm > hoje() ? M.somaDias(f.faltaEm, -1) : hoje(); abrir('tarefa', { titulo: 'Ir ao mercado', tipo: 'mercado', data: v, hora: '08:00', repetir: '', obs: '', cobrir: ate }); },
+  tarefa: (b) => { const { id, feita, ...d } = acha('tarefas', b.dataset.id); abrir('tarefa', { cobrir: '', ...d }, id); },
+  feita: (b) => { const t = acha('tarefas', b.dataset.id); if (t.feita) mudar('Tarefa reaberta.', () => { t.feita = false; }); else mudar('', () => { const n = M.concluirTarefa(db, t.id, hoje()); return n ? `Feito. A próxima ficou para ${quando(n.data)}.` : 'Tarefa feita.'; }); },
+  pedido: (b) => abrir('verpedido', {}, b.dataset.id),
+  editarpedido: (b) => { const p = acha('pedidos', b.dataset.id); abrir('pedido', { cliente: p.cliente, fone: p.fone, dia: p.entrega.slice(0, 10), hora: p.entrega.slice(11, 16), produzir: p.produzir, horaProduzir: p.horaProduzir || '', obs: p.obs, itens: p.itens.map((i) => ({ produto: i.produto, qtd: campoN(i.qtd), preco: campoN(i.preco) })) }, p.id); },
+  produzir: (b) => { mudar('', () => { M.produzir(db, b.dataset.id, hoje()); return negativo(b.dataset.id, 'Produzido. Os ingredientes saíram do estoque.'); }); },
+  entregar: (b) => { mudar('', () => { const aberto = acha('pedidos', b.dataset.id).status === 'aberto'; M.entregar(db, b.dataset.id, hoje()); return aberto ? negativo(b.dataset.id, 'Entregue. Os ingredientes saíram do estoque.') : 'Entregue.'; }); },
+  reabrir: (b) => mudar('Voltou para “a produzir”, e os ingredientes voltaram ao estoque.', () => M.reabrir(db, b.dataset.id)),
+  pagar: () => { const p = acha('pedidos', ui.folha.id), v = M.numero($('#f-valor').value); if (!(v > 0)) { $('#erro').textContent = 'Digite o valor recebido.'; return; } delete ui.folha.d.valor; mudar('Pagamento registrado.', () => { p.pagamentos.push({ data: hoje(), valor: v }); }); },
+  compra: (b) => { if (!vivos('insumos').length) { ACAO.insumo({ dataset: {} }); return; } abrir('compra', { insumo: b.dataset.id || vivos('insumos')[0].id, qtd: b.dataset.q ? campoN(+b.dataset.q) : '', preco: '', total: '', data: hoje() }); },
+  insumo: (b) => { const i = acha('insumos', b.dataset.id); abrir('insumo', i ? { nome: i.nome, min: campoN(i.min) } : { nome: '', un: 'kg', min: '', qtd: '', preco: '' }, i?.id); },
+  acerto: (b) => abrir('acerto', { tipo: 'perda', qtd: '' }, b.dataset.id),
+  produto: (b) => {
+    if (!vivos('insumos').length) { ui.aba = 'estoque'; pintar(); avisar('Cadastre primeiro os ingredientes.'); return; }
+    const p = acha('produtos', b.dataset.id);
+    abrir('produto', p ? { foto: p.foto || '', nome: p.nome, un: p.un, preco: campoN(p.preco), rende: campoN(p.rende), minutos: campoN(p.minutos), receita: p.receita.map((x) => { const m = M.MENORES[acha('insumos', x.insumo).un], peq = m && x.qtd < 1; return { insumo: x.insumo, qtd: campoN(peq ? x.qtd * m[1] : x.qtd), med: peq ? 'p' : 'g' }; }) } : { foto: '', nome: '', un: '', preco: '', rende: '1', minutos: '', receita: [novaLinha()] }, p?.id);
+  },
+  custo: (b) => { const c = acha('custos', b.dataset.id); abrir('custo', c ? { nome: c.nome, valor: campoN(c.valor), tipo: c.tipo, data: c.data || hoje() } : { nome: '', valor: '', tipo: 'mensal', data: hoje() }, c?.id); },
+  config: () => abrir('config', Object.fromEntries(Object.entries(db.config).map(([k, v]) => [k, campoN(v)]))),
+  somar: () => { const f = ui.folha; if (f.tipo === 'pedido') f.d.itens.push(novoItem()); else f.d.receita.push(novaLinha()); folha(); },
+  tirar: (b) => { const f = ui.folha; (f.tipo === 'pedido' ? f.d.itens : f.d.receita).splice(+b.dataset.v, 1); folha(); },
+  gravar: () => { const f = ui.folha, foto = JSON.stringify(db), e = GRAVAR[f.tipo](f.d, f.id); if (e) { $('#erro').textContent = e; $('#erro').scrollIntoView({ block: 'nearest' }); return; } antes = foto; salvar(); fechar(); pintar(); avisar(FEITO[f.tipo], true); },
+  apagar: () => { const f = ui.folha, foto = JSON.stringify(db), e = apagar(f); if (e) { $('#erro').textContent = e; return; } antes = foto; salvar(); fechar(); pintar(); avisar(f.tipo === 'custo' && f.d.tipo === 'mensal' ? 'Conta encerrada.' : 'Excluído.', true); },
+  copiar: async () => { const [, ate] = faixa(), t = `Compras até ${curta(ate)}\n${M.necessidade(db, '0', ate).filter((x) => x.comprar > 0).map((x) => `- ${x.insumo.nome}: ${Q(x.comprar, x.insumo.un)}`).join('\n')}`; try { await navigator.clipboard.writeText(t); avisar('Lista copiada. É só colar no WhatsApp.'); } catch { avisar('Não consegui copiar neste navegador.'); } },
+  marca: () => abrir('marca', { ...db.marca }),
+  cor: (b) => { ui.folha.d.cor = b.dataset.v; folha(); },
+  semfoto: () => { ui.folha.d.foto = ''; folha(); },
+  semlogo: () => { ui.folha.d.logo = ''; folha(); },
+  copia: async () => { try { if (await guardarArquivo(`copia-confeitaria-${hoje()}.json`, M.copiaTexto(db), 'application/json')) avisar('Cópia salva.'); } catch (e) { avisar(falhou(e)); } },
+  imprimir: () => abrir('imprimir', { tipo: ui.modo === 'mes' ? 'mes' : ['0', '1'].includes(ui.per) ? 'dia' : ui.per === 'x' ? 'livre' : ui.per === '30' ? 'mes' : 'semana', ref: ui.modo === 'mes' ? ui.dia : ui.per === '7' ? hoje() : faixa()[0], fim: faixa()[1], agenda: true, ingredientes: true, receitas: false }),
+  ptipo: (b) => { ui.folha.d.tipo = b.dataset.v; folha(); },
+  pdf: async () => {
+    const d = ui.folha.d, erro = errosPapel(d);
+    if (erro) { $('#erro').textContent = erro; return; }
+    try { const { doc, nome } = await fazerPdf(d); if (await guardarArquivo(nome, doc.output('blob'), 'application/pdf')) avisar('PDF pronto para imprimir.'); } catch (e) { avisar(falhou(e)); }
+  },
+  papel: async () => {
+    const d = ui.folha.d, erro = errosPapel(d);
+    if (erro) { $('#erro').textContent = erro; return; }
+    const w = open('', '_blank'); // aberta já no toque, senão o navegador bloqueia
+    try { const { doc } = await fazerPdf(d); doc.autoPrint(); const u = URL.createObjectURL(doc.output('blob')); if (w) w.location = u; else avisar('O navegador bloqueou a janela. Use Gerar PDF.'); setTimeout(() => URL.revokeObjectURL(u), 6e5); } catch (e) { w?.close(); avisar(falhou(e)); }
+  },
+  zerar: () => abrir('zerar'),
+  zerarja: () => { fechar(); const m = db.marca, esvaziar = db.exemplo; mudar('Pronto.', () => { db = { ...(esvaziar ? vazio() : exemplo(hoje())), marca: m }; }); if (esvaziar && !m.nome) ACAO.marca(); },
+  desfazer: () => { if (!antes) return; db = JSON.parse(antes); antes = null; salvar(); if (ui.folha?.id && ui.folha.tipo === 'verpedido' && !acha('pedidos', ui.folha.id)) ui.folha = null; pintar(); avisar('Desfeito.'); },
+  fechar,
+};
+const errosPapel = (d) => (!d.agenda && !d.ingredientes && !d.receitas ? 'Marque ao menos uma parte para imprimir.' : !d.ref || (d.tipo === 'livre' && !d.fim) ? 'Escolha a data.' : '');
+function negativo(id, ok) {
+  const e = M.estoque(db), n = db.movs.filter((m) => m.pedido === id && e[m.insumo].qtd < -1e-6).map((m) => acha('insumos', m.insumo).nome.toLowerCase());
+  return n.length ? `Baixa feita, mas o estoque ficou negativo em ${n.join(', ')}. Registre a compra que faltou.` : ok;
+}
+
+document.addEventListener('click', (e) => {
+  if (e.target.id === 'folha') { fechar(); return; }
+  const b = e.target.closest('[data-a]');
+  if (b) ACAO[b.dataset.a](b);
+});
+document.addEventListener('keydown', (e) => {
+  if (!ui.folha) return;
+  if (e.key === 'Escape') fechar();
+  if (e.key === 'Enter' && e.target.matches('#folha input') && $('#folha [data-a=gravar]')) { e.preventDefault(); ACAO.gravar(); }
+  if (e.key === 'Tab') { const l = [...document.querySelectorAll('#folha button,#folha input,#folha select,#folha textarea')], a = l[0], z = l.at(-1); if (e.shiftKey && (document.activeElement === a || document.activeElement === $('#folha section'))) { e.preventDefault(); z.focus(); } else if (!e.shiftKey && document.activeElement === z) { e.preventDefault(); a.focus(); } }
+});
+document.addEventListener('input', (e) => {
+  const { f, ui: k } = e.target.dataset;
+  if (k) { if (!e.target.value && k !== 'busca') return; ui[k] = e.target.value; if (k === 'busca') { pintar(); const b = $('#busca'); b.focus(); b.setSelectionRange(b.value.length, b.value.length); } return; }
+  if (!f || !ui.folha) return;
+  const c = f.split('.'), d = ui.folha.d, v = e.target.type === 'checkbox' ? e.target.checked : e.target.value;
+  if (c.length === 3) {
+    const l = d[c[0]][+c[1]]; l[c[2]] = v;
+    if (c[2] === 'produto') { l.preco = campoN(prod(v).preco); folha(); }
+    if (c[2] === 'insumo') { l.med = M.MENORES[acha('insumos', v).un] ? 'p' : 'g'; folha(); }
+  } else {
+    const era = d[f]; d[f] = v;
+    if (f === 'dia' && v && (d.produzir === M.somaDias(era || v, -1) || d.produzir > v)) { d.produzir = M.somaDias(v, -1); $('#f-produzir').value = d.produzir; }
+    if (f === 'preco' && ui.folha.tipo === 'compra') { d.total = ''; $('#f-total').value = ''; }
+    if (f === 'total') { d.preco = ''; $('#f-preco').value = ''; }
+    if (f === 'tipo') folha();
+  }
+  calcular();
+});
+document.addEventListener('change', (e) => { if (['de', 'ate'].includes(e.target.dataset.ui)) pintar(); });
+
+// ---------- Pintar ----------
+const ABAS = [['agenda', 'Agenda', 'M5 6h14v14H5zM5 10h14M9 3v4M15 3v4', 'Registrar'], ['comprar', 'Comprar', 'M4 5h2l2 10h9l2-7H7M9 19h.01M16 19h.01', 'Compra'], ['estoque', 'Estoque', 'M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9', 'Compra'], ['produtos', 'Produtos', 'M5 20h14v-8H5zM5 15q3.500 3 7 0t7 0M12 12V8M12 4v1', 'Produto'], ['financeiro', 'Financeiro', 'M12 3a9 9 0 1 0 .01 0M14.500 9q-1-1.500-2.500-1.500-2.500 0-2.500 2t2.500 2.300 2.500 2.200-2.500 2q-1.500 0-2.500-1.500M12 6v12', 'Gasto']];
+const TELA = { agenda: telaAgenda, comprar: telaComprar, estoque: telaEstoque, produtos: telaProdutos, financeiro: telaFinanceiro };
+const SUB = { agenda: () => { const d = M.agenda(db, hoje(), hoje())[0], n = (q, s, p) => (q ? `${q} ${q > 1 ? p : s}` : ''); return `Hoje: ${[n(d?.produzir.length, 'pedido para fazer', 'pedidos para fazer'), n(d?.entregar.filter((p) => p.status !== 'entregue').length, 'entrega', 'entregas'), n(d?.tarefas.filter((t) => !t.feita).length, 'tarefa', 'tarefas')].filter(Boolean).join(', ') || 'nada pendente'}`; }, comprar: () => 'O que falta até a data que você escolher', estoque: () => 'O que tem, o que já está reservado', produtos: () => 'Receitas, custo e preço de venda', financeiro: () => 'O que gastou e o que lucrou' };
+function pintar() {
+  const a = ABAS.find((x) => x[0] === ui.aba), x = $('.chips') && [...document.querySelectorAll('#tela .chips')].map((c) => c.scrollLeft);
+  const at = document.activeElement?.closest?.('#tela [data-a]'), sel = at && `#tela ${Object.entries(at.dataset).map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`).join('')}`;
+  const m = db.marca, cor = CORES[m.cor] || CORES.rosa, raiz = document.documentElement.style;
+  raiz.setProperty('--hu', cor[0]); raiz.setProperty('--cr', cor[1]); $('meta[name=theme-color]').content = cor[4];
+  $('#marca').innerHTML = `<span>${h(m.nome || 'Pôr o nome da doceria')}</span>${ico('M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3')}`;
+  $('#logo').hidden = !m.logo; $('#semlogo').hidden = !!m.logo; if (m.logo) $('#logo').src = m.logo;
+  $('#titulo').textContent = a[1]; $('#sub').textContent = SUB[ui.aba]();
+  $('#tela').innerHTML = (db.exemplo && ui.aba !== 'financeiro' ? '<p class="ex">Dados de exemplo, inventados. Para usar os seus, esvazie em Financeiro.</p>' : '') + TELA[ui.aba]();
+  document.querySelectorAll('#tela .chips').forEach((c, i) => { c.scrollLeft = x?.[i] || 0; });
+  if (sel) $(sel)?.focus({ preventScroll: true });
+  $('#abas').innerHTML = ABAS.map(([k, t, d]) => `<button type="button" data-a="ui" data-k="aba" data-v="${k}" ${k === ui.aba ? 'aria-current="page"' : ''}>${ico(d)}${t}</button>`).join('');
+  $('#mais span').textContent = a[3];
+  if (ui.folha) folha();
+}
+
+const hot = globalThis.claude?.hot;
+hot?.snapshot?.(() => ({ ui }));
+const iniciar = (d) => { if (d?.ui && TELA[d.ui.aba]) ui = { ...ui, ...d.ui }; pintar(); };
+if (hot?.ready) hot.ready(iniciar); else iniciar(hot?.data);
+
+if (!noClaude && 'serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
+if (!noClaude) navigator.storage?.persist?.().catch(() => {});
