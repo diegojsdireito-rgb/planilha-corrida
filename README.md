@@ -161,7 +161,7 @@ Com `npm run dev`, abre em http://localhost:4180/diario-caneta/index.html. Os í
 
 App separado, na pasta `confeitaria/`, para quem faz bolos, doces e comidas por encomenda. É genérico: cada pessoa põe o nome, o logotipo e a cor do seu negócio, e tudo fica só no aparelho dela. O código não traz dados de ninguém; o que aparece ao abrir é um exemplo inventado, que se esvazia em Financeiro.
 
-- **Agenda:** pedidos com data de entregar e data de produzir, e tarefas (ir ao mercado, limpar a cozinha), que podem se repetir. Vê por hoje, amanhã, 3, 7 ou 30 dias, datas escolhidas ou mês.
+- **Agenda:** pedidos com data de entregar e data de produzir, e tarefas (ir ao mercado, limpar a cozinha), que podem se repetir. Vê por hoje, amanhã, 3, 7 ou 30 dias, próxima semana, datas escolhidas ou mês, com setas para andar por dia, semana ou mês, e mostra quanto a produção do período gasta de cada ingrediente e se o estoque dá.
 - **Comprar:** soma o que os pedidos em aberto vão gastar até a data, desconta o estoque e diz quanto comprar e a partir de quando falta.
 - **Estoque:** o saldo é a soma das movimentações. A baixa acontece uma única vez, quando o pedido é marcado como produzido (ou como entregue, se a produção não foi marcada).
 - **Produtos:** foto, receita, rendimento e tempo. A foto aparece na agenda, no pedido e na folha de receitas. Mostra custo, lucro e um preço sugerido pela margem escolhida.
