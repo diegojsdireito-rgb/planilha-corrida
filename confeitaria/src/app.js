@@ -283,7 +283,7 @@ function formEtapa(e, n, todas) {
     <label>${emb ? 'Como montar e entregar (opcional)' : 'Modo de preparo (opcional)'}<textarea id="f-p${n}" data-f="${k}.preparo" rows="2">${h(e.preparo)}</textarea></label></fieldset>`;
 }
 // Receita para ler: `vezes` multiplica as quantidades; `custo`, se vier, põe o valor de cada etapa por unidade vendida.
-const lerReceita = (p, vezes = 1, custo = null) => M.etapasDe(p).map((e, n) => `<div class="passos"><div class="linha"><b>${h(e.nome || 'Receita')}</b>${custo && e.linhas.length ? `<b class="num">${R(custo.etapas[n].valor)}</b>` : ''}</div><p class="mute">${h([e.linhas.map((x) => { const i = acha('insumos', x.insumo); return `${i.nome.toLowerCase()} ${Q(x.qtd * vezes, i.un)}`; }).join(', '), custo && e.minutos ? `${horas(e.minutos)} ${e.lote ? `por leva de até ${N(e.lote)}` : 'por receita'}` : ''].filter(Boolean).join('. '))}${e.linhas.length || (custo && e.minutos) ? '.' : ''}</p>${e.preparo && !custo ? `<p>${h(e.preparo)}</p>` : ''}</div>`).join('');
+const lerReceita = (p, vezes = 1, custo = null) => M.etapasDe(p).map((e, n) => `<div class="passos"><div class="linha"><b>${h(e.nome || 'Receita')}</b>${custo && e.linhas.length ? `<b class="num">${R(custo.etapas[n].valor)}</b>` : ''}</div>${e.linhas.length ? `<dl class="rec">${e.linhas.map((x) => { const i = acha('insumos', x.insumo); return `<dt>${h(i.nome)}</dt><dd>${Q(x.qtd * vezes, i.un)}</dd>`; }).join('')}</dl>` : ''}${custo && e.minutos ? `<p class="mute">Tempo: ${horas(e.minutos)} ${e.lote ? `por leva de até ${N(e.lote)}` : 'por receita'}</p>` : ''}${e.preparo && !custo ? `<p>${h(e.preparo)}</p>` : ''}</div>`).join('');
 
 const FORM = {
   escolher: () => `<h2 id="ft">O que você quer registrar?</h2><button type="button" class="b" data-a="novopedido">Pedido de cliente</button><button type="button" class="b s" data-a="novatarefa" data-v="mercado">Ida ao mercado</button><button type="button" class="b s" data-a="novatarefa" data-v="producao">Tarefa da cozinha</button><button type="button" class="b s" data-a="novatarefa" data-v="outro">Outra tarefa</button><button type="button" class="b v" data-a="fechar">Fechar</button>`,
@@ -340,7 +340,7 @@ function historico(id) {
 function avisoEstoque(p) {
   if (!p.produzir || !p.itens.length) return '';
   const seu = M.consumo(db, p.itens), l = M.necessidade(db, '0', p.produzir, p).filter((x) => x.comprar > 0 && seu[x.id]);
-  return l.length ? `<div class="nota ruim"><b>Falta comprar até ${quando(p.produzir)}:</b> ${h(l.map((x) => `${x.insumo.nome.toLowerCase()} ${Q(x.comprar, x.insumo.un)}`).join(', '))}. Já conta o que os pedidos anteriores vão usar.</div>` : '<p class="nota ok">O estoque dá para este pedido, já contando os anteriores.</p>';
+  return l.length ? `<div class="nota ruim"><b>Falta comprar até ${quando(p.produzir)}:</b><dl class="rec">${l.map((x) => `<dt>${h(x.insumo.nome)}</dt><dd>${Q(x.comprar, x.insumo.un)}</dd>`).join('')}</dl><small>Já conta o que os pedidos anteriores vão usar.</small></div>` : '<p class="nota ok">O estoque dá para este pedido, já contando os anteriores.</p>';
 }
 
 const itensDe = (d) => d.itens.map((i) => ({ produto: i.produto, qtd: M.numero(i.qtd) || 0, preco: M.numero(i.preco) || 0 }));
