@@ -7,7 +7,7 @@ import { CHAVE_GOOGLE } from './chave-google.js';
 import * as C from './copias.js';
 import { montarPdf, intervalo, CORES } from './impressao.js';
 
-const VERSAO = '1.5'; // a mesma de sw.js
+const VERSAO = '1.6'; // a mesma de sw.js
 const $ = (s) => document.querySelector(s);
 const h = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const hoje = () => M.iso(new Date());
@@ -400,7 +400,7 @@ async function mostrarPopups() {
   avs.vistos = [...avs.vistos, ...l.map((x) => x.id)].slice(-300); guardarAvs();
   const reg = await navigator.serviceWorker?.getRegistration().catch(() => null);
   for (const x of l) {
-    const o = { body: x.texto, icon: 'icones/icone-192.png', tag: x.id, lang: 'pt-BR' };
+    const o = { body: x.texto, icon: 'icones/app-192.png', tag: x.id, lang: 'pt-BR' };
     try { if (Notification.permission !== 'granted') throw 0; if (reg?.active) await reg.showNotification(x.titulo, o); else new Notification(x.titulo, o); } catch { avisar(x.titulo); }
   }
 }
