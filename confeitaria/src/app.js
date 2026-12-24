@@ -4,6 +4,7 @@ import { exemplo, vazio } from './exemplo.js';
 import * as C from './copias.js';
 import { montarPdf, intervalo, CORES } from './impressao.js';
 
+const VERSAO = '1.2'; // a mesma de sw.js
 const $ = (s) => document.querySelector(s);
 const h = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const hoje = () => M.iso(new Date());
@@ -179,7 +180,7 @@ function telaFinanceiro() {
   <div class="card"><h2>A receber: ${R(rec.reduce((s, x) => s + x.falta, 0))}</h2>${rec.length ? `<ul class="lista">${rec.map((x) => `<li><div><b>${h(x.p.cliente || 'Sem nome')}</b><small>${x.p.status === 'entregue' ? 'Já entregue' : 'Entrega'} ${quando(x.p.entrega.slice(0, 10))}</small></div><b class="num">${R(x.falta)}</b><button type="button" class="b s p" data-a="pedido" data-id="${x.p.id}">Abrir</button></li>`).join('')}</ul>` : '<p class="mute">Tudo recebido.</p>'}</div>
   <div class="card"><h2>Contas e gastos</h2><p class="mute">O que não se compra para a receita: energia, gás, internet, consertos, entregas.</p><ul class="lista">${custos.map((c) => `<li><div><b>${h(c.nome)}</b><small>${c.tipo === 'mensal' ? 'Todo mês' : `Avulso, ${curta(c.data)}`}</small></div><b class="num">${R(c.valor)}</b><button type="button" class="b s p" data-a="custo" data-id="${c.id}">Editar</button></li>`).join('')}</ul><button type="button" class="b s" data-a="custo">Adicionar conta ou gasto</button></div>
   <div class="card"><h2>Seu tempo e sua margem</h2><ul class="lista conta"><li><span>Sua hora de trabalho</span><b>${R(db.config.valorHora)}</b></li><li><span>Horas de cozinha por mês</span><b>${N(db.config.horasMes)}h</b></li><li><span>Contas por hora trabalhada</span><b>${R(M.fixoPorHora(db))}</b></li><li><span>Quanto quer que sobre da venda</span><b>${N(db.config.margem)}%</b></li></ul><button type="button" class="b s" data-a="config">Alterar</button></div></div>
-  <p class="ex">${db.exemplo ? 'Os nomes, preços e receitas mostrados são inventados.' : ''} Os dados ficam só neste aparelho. <button type="button" class="b v" data-a="copias">Cópia de segurança</button> <button type="button" class="b v" data-a="zerar">${db.exemplo ? 'Começar com o caderno vazio' : 'Voltar ao exemplo'}</button></p>`;
+  <p class="ex">${db.exemplo ? 'Os nomes, preços e receitas mostrados são inventados.' : ''} Os dados ficam só neste aparelho. Versão ${VERSAO}. <button type="button" class="b v" data-a="copias">Cópia de segurança</button> <button type="button" class="b v" data-a="zerar">${db.exemplo ? 'Começar com o caderno vazio' : 'Voltar ao exemplo'}</button></p>`;
 }
 
 // ---------- Formulários ----------
@@ -582,3 +583,29 @@ if (!noClaude) navigator.storage?.persist?.().catch(() => {});
   setInterval(copiaNaHora, 6e4);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) copiaNaHora(); });
 })();
+
+// ---------- Puxar para baixo atualiza ----------
+// Busca a versão nova do app. Os dados não mudam: ficam guardados no aparelho.
+async function atualizar() {
+  try {
+    // Sem internet, o sw.js devolveria a página guardada: só o arquivo verdadeiro tem a VERSAO.
+    if (!/const VERSAO/.test(await (await fetch('sw.js', { cache: 'no-store' })).text())) throw new Error('sem internet');
+    await (await navigator.serviceWorker?.getRegistration())?.update();
+  } catch { avisar('Sem internet agora. Tente atualizar mais tarde.'); return; }
+  try { sessionStorage.setItem('confeitaria-atualizou', '1'); } catch { /* só perde o aviso */ }
+  location.reload();
+}
+if (!noClaude) {
+  let ini = null, pronto = false;
+  const p = $('#puxar'), larga = () => { ini = null; pronto = false; p.classList.remove('on'); };
+  document.addEventListener('touchstart', (e) => { ini = scrollY <= 0 && !ui.folha && e.touches.length === 1 ? [e.touches[0].clientX, e.touches[0].clientY] : null; }, { passive: true });
+  document.addEventListener('touchmove', (e) => {
+    if (!ini) return;
+    const dx = Math.abs(e.touches[0].clientX - ini[0]), dy = e.touches[0].clientY - ini[1];
+    if (scrollY > 0 || (dx > 10 && dx > dy)) { larga(); return; }
+    pronto = dy > 90; p.classList.toggle('on', pronto);
+  }, { passive: true });
+  document.addEventListener('touchend', () => { const vai = pronto; larga(); if (vai) { avisar('Atualizando…'); atualizar(); } });
+  document.addEventListener('touchcancel', larga);
+  try { if (sessionStorage.getItem('confeitaria-atualizou')) { sessionStorage.removeItem('confeitaria-atualizou'); avisar(`Atualizado. Versão ${VERSAO}.`); } } catch { /* nada */ }
+}

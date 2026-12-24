@@ -97,6 +97,8 @@ test('cópia: volta igual e recusa arquivo estranho ou logotipo que não é imag
 test('sem internet: todo arquivo do app está na lista e existe', () => {
   const raiz = new URL('../confeitaria/', import.meta.url), sw = readFileSync(new URL('sw.js', raiz), 'utf8');
   const lista = [...sw.slice(sw.indexOf('ARQUIVOS'), sw.indexOf('];')).matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  const app = readFileSync(new URL('src/app.js', raiz), 'utf8');
+  assert.equal(sw.match(/confeitaria-v([\d.]+)'/)[1], app.match(/const VERSAO = '([\d.]+)'/)[1], 'mesma versão nos dois arquivos');
   for (const a of lista) assert.ok(existsSync(new URL(a, raiz)), a);
   for (const a of readdirSync(new URL('src/', raiz))) assert.ok(lista.includes(`src/${a}`), a);
 });

@@ -1,8 +1,8 @@
 // Caderno da confeitaria sem internet: guarda no aparelho os arquivos do app e usa a internet só para buscar a versão nova.
 // Pedidos, estoque e logotipo não passam por aqui: ficam no localStorage do aparelho.
-// Ao mudar arquivos do app, troque a VERSAO.
+// Ao mudar arquivos do app, troque a VERSAO aqui e em src/app.js.
 
-const VERSAO = 'confeitaria-v1.1';
+const VERSAO = 'confeitaria-v1.2';
 const ARQUIVOS = [
   './',
   'icones/icone-180.png',

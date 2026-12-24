@@ -168,6 +168,7 @@ App separado, na pasta `confeitaria/`, para quem faz bolos, doces e comidas por 
 - **Financeiro:** encontro de contas do mês, caixa, valores a receber, contas como energia e gás, e valor da hora.
 - **Imprimir:** PDF em A4 da agenda do dia, da semana ou do mês, com os ingredientes do período e, se quiser, as receitas multiplicadas.
 - **Cópia de segurança:** automática, de 1 a 3 vezes por dia, nos horários escolhidos. Onde o navegador permite (Chrome e Edge no computador), grava sozinha na pasta escolhida e mantém as 30 mais novas; nos outros, avisa no horário e salva com um toque. Só roda com o app aberto: o horário perdido é compensado na próxima abertura.
+- **Atualização:** puxar a tela para baixo busca a versão nova, sem reinstalar e sem mexer nos dados.
 
 Regras de cálculo: o ingrediente vale o preço médio ponderado das compras. As contas mensais são divididas pelas horas de cozinha do mês e entram no produto conforme o tempo dele. O custo fica gravado no pedido no dia da produção. Venda conta no mês da entrega; caixa conta no dia do pagamento e da compra.
 
@@ -180,4 +181,4 @@ Com `npm run dev`, abre em http://localhost:4180/confeitaria/index.html. O PDF u
 | `confeitaria/src/impressao.js` | PDF para o mural e cores do app. |
 | `confeitaria/src/exemplo.js` | Dados inventados e caderno vazio. |
 | `confeitaria/src/app.js` | Telas e formulários. |
-| `confeitaria/sw.js` | Funciona sem internet. Ao mudar arquivos do app, troque a `VERSAO`. |
+| `confeitaria/sw.js` | Funciona sem internet. Ao mudar arquivos do app, troque a `VERSAO` aqui e em `src/app.js`. |
