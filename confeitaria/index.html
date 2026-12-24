@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Caderno da confeitaria</title>
+<meta name="claude:search" content="Aplicativo para quem faz bolos, doces e comidas por encomenda, com abas de celular em rosa-claro. A pessoa registra pedidos com data e hora, marca tarefas como ir ao mercado, vê a agenda de produção e entrega, cadastra receitas e ingredientes, recebe a lista do que falta comprar até uma data e acompanha estoque, preço de venda, custo e lucro do mês. Dá para pôr nome, logotipo e cor do negócio e gerar em PDF a agenda do dia, da semana ou do mês com os ingredientes. Também: controle de encomendas, ficha técnica, precificação de bolos.">
+<meta name="description" content="Encomendas, agenda, estoque, receitas, preço e lucro para quem faz bolos e doces.">
+<meta name="theme-color" content="#ffd3df">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Confeitaria">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
+<link rel="icon" type="image/png" href="icones/icone-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito+Sans:wght@400;600;700&display=swap">
+<link rel="stylesheet" href="src/estilos.css">
+</head>
+<body>
+<header class="topo">
+  <div class="larg">
+    <div><button type="button" id="marca" data-a="marca" aria-label="Personalizar o app"></button><h1 id="titulo">Agenda</h1><p id="sub"></p></div>
+    <button type="button" id="lugar" data-a="marca" aria-label="Logotipo do seu negócio"><img id="logo" alt="" hidden><span id="semlogo"><svg id="bolo" viewBox="0 0 170 120" aria-hidden="true">
+      <ellipse cx="85" cy="108" rx="78" ry="8" fill="#f3c3d1"/><path d="M14 98h142l-10 9H24z" fill="#ffd9e0"/>
+      <path d="M30 56h110v42H30z" fill="#6b3022"/><path d="M118 56h22v42h-22z" fill="#54241a"/><path d="M30 74h110v8H30z" fill="#ffd9e0"/><path d="M118 74h22v8h-22z" fill="#f3b6c3"/>
+      <path d="M26 52q0-12 14-12h90q14 0 14 12v8q0 8-7 8t-7-8q-1-5-6-5t-6 6v11q0 7-7 7t-7-7v-9q0-6-6-6t-6 6v3q0 7-7 7t-7-7v-4q0-5-6-5t-6 6v13q0 7-7 7t-7-7V63q0-6-5-6t-6 5q-1 6-6 6t-5-8z" fill="#fff6f2"/>
+      <g id="mor"><path d="M50 14c12-4 19 3 16 12-2 8-8 14-14 16-6-3-11-9-12-17-1-7 4-12 10-11z" fill="#ff4d5e"/><path d="M52 15l-9-5 7 1 2-6 3 6 7-2-7 6z" fill="#5fa845"/><path d="M47 22l1 2M56 21l1 2M51 29l1 2M59 28l1 2M46 31l1 2" stroke="#ffd76a" stroke-width="1.6" stroke-linecap="round"/></g>
+      <use href="#mor" x="32" y="-3"/><use href="#mor" x="64"/>
+    </svg>Pôr seu logotipo</span></button>
+  </div>
+</header>
+<main id="tela" class="larg"></main>
+<button type="button" id="mais" data-a="novo"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span></span></button>
+<nav id="abas" aria-label="Partes do app"></nav>
+<div id="folha" class="fundo" hidden><section role="dialog" aria-modal="true" aria-labelledby="ft" tabindex="-1"></section></div>
+<div id="aviso" role="status"></div>
+<script type="module" src="src/app.js"></script>
+</body>
+</html>

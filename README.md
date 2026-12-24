@@ -156,3 +156,26 @@ Com `npm run dev`, abre em http://localhost:4180/diario-caneta/index.html. Os í
 | `diario-caneta/src/relatorio.js` | Monta o PDF em A4. |
 | `diario-caneta/src/app.js` | Telas, abas, recepção, registro, diário e cópia. |
 | `diario-caneta/sw.js` | Guarda os arquivos no aparelho para funcionar sem internet. |
+
+## Caderno da confeitaria
+
+App separado, na pasta `confeitaria/`, para quem faz bolos, doces e comidas por encomenda. É genérico: cada pessoa põe o nome, o logotipo e a cor do seu negócio, e tudo fica só no aparelho dela. O código não traz dados de ninguém; o que aparece ao abrir é um exemplo inventado, que se esvazia em Financeiro.
+
+- **Agenda:** pedidos com data de entregar e data de produzir, e tarefas (ir ao mercado, limpar a cozinha), que podem se repetir. Vê por hoje, amanhã, 3, 7 ou 30 dias, datas escolhidas ou mês.
+- **Comprar:** soma o que os pedidos em aberto vão gastar até a data, desconta o estoque e diz quanto comprar e a partir de quando falta.
+- **Estoque:** o saldo é a soma das movimentações. A baixa acontece uma única vez, quando o pedido é marcado como produzido (ou como entregue, se a produção não foi marcada).
+- **Produtos:** foto, receita, rendimento e tempo. A foto aparece na agenda, no pedido e na folha de receitas. Mostra custo, lucro e um preço sugerido pela margem escolhida.
+- **Financeiro:** encontro de contas do mês, caixa, valores a receber, contas como energia e gás, e valor da hora.
+- **Imprimir:** PDF em A4 da agenda do dia, da semana ou do mês, com os ingredientes do período e, se quiser, as receitas multiplicadas.
+
+Regras de cálculo: o ingrediente vale o preço médio ponderado das compras. As contas mensais são divididas pelas horas de cozinha do mês e entram no produto conforme o tempo dele. O custo fica gravado no pedido no dia da produção. Venda conta no mês da entrega; caixa conta no dia do pagamento e da compra.
+
+Com `npm run dev`, abre em http://localhost:4180/confeitaria/index.html. O PDF usa jsPDF e jspdf-autotable (licença MIT, em `confeitaria/vendor/`).
+
+| Arquivo | Função |
+|---|---|
+| `confeitaria/src/motor.js` | Estoque, lista de compras, custo, financeiro, agenda e cópia de segurança. |
+| `confeitaria/src/impressao.js` | PDF para o mural e cores do app. |
+| `confeitaria/src/exemplo.js` | Dados inventados e caderno vazio. |
+| `confeitaria/src/app.js` | Telas e formulários. |
+| `confeitaria/sw.js` | Funciona sem internet. Ao mudar arquivos do app, troque a `VERSAO`. |

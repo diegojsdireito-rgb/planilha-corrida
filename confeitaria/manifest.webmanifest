@@ -1,0 +1,25 @@
+{
+  "name": "Caderno da confeitaria",
+  "short_name": "Confeitaria",
+  "description": "Encomendas, agenda, estoque, receitas, preço e lucro para quem faz bolos e doces.",
+  "lang": "pt-BR",
+  "start_url": "./index.html",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#ffd3df",
+  "theme_color": "#ffd3df",
+  "icons": [
+    {
+      "src": "icones/icone-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "icones/icone-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}

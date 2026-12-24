@@ -1,0 +1,101 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { numero, estoque, consumo, necessidade, produzir, entregar, reabrir, custoProduto, financeiro, aReceber, somaDias, agenda, concluirTarefa, producao, copiaTexto, lerCopia } from '../confeitaria/src/motor.js';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { intervalo } from '../confeitaria/src/impressao.js';
+import { exemplo, vazio } from '../confeitaria/src/exemplo.js';
+
+function base() {
+  const db = vazio();
+  db.insumos.push({ id: 'leite', nome: 'Leite', un: 'L', min: 0 }, { id: 'mor', nome: 'Morango', un: 'bdj', min: 0 });
+  db.movs.push({ id: '1', data: '2026-01-01', insumo: 'leite', qtd: 2, preco: 4, tipo: 'compra' }, { id: '2', data: '2026-01-02', insumo: 'leite', qtd: 2, preco: 6, tipo: 'compra' }, { id: '3', data: '2026-01-02', insumo: 'mor', qtd: 1, preco: 10, tipo: 'compra' });
+  db.produtos.push({ id: 'b', nome: 'Bolo', un: 'bolo', preco: 100, rende: 2, minutos: 120, receita: [{ insumo: 'leite', qtd: 1 }, { insumo: 'mor', qtd: 3 }] });
+  const ped = (id, dia, qtd) => db.pedidos.push({ id, cliente: id, entrega: `${somaDias(dia, 1)}T10:00`, produzir: dia, itens: [{ produto: 'b', qtd, preco: 100 }], status: 'aberto', pagamentos: [] });
+  ped('A', '2026-01-10', 1); ped('B', '2026-01-12', 2); ped('C', '2026-01-20', 6);
+  return db;
+}
+
+test('numero: aceita vírgula, milhar e recusa texto', () => {
+  assert.equal(numero('1.234,50'), 1234.5); assert.equal(numero('0,3'), 0.3); assert.equal(numero('2.5'), 2.5);
+  assert.equal(numero(''), null); assert.equal(numero('abc'), null);
+});
+test('estoque: custo médio ponderado', () => assert.deepEqual(estoque(base()).leite, { qtd: 4, custo: 5 }));
+test('consumo: proporcional ao rendimento da receita', () => assert.deepEqual(consumo(base(), [{ produto: 'b', qtd: 3 }]), { leite: 1.5, mor: 4.5 }));
+test('necessidade: soma até a data, arredonda bandeja e diz quando falta', () => {
+  const n = necessidade(base(), '2026-01-01', '2026-01-12').find((x) => x.id === 'mor');
+  assert.equal(n.usar, 4.5); assert.equal(n.falta, 3.5); assert.equal(n.comprar, 4); assert.equal(n.faltaEm, '2026-01-10');
+});
+test('necessidade: pedido anterior ao período usa o estoque primeiro', () => {
+  const n = necessidade(base(), '2026-01-15', '2026-01-31').find((x) => x.id === 'leite');
+  assert.equal(n.antes, 1.5); assert.equal(n.usar, 3); assert.equal(n.falta, 0.5);
+});
+test('baixa: uma única vez, e reabrir devolve', () => {
+  const db = base();
+  produzir(db, 'B', '2026-01-12'); entregar(db, 'B', '2026-01-13');
+  assert.equal(produzir(db, 'B', '2026-01-13'), false);
+  assert.equal(estoque(db).leite.qtd, 3);
+  reabrir(db, 'B'); assert.equal(estoque(db).leite.qtd, 4);
+  entregar(db, 'A', '2026-01-11'); assert.equal(estoque(db).leite.qtd, 3.5);
+});
+test('custo e resultado do mês', () => {
+  const db = base();
+  db.config = { valorHora: 20, horasMes: 100, margem: 50 };
+  db.custos.push({ id: 'g', nome: 'Gás', tipo: 'mensal', valor: 100, desde: '2026-01' });
+  const c = custoProduto(db, db.produtos[0]);
+  assert.equal(c.ingredientes, 17.5); assert.equal(c.tempo, 20); assert.equal(c.fixos, 1); assert.equal(c.sugerido, 77);
+  entregar(db, 'B', '2026-01-13');
+  db.movs.push({ id: 'z', data: '2026-01-25', insumo: 'leite', qtd: 1, preco: 90, tipo: 'compra' });
+  const f = financeiro(db, '2026-01');
+  assert.equal(f.vendas, 200); assert.equal(f.ingredientes, 35); assert.equal(f.sobra, 65); assert.equal(f.lucro, 25);
+  assert.equal(financeiro(db, '2025-12').mensais, 0);
+  assert.equal(aReceber(db).length, 3);
+});
+test('exemplo: estoque nunca negativo e há o que comprar', () => {
+  const db = exemplo('2026-12-24');
+  for (const [k, e] of Object.entries(estoque(db))) assert.ok(e.qtd >= 0, k);
+  assert.ok(necessidade(db, '2026-12-24', '2026-12-31').some((x) => x.comprar > 0));
+});
+test('agenda: junta produção, entrega e tarefa, com o tempo de trabalho do dia', () => {
+  const db = base();
+  db.tarefas.push({ id: 't', titulo: 'Mercado', data: '2026-01-10', hora: '08:00' });
+  const a = agenda(db, '2026-01-10', '2026-01-12');
+  assert.deepEqual(a.map((d) => [d.data, d.produzir.length, d.entregar.length, d.tarefas.length, d.minutos]), [['2026-01-10', 1, 0, 1, 60], ['2026-01-11', 0, 1, 0, 0], ['2026-01-12', 1, 0, 0, 120]]);
+});
+test('tarefa repetida: marca a próxima depois de hoje e respeita o fim do mês', () => {
+  const db = vazio();
+  db.tarefas.push({ id: 's', data: '2026-01-01', repetir: 'semanal', cobrir: '2026-01-08' }, { id: 'm', data: '2026-01-31', repetir: 'mensal' }, { id: 'u', data: '2026-01-01', repetir: '' });
+  const s = concluirTarefa(db, 's', '2026-01-10');
+  assert.deepEqual([s.data, s.cobrir, s.feita], ['2026-01-15', '2026-01-22', false]);
+  assert.equal(concluirTarefa(db, 's', '2026-01-10'), null);
+  assert.equal(concluirTarefa(db, 'm', '2026-01-31').data, '2026-02-28');
+  assert.equal(concluirTarefa(db, 'u', '2026-01-01'), null);
+});
+test('impressão: dia, semana de segunda a domingo, mês e datas trocadas', () => {
+  assert.deepEqual(intervalo('dia', '2026-12-24'), ['2026-12-24', '2026-12-24']);
+  assert.deepEqual(intervalo('semana', '2026-12-27'), ['2026-12-21', '2026-12-27']);
+  assert.deepEqual(intervalo('mes', '2028-02-10'), ['2028-02-01', '2028-02-29']);
+  assert.deepEqual(intervalo('livre', '2026-12-27', '2026-12-20'), ['2026-12-20', '2026-12-27']);
+});
+test('produção do período: soma pedidos e multiplica a receita', () => {
+  const [x] = producao(base(), '2026-01-10', '2026-01-12');
+  assert.equal(x.qtd, 3); assert.equal(x.receitas, 1.5);
+});
+test('cópia: volta igual e recusa arquivo estranho ou logotipo que não é imagem', () => {
+  const db = exemplo('2026-12-24');
+  db.marca.logo = 'data:image/png;base64,AAAA';
+  assert.deepEqual(lerCopia(copiaTexto(db)), db);
+  db.marca.logo = 'x" onerror="alert(1)';
+  assert.equal(lerCopia(copiaTexto(db)).marca.logo, '');
+  db.produtos[0].foto = 'data:image/svg+xml,<svg onload=1>';
+  assert.equal(lerCopia(copiaTexto(db)).produtos[0].foto, '');
+  db.pedidos[0].id = '"><img src=x>';
+  assert.throws(() => lerCopia(copiaTexto(db)), /danificado/);
+  assert.throws(() => lerCopia('{"app":"outro"}'), /não é uma cópia/);
+  assert.throws(() => lerCopia('oi'), /ler este arquivo/);
+});
+test('sem internet: todo arquivo do app está na lista e existe', () => {
+  const raiz = new URL('../confeitaria/', import.meta.url), sw = readFileSync(new URL('sw.js', raiz), 'utf8');
+  const lista = [...sw.slice(sw.indexOf('ARQUIVOS'), sw.indexOf('];')).matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  for (const a of lista) assert.ok(existsSync(new URL(a, raiz)), a);
+  for (const a of readdirSync(new URL('src/', raiz))) assert.ok(lista.includes(`src/${a}`), a);
+});
