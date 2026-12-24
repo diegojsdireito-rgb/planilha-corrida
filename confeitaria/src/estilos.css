@@ -7,7 +7,7 @@
 --ok:light-dark(#256b33,#9fdca4);--okf:light-dark(#dff3dc,#1f4427);--ruim:light-dark(#a3271a,#ffb09f);--ruimf:light-dark(#ffe1d6,#5a2018)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Nunito Sans",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(150px + env(safe-area-inset-bottom))}
+html{overscroll-behavior-y:none}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Nunito Sans",system-ui,sans-serif;overflow-x:clip;padding-bottom:calc(150px + env(safe-area-inset-bottom))}
 h1,h2,h3{font-family:Fredoka,system-ui,sans-serif;font-weight:600;line-height:1.1;margin:0}
 h2{font-size:22px}h3{font-size:18px}p{margin:0}
 button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;border:0;background:none;min-height:44px}
@@ -56,6 +56,9 @@ svg{fill:none;stroke-linecap:round;stroke-linejoin:round}#abas svg,.marcar svg,#
 .mes i{display:flex;gap:3px;height:8px}.mes i span{width:8px;height:8px;border-radius:50%}
 .pe{background:#e8365a}.pp{background:var(--gema)}.pt{background:#4a9bd4}
 .leg{display:flex;gap:14px;flex-wrap:wrap;font-size:14px;color:var(--mute)}.leg span::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--c);margin-right:5px}
+.gcal{color:var(--link);font-weight:700;display:inline-flex;align-items:center;min-height:44px}
+#puxar{position:fixed;inset:0 0 auto;z-index:9;text-align:center;font-weight:700;background:var(--ink);color:var(--bg);padding:calc(10px + env(safe-area-inset-top)) 0 10px;transform:translateY(-101%);transition:transform .15s}#puxar.on{transform:none}
+@media(prefers-reduced-motion:reduce){#puxar{transition:none}}
 #abas{position:fixed;inset:auto 0 0;z-index:5;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));background:var(--card);border-top:1px solid var(--linha);padding:4px 4px env(safe-area-inset-bottom)}
 #abas button{display:grid;justify-items:center;align-content:center;gap:2px;font-size:13px;font-weight:700;color:var(--mute);min-height:58px;padding:0;border-radius:14px}
 #abas svg{width:25px}#abas button[aria-current=page]{color:var(--link)}#abas button[aria-current=page] svg{background:var(--rosa);border-radius:99px;width:54px;height:29px;padding:3px 0}

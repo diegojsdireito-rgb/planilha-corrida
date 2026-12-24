@@ -2,6 +2,8 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { numero, estoque, consumo, necessidade, produzir, entregar, reabrir, custoProduto, financeiro, aReceber, somaDias, agenda, concluirTarefa, producao, copiaTexto, lerCopia } from '../confeitaria/src/motor.js';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
+import { PADRAO, popups, eventos, ics, linkGoogle } from '../confeitaria/src/avisos.js';
+import { vencida, nomeArquivo } from '../confeitaria/src/copias.js';
 import { intervalo } from '../confeitaria/src/impressao.js';
 import { exemplo, vazio } from '../confeitaria/src/exemplo.js';
 
@@ -96,6 +98,43 @@ test('cópia: volta igual e recusa arquivo estranho ou logotipo que não é imag
 test('sem internet: todo arquivo do app está na lista e existe', () => {
   const raiz = new URL('../confeitaria/', import.meta.url), sw = readFileSync(new URL('sw.js', raiz), 'utf8');
   const lista = [...sw.slice(sw.indexOf('ARQUIVOS'), sw.indexOf('];')).matchAll(/'([^']+)'/g)].map((m) => m[1]);
+  const app = readFileSync(new URL('src/app.js', raiz), 'utf8');
+  assert.equal(sw.match(/confeitaria-v([\d.]+)'/)[1], app.match(/const VERSAO = '([\d.]+)'/)[1], 'mesma versão nos dois arquivos');
   for (const a of lista) assert.ok(existsSync(new URL(a, raiz)), a);
   for (const a of readdirSync(new URL('src/', raiz))) assert.ok(lista.includes(`src/${a}`), a);
+});
+test('cópia automática: vence no horário marcado e compensa o que passou com o app fechado', () => {
+  const h = ['20:00', '12:00'], em = (s) => new Date(s);
+  assert.equal(vencida(h, '2026-12-24T12:01', em('2026-12-24T19:59')), false);
+  assert.equal(vencida(h, '2026-12-24T12:01', em('2026-12-24T20:00')), true);
+  assert.equal(vencida(h, '2026-12-23T20:00', em('2026-12-24T08:00')), false);
+  assert.equal(vencida(h, '2026-12-23T12:00', em('2026-12-24T08:00')), true);
+  assert.equal(vencida(h, '', em('2026-12-24T08:00')), true);
+  assert.equal(vencida([], '', em('2026-12-24T08:00')), false);
+  assert.equal(nomeArquivo('2026-12-24T20:05'), 'copia-confeitaria-2026-12-24-20h05.json');
+});
+
+const FMT = { Q: (v, u) => `${v} ${u}`, nomes: (p) => p.itens.map((i) => `${i.qtd} bolo`).join(' + ') };
+test('avisos: véspera, antecedência e conferência do estoque, sem repetir fora da janela', () => {
+  const db = base();
+  db.tarefas.push({ id: 't', titulo: 'Mercado', data: '2026-01-10', hora: '08:00', tipo: 'outro', obs: '' });
+  const ver = (a, b, c = PADRAO) => popups(db, c, new Date(a), new Date(b), FMT).map((x) => [x.hora.getHours(), x.titulo]);
+  assert.deepEqual(ver('2026-01-09T12:00', '2026-01-10T07:30'), [[20, 'Amanhã: 1 pedido para fazer, 1 tarefa'], [7, 'Mercado']]);
+  assert.deepEqual(ver('2026-01-10T07:30', '2026-01-10T12:00'), [[8, 'Fazer 1 bolo']]);
+  assert.deepEqual(ver('2026-01-11T07:59', '2026-01-11T08:00'), [[8, 'Entregar para A']]);
+  assert.deepEqual(ver('2026-01-12T08:30', '2026-01-12T09:30'), [[9, 'Conferir o estoque']]);
+  assert.deepEqual(ver('2026-01-09T06:00', '2026-01-09T09:00', { ...PADRAO, antesTarefa: 1440 }), [[8, 'Mercado']]);
+  db.tarefas[0].feita = true;
+  assert.deepEqual(ver('2026-01-10T06:00', '2026-01-10T07:30'), []);
+});
+test('agenda do celular: linhas curtas, texto protegido e alarme', () => {
+  const c = { id: 'x', inicio: new Date('2099-01-10T08:00:00Z'), dura: 30, antes: 60, titulo: 'Bolo, açúcar; ção '.repeat(8), texto: 'a\nb\r\nEND:VCALENDAR' };
+  const s = ics([c, { ...c, id: 'y', antes: null }], 'Doceria');
+  for (const l of s.split('\r\n')) assert.ok(new TextEncoder().encode(l).length <= 75);
+  assert.equal(s.match(/^END:VCALENDAR/gm).length, 1);
+  assert.equal(s.match(/BEGIN:VALARM/g).length, 1);
+  assert.match(s, /TRIGGER:-PT60M/); assert.match(s, /DTSTART:20990110T080000Z/);
+  assert.match(linkGoogle(c), /dates=20990110T080000Z%2F20990110T083000Z/);
+  const db = base(); db.pedidos[0].entrega = '2099-01-11T10:00'; db.pedidos[0].produzir = '2099-01-10';
+  assert.deepEqual(eventos(db, { ...PADRAO, estoque: false }, '2099-01-09', 3, FMT).map((e) => e.id), ['amanha-2099-01-09', 'fazer-A', 'amanha-2099-01-10', 'entregar-A']);
 });
