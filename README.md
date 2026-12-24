@@ -168,6 +168,7 @@ App separado, na pasta `confeitaria/`, para quem faz bolos, doces e comidas por 
 - **Financeiro:** encontro de contas do mês, caixa, valores a receber, contas como energia e gás, e valor da hora.
 - **Imprimir:** PDF em A4 da agenda do dia, da semana ou do mês, com os ingredientes do período e, se quiser, as receitas multiplicadas.
 - **Cópia de segurança:** automática, de 1 a 3 vezes por dia, nos horários escolhidos. Onde o navegador permite (Chrome e Edge no computador), grava sozinha na pasta escolhida e mantém as 30 mais novas; nos outros, avisa no horário e salva com um toque. Só roda com o app aberto: o horário perdido é compensado na próxima abertura.
+- **Avisos:** agenda do dia seguinte, tarefas, pedidos e conferência do estoque. Vão para a agenda do celular em arquivo `.ics` com alarme, que toca com o app fechado; cada pedido e tarefa também abre no Google Agenda já preenchido. O pop-up do próprio app só aparece com ele aberto, porque não há servidor.
 - **Atualização:** puxar a tela para baixo busca a versão nova, sem reinstalar e sem mexer nos dados.
 
 Regras de cálculo: o ingrediente vale o preço médio ponderado das compras. As contas mensais são divididas pelas horas de cozinha do mês e entram no produto conforme o tempo dele. O custo fica gravado no pedido no dia da produção. Venda conta no mês da entrega; caixa conta no dia do pagamento e da compra.
@@ -177,6 +178,7 @@ Com `npm run dev`, abre em http://localhost:4180/confeitaria/index.html. O PDF u
 | Arquivo | Função |
 |---|---|
 | `confeitaria/src/motor.js` | Estoque, lista de compras, custo, financeiro, agenda e cópia de segurança. |
+| `confeitaria/src/avisos.js` | O que lembrar e quando, arquivo de agenda e link do Google Agenda. |
 | `confeitaria/src/copias.js` | Cópia automática em horários marcados, no aparelho e na pasta escolhida. |
 | `confeitaria/src/impressao.js` | PDF para o mural e cores do app. |
 | `confeitaria/src/exemplo.js` | Dados inventados e caderno vazio. |

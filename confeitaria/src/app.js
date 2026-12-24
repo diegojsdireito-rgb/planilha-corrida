@@ -1,10 +1,11 @@
 // Telas. As contas ficam em motor.js; aqui só se mostra e se recolhe o que a pessoa digita.
 import * as M from './motor.js';
 import { exemplo, vazio } from './exemplo.js';
+import * as A from './avisos.js';
 import * as C from './copias.js';
 import { montarPdf, intervalo, CORES } from './impressao.js';
 
-const VERSAO = '1.2'; // a mesma de sw.js
+const VERSAO = '1.3'; // a mesma de sw.js
 const $ = (s) => document.querySelector(s);
 const h = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const hoje = () => M.iso(new Date());
@@ -103,7 +104,7 @@ function atrasados() {
 
 function telaAgenda() {
   const [de, ate] = faixa(), b = ui.busca.trim().toLowerCase();
-  const topo = `<div class="linha"><div class="seg" role="group" aria-label="Forma de ver" style="flex:1 1 220px">${escolha('modo', [['lista', 'Lista'], ['mes', 'Mês'], ['busca', 'Pedidos']], ui.modo)}</div><button type="button" class="b s" data-a="imprimir">Imprimir</button></div>`;
+  const topo = `<div class="linha"><div class="seg" role="group" aria-label="Forma de ver" style="flex:1 1 220px">${escolha('modo', [['lista', 'Lista'], ['mes', 'Mês'], ['busca', 'Pedidos']], ui.modo)}</div><button type="button" class="b s" data-a="imprimir">Imprimir</button><button type="button" class="b s" data-a="avisos">Avisos</button></div>`;
   const filtro = `<div class="chips" role="group" aria-label="O que mostrar">${escolha('ver', [['tudo', 'Tudo'], ['producao', 'Produção'], ['entregas', 'Entregas'], ['tarefas', 'Tarefas']], ui.ver)}</div>`;
   if (ui.modo === 'busca') {
     const l = db.pedidos.filter((p) => !b || `${p.cliente} ${nomes(p)} ${p.obs}`.toLowerCase().includes(b)).sort((x, y) => y.entrega.localeCompare(x.entrega));
@@ -204,9 +205,9 @@ const FORM = {
     <ul class="lista conta">${p.itens.map((i) => `<li><span>${N(i.qtd)} ${h(unv(prod(i.produto), i.qtd))}</span><b>${R(i.qtd * i.preco)}</b></li>`).join('')}<li><span>Total</span><b class="t">${R(M.totalPedido(p))}</b></li><li><span>Recebido</span><b>${R(M.recebido(p))}</b></li>${custo === null ? '' : `<li><span>Lucro deste pedido</span><b>${R(M.totalPedido(p) - custo)}</b></li>`}</ul>
     ${p.status === 'aberto' ? avisoEstoque(p) : ''}<div class="linha" style="justify-content:start">${p.status === 'aberto' ? `<button type="button" class="b" data-a="produzir" data-id="${p.id}">Marcar como produzido</button>` : ''}${p.status === 'entregue' ? '' : `<button type="button" class="b ${p.status === 'aberto' ? 's' : ''}" data-a="entregar" data-id="${p.id}">Marcar como entregue</button>`}</div>
     ${falta > 0.005 ? `<div class="g2">${F('valor', 'Registrar pagamento (R$)', num, f.d.valor ?? campoN(falta))}<button type="button" class="b s" data-a="pagar">Recebi</button></div>` : '<p class="nota ok">Pedido todo pago.</p>'}
-    <p class="erro" id="erro" role="alert"></p><div class="linha">${p.status === 'aberto' ? `<button type="button" class="b v" data-a="editarpedido" data-id="${p.id}">Editar pedido</button>` : `<button type="button" class="b v" data-a="reabrir" data-id="${p.id}">Voltar para “a produzir”</button>`}<button type="button" class="b v" data-a="fechar">Fechar</button></div>`;
+    ${p.status === 'entregue' ? '' : noGoogle(`entregar-${p.id}`, p.entrega.slice(0, 10))}<p class="erro" id="erro" role="alert"></p><div class="linha">${p.status === 'aberto' ? `<button type="button" class="b v" data-a="editarpedido" data-id="${p.id}">Editar pedido</button>` : `<button type="button" class="b v" data-a="reabrir" data-id="${p.id}">Voltar para “a produzir”</button>`}<button type="button" class="b v" data-a="fechar">Fechar</button></div>`;
   },
-  tarefa: (f) => `<h2 id="ft">${f.id ? 'Tarefa' : f.d.tipo === 'mercado' ? 'Ida ao mercado' : 'Nova tarefa'}</h2>${F('titulo', 'O que fazer', 'autocomplete="off"')}<div class="g2">${F('data', 'Dia', 'type="date"')}${F('hora', 'Horário (opcional)', 'type="time"')}</div><div class="g2">${S('tipo', 'Tipo', [['mercado', 'Mercado e compras'], ['producao', 'Cozinha e produção'], ['outro', 'Outra coisa']])}${S('repetir', 'Repetir', [['', 'Não repete'], ['semanal', 'Toda semana'], ['mensal', 'Todo mês']])}</div>${f.d.tipo === 'mercado' ? F('cobrir', 'Comprar para os pedidos produzidos até', 'type="date"') : ''}<label>Observações<textarea id="f-obs" data-f="obs" rows="2">${h(f.d.obs)}</textarea></label><div id="calc" aria-live="polite"></div>${rodape('Salvar tarefa', f.id && 'Excluir')}`,
+  tarefa: (f) => `<h2 id="ft">${f.id ? 'Tarefa' : f.d.tipo === 'mercado' ? 'Ida ao mercado' : 'Nova tarefa'}</h2>${F('titulo', 'O que fazer', 'autocomplete="off"')}<div class="g2">${F('data', 'Dia', 'type="date"')}${F('hora', 'Horário (opcional)', 'type="time"')}</div><div class="g2">${S('tipo', 'Tipo', [['mercado', 'Mercado e compras'], ['producao', 'Cozinha e produção'], ['outro', 'Outra coisa']])}${S('repetir', 'Repetir', [['', 'Não repete'], ['semanal', 'Toda semana'], ['mensal', 'Todo mês']])}</div>${f.d.tipo === 'mercado' ? F('cobrir', 'Comprar para os pedidos produzidos até', 'type="date"') : ''}<label>Observações<textarea id="f-obs" data-f="obs" rows="2">${h(f.d.obs)}</textarea></label><div id="calc" aria-live="polite"></div>${f.id ? noGoogle(`tarefa-${f.id}`, acha('tarefas', f.id)?.data) : ''}${rodape('Salvar tarefa', f.id && 'Excluir')}`,
   compra: () => `<h2 id="ft">Registrar compra</h2>${S('insumo', 'O que comprou', insOps())}<div class="g2"><label><span>Quantidade <span id="un"></span></span><input id="f-qtd" data-f="qtd" value="${h(ui.folha.d.qtd)}" ${num}></label>${F('data', 'Data', 'type="date"')}</div><div class="g2">${F('preco', 'Preço de cada (R$)', num)}${F('total', 'ou valor total pago (R$)', num)}</div><div id="calc" aria-live="polite"></div>${rodape('Salvar compra')}`,
   insumo: (f) => `<h2 id="ft">${f.id ? h(acha('insumos', f.id).nome) : 'Novo ingrediente'}</h2>${F('nome', 'Nome', 'autocomplete="off"')}<div class="g2">${f.id ? '' : S('un', 'Como você compra', Object.entries(M.UNIDADES))}${F('min', 'Avisar quando tiver menos de', num)}</div>${f.id ? historico(f.id) : `<p class="mute">Vale também para embalagem: caixa, fita, forminha.</p><div class="g2">${F('qtd', 'Quanto tem agora', num)}${F('preco', 'Preço de cada (R$)', num)}</div>`}${rodape('Salvar', f.id && 'Excluir')}`,
   acerto: (f) => { const i = acha('insumos', f.id), q = M.estoque(db)[f.id].qtd; return `<h2 id="ft">${h(i.nome)}</h2><p>O caderno diz que há ${Q(q, i.un)}.</p>${S('tipo', 'O que aconteceu', [['perda', 'Estragou, quebrou ou usei em casa'], ['contagem', 'Contei e o número é outro']])}<label>${f.d.tipo === 'perda' ? 'Quanto perdeu' : 'Quanto tem de verdade'} (${M.UNIDADES[i.un]})<input id="f-qtd" data-f="qtd" value="${h(f.d.qtd)}" ${num}></label>${rodape('Salvar')}`; },
@@ -222,6 +223,11 @@ const FORM = {
     <div class="amostra">${f.d.logo ? `<img src="${h(f.d.logo)}" alt="Seu logotipo">` : ''}<label class="b s arq">${f.d.logo ? 'Trocar logotipo' : 'Escolher logotipo'}<input type="file" id="arqlogo" accept="image/*"></label>${f.d.logo ? '<button type="button" class="b v" data-a="semlogo">Tirar</button>' : ''}</div>
     <div><h3>Cor do app</h3><div class="cores" style="margin-top:8px">${Object.entries(CORES).map(([k, c]) => `<button type="button" data-a="cor" data-v="${k}" aria-pressed="${f.d.cor === k}"><i style="background:${c[4]};border:2px solid ${c[2]}"></i>${c[3]}</button>`).join('')}</div></div>${rodape('Salvar')}
     <button type="button" class="b s" data-a="copias">Cópia de segurança</button>`,
+  avisos: (f) => { const c = avs, liga = (k, t) => `<label class="check"><input type="checkbox" id="f-${k}" data-av="${k}" ${c[k] ? 'checked' : ''}>${t}</label>`, hora = (k) => `<label>Às<input type="time" id="f-${k}" data-av="${k}" value="${c[k]}"></label>`, antes = (k) => `<label>Quanto antes<select id="f-${k}" data-av="${k}">${[[0, 'Na hora'], [15, '15 minutos'], [30, '30 minutos'], [60, '1 hora'], [120, '2 horas'], [240, '4 horas'], [1440, '1 dia']].map(([v, t]) => `<option value="${v}" ${v === +c[k] ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
+    return `<h2 id="ft">Avisos</h2><div><h3>Do que lembrar</h3>${liga('amanha', 'A agenda do dia seguinte')}${c.amanha ? hora('horaAmanha') : ''}${liga('tarefas', 'Tarefas e ida ao mercado')}${c.tarefas ? antes('antesTarefa') : ''}${liga('pedidos', 'Hora de produzir e de entregar')}${c.pedidos ? antes('antesPedido') : ''}${liga('estoque', 'Conferir o estoque, toda semana')}${c.estoque ? `<div class="g2"><label>Dia<select id="f-diaEstoque" data-av="diaEstoque">${A.DIAS.map((d, i) => `<option value="${i}" ${i === +c.diaEstoque ? 'selected' : ''}>${d}</option>`).join('')}</select></label>${hora('horaEstoque')}</div>` : ''}</div>
+    <div><h3>Na agenda do celular</h3><p class="mute">É o jeito de receber o pop-up com o app fechado. O arquivo leva os próximos 30 dias, com alarme, e abre na agenda do iPhone, no Outlook e em outras. O Google Agenda recebe o arquivo pelo computador, em Configurações, Importar, e usa os alarmes que você deixou nele.</p><p>${f.d.mudou ? '<b>A agenda mudou desde o último envio.</b> Mande de novo.' : c.enviado ? `Último envio: ${quando(c.enviado.slice(0, 10))}, às ${c.enviado.slice(11)}.` : 'Ainda não foi enviada.'}</p><button type="button" class="b" data-a="ics" style="margin-top:8px">Mandar para a agenda</button><p class="mute" style="margin-top:8px">O que for excluído aqui precisa ser apagado também lá.</p></div>
+    ${noClaude ? '' : `<div><h3>Pop-up do próprio app</h3><p class="mute">Aparece com o app aberto. O que passou nas últimas 12 horas aparece quando ele for aberto de novo.</p>${typeof Notification === 'undefined' ? '<p>Neste navegador não há pop-up. No iPhone, instale o app na Tela de Início e abra por lá.</p>' : Notification.permission === 'denied' ? '<p>Os pop-ups estão bloqueados. Libere as notificações deste app nas configurações do aparelho.</p>' : c.popup ? '<p class="nota ok">Ligado.</p><button type="button" class="b v" data-a="popup" data-v="0">Desligar</button>' : '<button type="button" class="b s" data-a="popup" data-v="1" style="margin-top:8px">Ligar pop-ups</button>'}</div>`}
+    <button type="button" class="b v" data-a="fechar">Fechar</button>`; },
   copias: (f) => { const n = cop.horas.length; return `<h2 id="ft">Cópia de segurança</h2><p>${resumoCopia()}</p>
     <div><h3>Fazer sozinho</h3><div class="seg" role="group" aria-label="Quantas vezes por dia" style="margin-top:8px">${[[0, 'Desligado'], [1, '1 vez'], [2, '2 vezes'], [3, '3 vezes']].map(([v, t]) => `<button type="button" data-a="vezes" data-v="${v}" aria-pressed="${v === n}">${t}</button>`).join('')}</div></div>
     ${n ? `<div class="g2">${cop.horas.map((x, k) => `<label>${n > 1 ? `${k + 1}º horário` : 'Horário'}<input type="time" id="f-h${k}" data-hora="${k}" value="${x}"></label>`).join('')}</div><p class="mute">Se o app estiver fechado no horário, a cópia sai assim que ele for aberto.</p>` : ''}
@@ -315,6 +321,30 @@ document.addEventListener('change', async (e) => {
   if (e.target.id === 'arqlogo' || e.target.id === 'arqfoto') { const logo = e.target.id === 'arqlogo'; try { const l = await lerImagem(arq, logo ? 480 : 640, logo ? 'image/png' : 'image/jpeg'); if (ui.folha === f) { f.d[logo ? 'logo' : 'foto'] = l; folha(); } } catch { $('#erro').textContent = 'Não consegui abrir essa imagem. Tente um arquivo PNG ou JPG.'; } }
   if (e.target.id === 'arqcopia') { try { const novo = M.lerCopia(await arq.text()); fechar(); mudar('Cópia aberta. Ela tomou o lugar do que estava aqui.', () => { db = { ...vazio(), ...novo }; }); } catch (x) { $('#erro').textContent = x.message; } }
 });
+
+// ---------- Avisos ----------
+const CHAVE_AV = 'confeitaria-avisos';
+let avs = { ...A.PADRAO, popup: false, desde: 0, vistos: [], enviado: '', marca: '' };
+try { avs = { ...avs, ...JSON.parse(localStorage.getItem(CHAVE_AV)) }; } catch { /* usa o padrão */ }
+const guardarAvs = () => { try { localStorage.setItem(CHAVE_AV, JSON.stringify(avs)); } catch { /* sem armazenamento */ } };
+const paraAgenda = () => A.eventos(db, avs, hoje(), 30, fmt);
+// Resumo do que já foi mandado, sem o que é de hoje, que some da lista conforme as horas passam.
+const resumo = () => { let x = 0; for (const c of JSON.stringify(paraAgenda().filter((e) => M.iso(e.inicio) > hoje() && !/^(amanha|estoque)/.test(e.id)))) x = (x * 31 + c.charCodeAt(0)) | 0; return `${hoje()}:${x}`; };
+function noGoogle(id, dia) {
+  const c = dia && A.compromissos(db, avs, dia, fmt).find((x) => x.id === id);
+  return c ? `<p><a class="gcal" href="${h(A.linkGoogle(c))}" target="_blank" rel="noopener">Pôr no Google Agenda</a></p>` : '';
+}
+async function mostrarPopups() {
+  if (!avs.popup || db.exemplo || noClaude) return;
+  const agora = new Date(), l = A.popups(db, avs, new Date(Math.max(avs.desde, agora - 432e5)), agora, fmt).filter((x) => !avs.vistos.includes(x.id));
+  if (!l.length) return;
+  avs.vistos = [...avs.vistos, ...l.map((x) => x.id)].slice(-300); guardarAvs();
+  const reg = await navigator.serviceWorker?.getRegistration().catch(() => null);
+  for (const x of l) {
+    const o = { body: x.texto, icon: 'icones/icone-192.png', tag: x.id, lang: 'pt-BR' };
+    try { if (Notification.permission !== 'granted') throw 0; if (reg?.active) await reg.showNotification(x.titulo, o); else new Notification(x.titulo, o); } catch { avisar(x.titulo); }
+  }
+}
 
 // ---------- Cópia automática ----------
 // Preferência deste aparelho, fora do `db`: horários, última cópia interna e última fora do aparelho.
@@ -468,6 +498,21 @@ const ACAO = {
   cor: (b) => { ui.folha.d.cor = b.dataset.v; folha(); },
   semfoto: () => { ui.folha.d.foto = ''; folha(); },
   semlogo: () => { ui.folha.d.logo = ''; folha(); },
+  avisos: () => abrir('avisos', { mudou: !!avs.marca && avs.marca.slice(0, 10) === hoje() && avs.marca !== resumo() }),
+  ics: async () => {
+    const l = paraAgenda();
+    if (!l.length) { avisar('Nada marcado nos próximos 30 dias.'); return; }
+    try {
+      if (!await guardarArquivo(`agenda-${hoje()}.ics`, A.ics(l, db.marca.nome || 'Confeitaria'), 'text/calendar')) return;
+      avs.enviado = C.carimbo(new Date()); avs.marca = resumo(); guardarAvs(); if (ui.folha?.tipo === 'avisos') { ui.folha.d.mudou = false; folha(); }
+      avisar(`${l.length} ${l.length > 1 ? 'compromissos prontos' : 'compromisso pronto'}. Abra o arquivo para pôr na agenda.`);
+    } catch (e) { avisar(falhou(e)); }
+  },
+  popup: async (b) => {
+    if (b.dataset.v === '0') avs.popup = false;
+    else { if (await Notification.requestPermission() !== 'granted') { folha(); avisar('Sem a permissão, o pop-up não aparece.'); return; } avs.popup = true; avs.desde = Date.now(); }
+    guardarAvs(); folha(); avisar(avs.popup ? 'Pop-ups ligados.' : 'Pop-ups desligados.');
+  },
   copias: async () => { const l = await C.listar().catch(() => []); abrir('copias', { lista: l }); },
   vezes: (b) => { cop.horas = [...C.HORARIOS[b.dataset.v]]; cop.ligou = cop.horas.length > 0; guardarCop(); folha(); copiaNaHora(); },
   pasta: async () => {
@@ -543,6 +588,12 @@ document.addEventListener('input', (e) => {
   calcular();
 });
 document.addEventListener('change', (e) => {
+  const k = e.target.dataset.av;
+  if (!k || e.target.value === '') return;
+  avs[k] = e.target.type === 'checkbox' ? e.target.checked : e.target.type === 'time' ? e.target.value : +e.target.value;
+  guardarAvs(); folha(); $(`#f-${k}`)?.focus();
+});
+document.addEventListener('change', (e) => {
   const k = e.target.dataset.hora;
   if (k === undefined || !e.target.value) return;
   cop.horas[k] = e.target.value; cop.horas = [...new Set(cop.horas)].sort(); cop.ligou = true; guardarCop(); folha(); copiaNaHora();
@@ -579,9 +630,10 @@ if (!noClaude) navigator.storage?.persist?.().catch(() => {});
 // Confere o horário a cada minuto e sempre que o app volta para a tela.
 (async () => {
   if (C.pastaPossivel()) pasta = await C.lerPasta().catch(() => null) || null;
-  await copiaNaHora();
-  setInterval(copiaNaHora, 6e4);
-  document.addEventListener('visibilitychange', () => { if (!document.hidden) copiaNaHora(); });
+  const conferir = async () => { await copiaNaHora(); await mostrarPopups(); };
+  await conferir();
+  setInterval(conferir, 6e4);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) conferir(); });
 })();
 
 // ---------- Puxar para baixo atualiza ----------

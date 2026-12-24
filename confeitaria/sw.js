@@ -2,7 +2,7 @@
 // Pedidos, estoque e logotipo não passam por aqui: ficam no localStorage do aparelho.
 // Ao mudar arquivos do app, troque a VERSAO aqui e em src/app.js.
 
-const VERSAO = 'confeitaria-v1.2';
+const VERSAO = 'confeitaria-v1.3';
 const ARQUIVOS = [
   './',
   'icones/icone-180.png',
@@ -11,6 +11,7 @@ const ARQUIVOS = [
   'index.html',
   'manifest.webmanifest',
   'src/app.js',
+  'src/avisos.js',
   'src/copias.js',
   'src/estilos.css',
   'src/exemplo.js',
@@ -39,6 +40,8 @@ self.addEventListener('activate', (e) => {
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || url.origin !== self.location.origin) return;
+  // O próprio sw.js vem sempre da internet: é por ele que o app sabe se conseguiu atualizar.
+  if (url.pathname.endsWith('/sw.js')) return;
   // O GitHub Pages permite reaproveitar arquivos por 10 minutos: "no-cache" sempre confere a versão.
   e.respondWith(
     fetch(e.request.url, { cache: 'no-cache' })
@@ -51,4 +54,10 @@ self.addEventListener('fetch', (e) => {
       })
       .catch(() => caches.match(e.request, { ignoreSearch: true }).then((guardado) => guardado ?? caches.match('index.html'))),
   );
+});
+
+// Tocar no pop-up abre o app.
+self.addEventListener('notificationclick', (e) => {
+  e.notification.close();
+  e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((l) => (l[0] ? l[0].focus() : self.clients.openWindow('./index.html'))));
 });
