@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { numero, estoque, consumo, necessidade, produzir, entregar, reabrir, custoProduto, financeiro, aReceber, somaDias, agenda, concluirTarefa, producao, copiaTexto, lerCopia, ultimosMeses, etapasDe, minutosProduto } from '../confeitaria/src/motor.js';
+import { numero, estoque, consumo, necessidade, produzir, entregar, reabrir, custoProduto, financeiro, aReceber, somaDias, agenda, concluirTarefa, producao, copiaTexto, lerCopia, ultimosMeses, etapasDe, minutosProduto, custoHora, custoPedido } from '../confeitaria/src/motor.js';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { PADRAO, popups, eventos, ics, linkGoogle } from '../confeitaria/src/avisos.js';
 import { agendaDe, codigo, evento, diferenca } from '../confeitaria/src/google.js';
@@ -178,4 +178,23 @@ test('lote: a leva conta uma vez, a montagem conta por bolo, e pedidos do mesmo 
   const [a, b] = db.pedidos.map((x) => x.itens[0]);
   assert.equal(a.custo.tempo, 15); // 180 min de R$ 20 a hora, divididos por 4 bolos
   assert.equal(a.custo.tempo * a.qtd + b.custo.tempo * b.qtd, 60);
+});
+
+test('forno: custo por hora ligado, dividido pela leva, sem contar o gás do mês duas vezes', () => {
+  const p = { id: 'x', nome: 'X', un: 'bolo', preco: 100, rende: 1, receita: [], etapas: [{ nome: 'Massa', minutos: 0, lote: 4, equip: 'gas', forno: 60 }, { nome: 'Assar', minutos: 0, equip: 'eletrico', forno: 30 }] };
+  const db = { ...vazio(), produtos: [p], forno: { botijao: 130, quilos: 13, gasForno: 0.3, gasFogao: 0.15, potencia: 2000, tarifa: 1 }, custos: [{ id: 'g', nome: 'Gás', tipo: 'mensal', valor: 160, desde: '2020-01' }] };
+  assert.deepEqual(custoHora(db), { gas: 3, fogao: 1.5, eletrico: 2 });
+  assert.equal(custoProduto(db, p, 1).forno, 4); assert.equal(custoProduto(db, p, 4).forno, 1.75);
+  p.etapas[0].minutos = 60;
+  assert.equal(custoProduto(db, p, 1).fixos, 2); db.custos[0].forno = true; assert.equal(custoProduto(db, p, 1).fixos, 0);
+  assert.deepEqual(custoProduto({ ...db, forno: {} }, p, 1).semForno, ['gas', 'eletrico']);
+});
+test('embalagem do pedido: reserva, baixa uma vez, entra no custo e volta ao reabrir', () => {
+  const db = exemplo('2026-12-24'), p = db.pedidos.find((x) => x.cliente === 'Aline');
+  assert.equal(necessidade(db, '0', p.produzir).find((x) => x.id === 'cesta').usar, 1);
+  produzir(db, p.id, p.produzir);
+  assert.equal(estoque(db).cesta.qtd, 0);
+  assert.ok(Math.abs(custoPedido(p) - custoPedido({ ...p, extras: [] }) - 14) < 1e-9);
+  entregar(db, p.id, p.produzir); assert.equal(estoque(db).cesta.qtd, 0);
+  reabrir(db, p.id); assert.equal(estoque(db).cesta.qtd, 1); assert.equal(p.extras[0].custo, undefined);
 });

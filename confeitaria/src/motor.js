@@ -41,6 +41,12 @@ export function estoque(db) {
 }
 
 // Quanto cada item da receita gasta para fazer estes produtos.
+// O pedido gasta as receitas e mais a embalagem própria dele (`extras`), como a cesta que junta vários produtos.
+export function consumoPedido(db, p) {
+  const r = consumo(db, p.itens);
+  for (const x of p.extras || []) r[x.insumo] = limpa((r[x.insumo] || 0) + x.qtd);
+  return r;
+}
 export function consumo(db, itens) {
   const r = {};
   for (const it of itens) {
@@ -63,7 +69,7 @@ export function necessidade(db, de, ate, extra) {
   const est = estoque(db), antes = {}, usar = {}, total = {}, faltaEm = {};
   for (const p of lista) {
     if (p.produzir > ate) continue;
-    const c = consumo(db, p.itens);
+    const c = consumoPedido(db, p);
     soma(p.produzir < de ? antes : usar, c);
     soma(total, c);
     for (const k in c) if (!faltaEm[k] && total[k] > (est[k]?.qtd ?? 0) + 1e-6) faltaEm[k] = p.produzir;
@@ -79,7 +85,7 @@ export function necessidade(db, de, ate, extra) {
 // Tudo o que os pedidos em aberto ainda vão gastar, sem limite de data.
 export function reservado(db) {
   const r = {};
-  for (const p of aProduzir(db)) soma(r, consumo(db, p.itens));
+  for (const p of aProduzir(db)) soma(r, consumoPedido(db, p));
   return r;
 }
 
@@ -91,10 +97,11 @@ export const recebido = (p) => p.pagamentos.reduce((s, x) => s + x.valor, 0);
 export function produzir(db, id, dia) {
   const p = porId(db.pedidos, id);
   if (!p || p.status !== 'aberto') return false;
-  const gasto = consumo(db, p.itens);
+  const gasto = consumoPedido(db, p), est = estoque(db);
+  for (const x of p.extras || []) x.custo = est[x.insumo]?.custo || 0;
   for (const it of p.itens) {
     const c = custoProduto(db, porId(db.produtos, it.produto), juntos(db, p.produzir, it.produto) || undefined);
-    it.custo = { ingredientes: c.ingredientes, tempo: c.tempo, fixos: c.fixos };
+    it.custo = { ingredientes: c.ingredientes, tempo: c.tempo, fixos: c.fixos + c.forno };
   }
   for (const k in gasto) db.movs.push({ id: novoId(), data: dia, insumo: k, qtd: -gasto[k], tipo: 'producao', pedido: id });
   p.status = 'produzido';
@@ -119,16 +126,23 @@ export function reabrir(db, id) {
   db.movs = db.movs.filter((m) => m.pedido !== id);
   p.status = 'aberto';
   delete p.produzidoEm; delete p.entregueEm;
-  for (const it of p.itens) delete it.custo;
+  for (const it of [...p.itens, ...(p.extras || [])]) delete it.custo;
 }
 
 // ---------- Preço ----------
 const valeNoMes = (c, mes) => (c.tipo === 'mensal' ? c.desde <= mes && (!c.ate || c.ate >= mes) : c.data.slice(0, 7) === mes);
 const somaCustos = (db, tipo, mes) => db.custos.filter((c) => c.tipo === tipo && valeNoMes(c, mes)).reduce((s, c) => s + c.valor, 0);
 
-// Contas mensais divididas pelas horas que ela trabalha no mês.
+// Custo de uma hora ligado. Gás: preço do botijão por quilo vezes o consumo; elétrico: potência vezes a tarifa. Sem os dados, null.
+export const EQUIP = { gas: 'Forno a gás', eletrico: 'Forno elétrico', fogao: 'Boca do fogão' };
+export function custoHora(db) {
+  const f = db.forno || {}, kg = f.botijao > 0 && f.quilos > 0 ? f.botijao / f.quilos : 0;
+  return { gas: kg * f.gasForno || null, fogao: kg * f.gasFogao || null, eletrico: ((f.potencia || 0) / 1000) * f.tarifa || null };
+}
+
+// Contas mensais divididas pelas horas que ela trabalha no mês. As marcadas como do forno ficam fora: já entram pelo tempo ligado.
 export function fixoPorHora(db, mes = iso(new Date()).slice(0, 7)) {
-  return db.config.horasMes > 0 ? somaCustos(db, 'mensal', mes) / db.config.horasMes : 0;
+  return db.config.horasMes > 0 ? db.custos.filter((c) => c.tipo === 'mensal' && !c.forno && valeNoMes(c, mes)).reduce((s, c) => s + c.valor, 0) / db.config.horasMes : 0;
 }
 
 // Custo de uma unidade vendida (um bolo, um litro, um cento).
@@ -136,13 +150,20 @@ export function fixoPorHora(db, mes = iso(new Date()).slice(0, 7)) {
 // produto antigo, sem etapas, aparece como uma etapa só, sem nome.
 export function etapasDe(p) {
   const e = Array.isArray(p.etapas) && p.etapas.length ? p.etapas : [{ nome: '', minutos: p.minutos || 0, preparo: '' }];
-  return e.map((x, n) => ({ nome: x.nome || '', minutos: x.minutos || 0, preparo: x.preparo || '', lote: x.lote > 0 ? x.lote : 0, linhas: p.receita.filter((l) => (e[l.etapa] ? l.etapa : 0) === n) }));
+  return e.map((x, n) => ({ nome: x.nome || '', minutos: x.minutos || 0, preparo: x.preparo || '', lote: x.lote > 0 ? x.lote : 0, equip: EQUIP[x.equip] ? x.equip : '', forno: EQUIP[x.equip] ? x.forno || 0 : 0, linhas: p.receita.filter((l) => (e[l.etapa] ? l.etapa : 0) === n) }));
 }
 
 // Quantas vezes cada etapa é feita para `qtd` unidades. Em lote, conta por leva (até `lote` unidades de uma vez, com o mesmo tempo);
 // sem lote, é proporcional à receita.
 export const vezesDe = (p, e, qtd) => (e.lote ? Math.ceil(qtd / e.lote - 1e-9) : qtd / p.rende);
 export const minutosProduto = (p, qtd) => etapasDe(p).reduce((s, e) => s + e.minutos * vezesDe(p, e, qtd), 0);
+
+// Minutos de cada equipamento ligado para fazer `qtd`.
+export function ligado(p, qtd) {
+  const r = {};
+  for (const e of etapasDe(p)) if (e.forno) r[e.equip] = (r[e.equip] || 0) + e.forno * vezesDe(p, e, qtd);
+  return r;
+}
 
 // Quanto desse produto será feito no mesmo dia, somando os pedidos: é o que divide o tempo das levas.
 export const juntos = (db, dia, produto, menos = null) => db.pedidos.filter((p) => p.produzir === dia && p.id !== menos).flatMap((p) => p.itens).filter((i) => i.produto === produto).reduce((s, i) => s + i.qtd, 0);
@@ -159,10 +180,12 @@ export function custoProduto(db, p, qtd = p.rende, est = estoque(db)) {
   }
   const horas = minutosProduto(p, qtd) / 60 / qtd;
   const tempo = horas * db.config.valorHora, fixos = horas * fixoPorHora(db);
-  const total = ingredientes + tempo + fixos;
+  const hora = custoHora(db), usa = ligado(p, qtd), semForno = Object.keys(usa).filter((k) => hora[k] === null);
+  const forno = Object.entries(usa).reduce((s, [k, m]) => s + (m / 60) * (hora[k] || 0), 0) / qtd;
+  const total = ingredientes + tempo + fixos + forno;
   const m = Math.min(95, Math.max(0, db.config.margem)) / 100;
   const etapas = etapasDe(p).map((e) => ({ nome: e.nome, valor: e.linhas.reduce((s, x) => s + (x.qtd * (est[x.insumo]?.custo || 0)) / p.rende, 0) }));
-  return { ingredientes, embalagem, etapas, tempo, fixos, total, lucro: p.preco - total, margem: p.preco ? (p.preco - total) / p.preco : null, sugerido: total / (1 - m), semPreco };
+  return { ingredientes, embalagem, etapas, tempo, fixos, forno, semForno, total, lucro: p.preco - total, margem: p.preco ? (p.preco - total) / p.preco : null, sugerido: total / (1 - m), semPreco };
 }
 
 // ---------- Encontro de contas do mês ----------
@@ -170,6 +193,7 @@ export function financeiro(db, mes) {
   const no = (d) => (d || '').slice(0, 7) === mes;
   const entregues = db.pedidos.filter((p) => p.status === 'entregue' && no(p.entregueEm));
   const r = { vendas: 0, ingredientes: 0, tempo: 0, pedidos: entregues.length, produtos: [] };
+  for (const p of entregues) for (const x of p.extras || []) r.ingredientes += x.qtd * (x.custo || 0);
   const mapa = {};
   for (const p of entregues) for (const it of p.itens) {
     const c = it.custo || { ingredientes: 0, tempo: 0, fixos: 0 };
@@ -200,6 +224,9 @@ export function ultimosMeses(db, mes, n = 6) {
   const i = l.findIndex((x) => x.vendas > 0);
   return l.slice(i < 0 ? -1 : i);
 }
+
+// Custo guardado quando o pedido foi produzido; null se ainda não foi.
+export const custoPedido = (p) => (p.itens.every((i) => i.custo) ? p.itens.reduce((s, i) => s + i.qtd * (i.custo.ingredientes + i.custo.tempo + i.custo.fixos), 0) + (p.extras || []).reduce((s, x) => s + x.qtd * (x.custo || 0), 0) : null);
 
 export const aReceber = (db) => db.pedidos.map((p) => ({ p, falta: limpa(totalPedido(p) - recebido(p)) })).filter((x) => x.falta > 0.005).sort((a, b) => a.p.entrega.localeCompare(b.p.entrega));
 
