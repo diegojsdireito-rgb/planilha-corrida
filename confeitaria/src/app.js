@@ -2,10 +2,12 @@
 import * as M from './motor.js';
 import { exemplo, vazio } from './exemplo.js';
 import * as A from './avisos.js';
+import * as G from './google.js';
+import { CHAVE_GOOGLE } from './chave-google.js';
 import * as C from './copias.js';
 import { montarPdf, intervalo, CORES } from './impressao.js';
 
-const VERSAO = '1.3'; // a mesma de sw.js
+const VERSAO = '1.4'; // a mesma de sw.js
 const $ = (s) => document.querySelector(s);
 const h = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const hoje = () => M.iso(new Date());
@@ -51,7 +53,7 @@ function mudar(texto, fn) {
   salvar(); pintar(); avisar(typeof r === 'string' ? r : texto, true);
 }
 let guardou = true;
-function salvar() { try { localStorage.setItem(CHAVE, JSON.stringify(db)); guardou = true; } catch { guardou = false; } }
+function salvar() { try { localStorage.setItem(CHAVE, JSON.stringify(db)); guardou = true; } catch { guardou = false; } googleSozinho(); }
 function avisar(t, desfaz) {
   if (!guardou) t = 'Atenção: não coube no aparelho, e a última mudança não ficou guardada. Desfaça ou tire algumas fotos.';
   const a = $('#aviso');
@@ -129,7 +131,7 @@ function telaAgenda() {
   const tarde = falta.length && falta[0].faltaEm < (prox?.data || '9');
   return `${topo}${periodo()}${filtro}
   ${falta.length ? `<div class="nota gema"><b>${falta.length > 1 ? `Faltam ${falta.length} ingredientes` : 'Falta 1 ingrediente'} para os pedidos até ${curta(ate)}.</b> O primeiro a faltar é ${h(falta[0].insumo.nome.toLowerCase())}, na produção de ${quando(falta[0].faltaEm)}${prox ? (tarde ? `, e o mercado está marcado só para ${quando(prox.data)}` : '') : ', e não há ida ao mercado marcada'}.<br><button type="button" class="b" data-a="ui" data-k="aba" data-v="comprar">Ver lista de compras</button></div>` : ''}
-  ${avisoCopia()}${atr.length ? `<section class="dia"><header><h2>Ficou para trás</h2></header>${atr.join('')}</section>` : ''}
+  ${avisoCopia()}${avisoGoogle()}${atr.length ? `<section class="dia"><header><h2>Ficou para trás</h2></header>${atr.join('')}</section>` : ''}
   ${dias || `<div class="card"><h2>Nada marcado neste período</h2><p>Registre um pedido ou uma tarefa no botão amarelo.</p></div>`}`;
 }
 
@@ -225,6 +227,7 @@ const FORM = {
     <button type="button" class="b s" data-a="copias">Cópia de segurança</button>`,
   avisos: (f) => { const c = avs, liga = (k, t) => `<label class="check"><input type="checkbox" id="f-${k}" data-av="${k}" ${c[k] ? 'checked' : ''}>${t}</label>`, hora = (k) => `<label>Às<input type="time" id="f-${k}" data-av="${k}" value="${c[k]}"></label>`, antes = (k) => `<label>Quanto antes<select id="f-${k}" data-av="${k}">${[[0, 'Na hora'], [15, '15 minutos'], [30, '30 minutos'], [60, '1 hora'], [120, '2 horas'], [240, '4 horas'], [1440, '1 dia']].map(([v, t]) => `<option value="${v}" ${v === +c[k] ? 'selected' : ''}>${t}</option>`).join('')}</select></label>`;
     return `<h2 id="ft">Avisos</h2><div><h3>Do que lembrar</h3>${liga('amanha', 'A agenda do dia seguinte')}${c.amanha ? hora('horaAmanha') : ''}${liga('tarefas', 'Tarefas e ida ao mercado')}${c.tarefas ? antes('antesTarefa') : ''}${liga('pedidos', 'Hora de produzir e de entregar')}${c.pedidos ? antes('antesPedido') : ''}${liga('estoque', 'Conferir o estoque, toda semana')}${c.estoque ? `<div class="g2"><label>Dia<select id="f-diaEstoque" data-av="diaEstoque">${A.DIAS.map((d, i) => `<option value="${i}" ${i === +c.diaEstoque ? 'selected' : ''}>${d}</option>`).join('')}</select></label>${hora('horaEstoque')}</div>` : ''}</div>
+    ${!CHAVE_GOOGLE || noClaude ? '' : `<div><h3>Google Agenda</h3>${avs.google ? `<p class="nota ok">Ligado. As agendas Pedidos e Tarefas estão na sua conta do Google.${avs.googleEm ? ` Última atualização: ${quando(avs.googleEm.slice(0, 10))}, às ${avs.googleEm.slice(11)}.` : ''}</p><div class="linha" style="justify-content:start;margin-top:8px"><button type="button" class="b" data-a="google">Atualizar agora</button><button type="button" class="b v" data-a="semgoogle">Desligar</button></div>` : '<p class="mute">O app cria duas agendas na sua conta, Pedidos e Tarefas, com alarme, e mantém as duas em dia. Ele não vê suas outras agendas. O nome do cliente e o pedido vão para o seu Google.</p><button type="button" class="b" data-a="google" style="margin-top:8px">Ligar ao Google Agenda</button>'}</div>`}
     <div><h3>Na agenda do celular</h3><p class="mute">É o jeito de receber o pop-up com o app fechado. O arquivo leva os próximos 30 dias, com alarme, e abre na agenda do iPhone, no Outlook e em outras. O Google Agenda recebe o arquivo pelo computador, em Configurações, Importar, e usa os alarmes que você deixou nele.</p><p>${f.d.mudou ? '<b>A agenda mudou desde o último envio.</b> Mande de novo.' : c.enviado ? `Último envio: ${quando(c.enviado.slice(0, 10))}, às ${c.enviado.slice(11)}.` : 'Ainda não foi enviada.'}</p><button type="button" class="b" data-a="ics" style="margin-top:8px">Mandar para a agenda</button><p class="mute" style="margin-top:8px">O que for excluído aqui precisa ser apagado também lá.</p></div>
     ${noClaude ? '' : `<div><h3>Pop-up do próprio app</h3><p class="mute">Aparece com o app aberto. O que passou nas últimas 12 horas aparece quando ele for aberto de novo.</p>${typeof Notification === 'undefined' ? '<p>Neste navegador não há pop-up. No iPhone, instale o app na Tela de Início e abra por lá.</p>' : Notification.permission === 'denied' ? '<p>Os pop-ups estão bloqueados. Libere as notificações deste app nas configurações do aparelho.</p>' : c.popup ? '<p class="nota ok">Ligado.</p><button type="button" class="b v" data-a="popup" data-v="0">Desligar</button>' : '<button type="button" class="b s" data-a="popup" data-v="1" style="margin-top:8px">Ligar pop-ups</button>'}</div>`}
     <button type="button" class="b v" data-a="fechar">Fechar</button>`; },
@@ -334,6 +337,32 @@ function noGoogle(id, dia) {
   const c = dia && A.compromissos(db, avs, dia, fmt).find((x) => x.id === id);
   return c ? `<p><a class="gcal" href="${h(A.linkGoogle(c))}" target="_blank" rel="noopener">Pôr no Google Agenda</a></p>` : '';
 }
+// O que foi mandado por último ao Google: { código: [marca, início] }. Serve para saber se há mudança a enviar.
+const assina = (c) => G.marca(`${c.titulo}|${+c.inicio}|${c.dura}|${c.antes}`);
+const paraGoogle = () => A.eventos(db, avs, hoje(), 60, fmt);
+function googleAtrasado() {
+  if (!avs.google || !CHAVE_GOOGLE || noClaude || db.exemplo) return false;
+  const la = avs.mandado || {}, l = paraGoogle().filter((c) => !/^(amanha|estoque)-/.test(c.id)), tem = new Set(l.map((c) => c.id));
+  // Pedido marcado para longe entra sozinho quando chegar perto: só cobra o que é dos próximos 30 dias.
+  return l.some((c) => la[c.id]?.[0] !== assina(c) && c.inicio - Date.now() < 30 * 864e5) || Object.entries(la).some(([k, v]) => v[1] > Date.now() && !/^(amanha|estoque)-/.test(k) && !tem.has(k));
+}
+const avisoGoogle = () => (googleAtrasado() && !G.temPasse() ? '<div class="nota"><b>Há mudanças para mandar ao Google Agenda.</b><br><button type="button" class="b" data-a="google">Atualizar</button></div>' : '');
+let indo = false, espera;
+async function mandarGoogle(fala) {
+  if (indo) return;
+  indo = true;
+  try {
+    const l = paraGoogle();
+    db.google = await G.sincronizar(db.google || {}, db.marca.nome, l, (ids) => { db.google = { ...ids }; salvar(); });
+    avs.google = true; avs.googleEm = C.carimbo(new Date()); avs.mandado = Object.fromEntries(l.map((c) => [c.id, [assina(c), +c.inicio]])); guardarAvs();
+    if (fala) avisar('Google Agenda atualizado.');
+  } catch (e) { if (fala) avisar(e.status === 403 || e.status === 429 ? 'O Google recusou agora. Espere uns minutos e tente de novo.' : e.status === 401 ? 'A permissão do Google venceu. Toque em Atualizar de novo.' : 'Não consegui falar com o Google. Confira a internet e tente de novo.'); }
+  indo = false;
+  if (ui.folha?.tipo === 'avisos') folha(); else if (!ui.folha) pintar();
+}
+// Enquanto a permissão vale (cerca de uma hora), cada mudança vai sozinha.
+function googleSozinho() { clearTimeout(espera); if (avs.google && G.temPasse() && googleAtrasado()) espera = setTimeout(() => mandarGoogle(false), 3000); }
+
 async function mostrarPopups() {
   if (!avs.popup || db.exemplo || noClaude) return;
   const agora = new Date(), l = A.popups(db, avs, new Date(Math.max(avs.desde, agora - 432e5)), agora, fmt).filter((x) => !avs.vistos.includes(x.id));
@@ -498,7 +527,16 @@ const ACAO = {
   cor: (b) => { ui.folha.d.cor = b.dataset.v; folha(); },
   semfoto: () => { ui.folha.d.foto = ''; folha(); },
   semlogo: () => { ui.folha.d.logo = ''; folha(); },
-  avisos: () => abrir('avisos', { mudou: !!avs.marca && avs.marca.slice(0, 10) === hoje() && avs.marca !== resumo() }),
+  avisos: () => (CHAVE_GOOGLE && !noClaude && G.preparar().catch(() => {}), abrir('avisos', { mudou: !!avs.marca && avs.marca.slice(0, 10) === hoje() && avs.marca !== resumo() })),
+  google: async () => {
+    if (db.exemplo) { avisar('Os dados ainda são de exemplo. Esvazie o caderno em Financeiro antes de ligar.'); return; }
+    if (!G.temPasse()) {
+      if (!G.pronto()) { G.preparar().then(() => avisar('Pronto. Toque de novo para entrar no Google.'), () => avisar('Sem internet para falar com o Google.')); return; }
+      try { await G.entrar(CHAVE_GOOGLE); } catch (e) { avisar(e.message === 'popup_failed_to_open' ? 'O navegador bloqueou a janela do Google. Libere e tente de novo.' : e.message === 'sem_escopo' ? 'Falta marcar a permissão da agenda na tela do Google.' : 'A entrada no Google não foi concluída.'); return; }
+    }
+    avisar('Mandando para o Google Agenda…'); await mandarGoogle(true);
+  },
+  semgoogle: () => { G.esquecerPasse(); avs.google = false; avs.mandado = {}; guardarAvs(); folha(); avisar('Desligado. As duas agendas continuam no seu Google; apague lá se quiser.'); },
   ics: async () => {
     const l = paraAgenda();
     if (!l.length) { avisar('Nada marcado nos próximos 30 dias.'); return; }
@@ -548,8 +586,8 @@ const ACAO = {
     try { const { doc } = await fazerPdf(d); doc.autoPrint(); const u = URL.createObjectURL(doc.output('blob')); if (w) w.location = u; else avisar('O navegador bloqueou a janela. Use Gerar PDF.'); setTimeout(() => URL.revokeObjectURL(u), 6e5); } catch (e) { w?.close(); avisar(falhou(e)); }
   },
   zerar: () => abrir('zerar'),
-  zerarja: () => { fechar(); const m = db.marca, esvaziar = db.exemplo; mudar('Pronto.', () => { db = { ...(esvaziar ? vazio() : exemplo(hoje())), marca: m }; }); if (esvaziar && !m.nome) ACAO.marca(); },
-  desfazer: () => { if (!antes) return; db = JSON.parse(antes); antes = null; salvar(); if (ui.folha?.id && ui.folha.tipo === 'verpedido' && !acha('pedidos', ui.folha.id)) ui.folha = null; pintar(); avisar('Desfeito.'); },
+  zerarja: () => { fechar(); const m = db.marca, esvaziar = db.exemplo; mudar('Pronto.', () => { db = { ...(esvaziar ? vazio() : exemplo(hoje())), marca: m, ...(db.google && { google: db.google }) }; }); if (esvaziar && !m.nome) ACAO.marca(); },
+  desfazer: () => { if (!antes) return; const g = db.google; db = JSON.parse(antes); if (g) db.google = g; antes = null; salvar(); if (ui.folha?.id && ui.folha.tipo === 'verpedido' && !acha('pedidos', ui.folha.id)) ui.folha = null; pintar(); avisar('Desfeito.'); },
   fechar,
 };
 const errosPapel = (d) => (!d.agenda && !d.ingredientes && !d.receitas ? 'Marque ao menos uma parte para imprimir.' : !d.ref || (d.tipo === 'livre' && !d.fim) ? 'Escolha a data.' : '');
@@ -629,6 +667,7 @@ if (!noClaude && 'serviceWorker' in navigator && location.protocol !== 'file:') 
 if (!noClaude) navigator.storage?.persist?.().catch(() => {});
 // Confere o horário a cada minuto e sempre que o app volta para a tela.
 (async () => {
+  if (avs.google && CHAVE_GOOGLE && !noClaude) G.preparar().catch(() => {});
   if (C.pastaPossivel()) pasta = await C.lerPasta().catch(() => null) || null;
   const conferir = async () => { await copiaNaHora(); await mostrarPopups(); };
   await conferir();

@@ -241,7 +241,7 @@ export function lerCopia(texto) {
   if (d?.app !== APP_ID || !d.db || !listas.every((l) => Array.isArray(d.db[l])) || !d.db.config) throw new Error('Este arquivo não é uma cópia deste app.');
   // Fora dos textos livres, só passam códigos, datas e números. Isso barra arquivo adulterado.
   const LIVRES = ['nome', 'cliente', 'fone', 'obs', 'titulo', 'foto', 'contato', 'logo'];
-  const certo = (v, k) => (Array.isArray(v) ? v.every((x) => certo(x, k)) : v && typeof v === 'object' ? Object.entries(v).every(([n, x]) => certo(x, n)) : typeof v !== 'string' || LIVRES.includes(k) || /^[\p{L}\p{N} _:.-]*$/u.test(v));
+  const certo = (v, k) => (Array.isArray(v) ? v.every((x) => certo(x, k)) : v && typeof v === 'object' ? Object.entries(v).every(([n, x]) => certo(x, n)) : typeof v !== 'string' || LIVRES.includes(k) || /^[\p{L}\p{N} _:.@-]*$/u.test(v));
   if (!certo(d.db) || !d.db.insumos.every((i) => UNIDADES[i.un])) throw new Error('Este arquivo está danificado ou foi alterado.');
   for (const p of d.db.produtos) if (p.foto && !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(p.foto)) p.foto = '';
   // O logotipo só entra se for mesmo uma imagem embutida.
