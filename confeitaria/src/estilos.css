@@ -1,3 +1,4 @@
+@font-face{font-family:Pacifico;src:url(../vendor/pacifico.woff2) format("woff2");font-display:swap}
 :root{color-scheme:light dark;
 --hu:0;--cr:1;
 --bg:light-dark(oklch(97% calc(.018*var(--cr)) var(--hu)),oklch(19% calc(.04*var(--cr)) var(--hu)));--card:light-dark(#fff,oklch(26% calc(.055*var(--cr)) var(--hu)));
@@ -17,6 +18,9 @@ button,input,select,textarea{font:inherit;color:inherit}button{cursor:pointer;bo
 .topo::after{content:"";position:absolute;left:0;right:0;top:calc(100% - 1px);height:14px;background:radial-gradient(circle at 14px 0,var(--topo) 13.5px,transparent 14px) 0 0/28px 14px repeat-x}
 .topo .larg{display:flex;justify-content:space-between;align-items:center;gap:12px}
 #marca{font-weight:700;font-size:15px;display:flex;align-items:center;gap:6px;padding:0;text-align:left;margin-top:-8px}#marca svg{width:17px;flex:none;stroke:currentColor;stroke-width:2}#marca span{overflow-wrap:anywhere}
+/* O nome do negócio é o destaque do topo; o título da tela fica menor. */
+#marca.tem{font:400 clamp(32px,9.5vw,46px)/1.35 Pacifico,Fredoka,cursive;color:var(--link);margin-top:-10px;gap:10px}#marca.tem.l{font-size:clamp(26px,7.5vw,40px)}#marca.tem.xl{font-size:clamp(20px,5.6vw,32px)}#marca.tem svg{opacity:.7}.topo #marca.tem+h1{font-size:clamp(22px,6vw,28px);margin-top:4px}
+
 #lugar{flex:none;width:clamp(100px,28vw,136px);aspect-ratio:1;background:#fff;color:#4a2030;border-radius:24px;padding:6px;display:grid;place-items:center}#logo{width:100%;height:100%;object-fit:contain;border-radius:18px}#semlogo{width:100%;height:100%;border:2px dashed #d98aa6;border-radius:18px;display:grid;place-items:center;align-content:center;gap:2px;font-weight:700;font-size:14px;line-height:1.15}#bolo{width:72%}.topo h1{font-size:clamp(32px,8vw,44px)}#titulo{overflow-wrap:anywhere}#sub{margin-top:4px}
 
 main{display:grid;gap:16px;grid-template-columns:minmax(0,1fr)}

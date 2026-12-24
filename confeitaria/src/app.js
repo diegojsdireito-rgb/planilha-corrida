@@ -711,6 +711,7 @@ function pintar() {
   const at = document.activeElement?.closest?.('#tela [data-a]'), sel = at && `#tela ${Object.entries(at.dataset).map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`).join('')}`;
   const m = db.marca, cor = CORES[m.cor] || CORES.rosa, raiz = document.documentElement.style;
   raiz.setProperty('--hu', cor[0]); raiz.setProperty('--cr', cor[1]); $('meta[name=theme-color]').content = cor[4];
+  $('#marca').className = m.nome ? `tem${m.nome.length > 28 ? ' xl' : m.nome.length > 15 ? ' l' : ''}` : '';
   $('#marca').innerHTML = `<span>${h(m.nome || 'Pôr o nome da doceria')}</span>${ico('M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3')}`;
   $('#logo').hidden = !m.logo; $('#semlogo').hidden = !!m.logo; if (m.logo) $('#logo').src = m.logo;
   $('#titulo').textContent = titulo(a); $('#sub').textContent = SUB[ui.aba]();

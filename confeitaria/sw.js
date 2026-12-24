@@ -20,6 +20,7 @@ const ARQUIVOS = [
   'src/google.js',
   'src/impressao.js',
   'src/motor.js',
+  'vendor/pacifico.woff2',
   'vendor/jspdf.plugin.autotable.min.js',
   'vendor/jspdf.umd.min.js',
 ];
