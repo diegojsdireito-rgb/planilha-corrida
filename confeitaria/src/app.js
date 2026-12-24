@@ -7,7 +7,7 @@ import { CHAVE_GOOGLE } from './chave-google.js';
 import * as C from './copias.js';
 import { montarPdf, intervalo, CORES } from './impressao.js';
 
-const VERSAO = '1.6'; // a mesma de sw.js
+const VERSAO = '1.7'; // a mesma de sw.js
 const $ = (s) => document.querySelector(s);
 const h = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const hoje = () => M.iso(new Date());
@@ -35,7 +35,7 @@ let db;
 try { db = JSON.parse(localStorage.getItem(CHAVE)); } catch { /* sem armazenamento: usa o exemplo */ }
 if (!db?.insumos) db = exemplo(hoje());
 db = { ...vazio(), ...db };
-let ui = { aba: 'agenda', per: '7', de: hoje(), ate: M.somaDias(hoje(), 7), ver: 'tudo', modo: 'lista', mes: hoje().slice(0, 7), dia: hoje(), busca: '', est: 'todos', fin: hoje().slice(0, 7), folha: null, gasto: '', esc: 'dia' };
+let ui = { aba: 'inicio', pmes: '', per: '7', de: hoje(), ate: M.somaDias(hoje(), 7), ver: 'tudo', modo: 'lista', mes: hoje().slice(0, 7), dia: hoje(), busca: '', est: 'todos', fin: hoje().slice(0, 7), folha: null, gasto: '', esc: 'dia' };
 let antes = null, relogio;
 
 const acha = (lista, id) => db[lista].find((x) => x.id === id);
@@ -165,6 +165,35 @@ function telaAgenda() {
   ${dias || `<div class="card"><h2>Nada marcado neste período</h2><p>Registre um pedido ou uma tarefa no botão amarelo.</p></div>`}`;
 }
 
+// ---------- Início ----------
+// Colunas que se tocam. l: [{ v, rot, pe, nome, atr, on }], com todos os valores escritos em cima.
+function colunas(l, titulo) {
+  const max = Math.max(...l.map((x) => x.v), 1e-9);
+  return `<div class="cols" role="group" aria-label="${titulo}">${l.map((x) => `<button type="button" ${x.atr} aria-label="${h(x.nome)}" class="${x.on ? 'on' : ''}"><b>${x.rot}</b><i style="height:${x.v > 0 ? Math.max(3, Math.round(110 * x.v / max)) : 0}px"></i><small>${x.pe}</small></button>`).join('')}</div>`;
+}
+const curto = (v) => (v >= 1e4 ? `${(v / 1e3).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} mil` : Math.round(v).toLocaleString('pt-BR'));
+
+function telaInicio() {
+  const t = hoje(), mesAtual = t.slice(0, 7), sete = M.somaDias(t, 6), d = M.agenda(db, t, t)[0], atr = atrasados().length;
+  const falta = M.necessidade(db, t, sete).filter((x) => x.comprar > 0);
+  const n = (v, um, varios, modo) => `<button type="button" data-a="ir" data-v="${modo}"><b>${v}</b><small>${v === 1 ? um : varios}</small></button>`;
+  const meses = M.ultimosMeses(db, mesAtual), f = meses.find((x) => x.mes === ui.pmes) || meses.at(-1), nm = dt(`${f.mes}-15`, { month: 'long' });
+  const vend = [...f.produtos].sort((a, b) => b.vendas - a.vendas).slice(0, 5), topo = vend[0]?.vendas || 1;
+  const abertos = db.pedidos.filter((p) => p.status !== 'entregue').sort((a, b) => a.entrega.localeCompare(b.entrega)), rec = M.aReceber(db), soma = (l, k) => l.reduce((s, x) => s + k(x), 0);
+  const ag = Object.fromEntries(M.agenda(db, t, sete).map((x) => [x.data, x.minutos])), dias = Array.from({ length: 7 }, (_, i) => M.somaDias(t, i)), min = soma(dias, (x) => ag[x] || 0);
+  const linha = (r, v, k = '') => `<li><span>${r}</span><b class="${k}">${v < -0.005 ? '−' : ''}${R(Math.abs(v))}</b></li>`;
+  return `<div class="card"><h2>Hoje</h2><div class="tri">${n(d?.produzir.length || 0, 'pedido para fazer', 'pedidos para fazer', 'dia')}${n(d?.entregar.filter((p) => p.status !== 'entregue').length || 0, 'entrega', 'entregas', 'dia')}${n(d?.tarefas.filter((x) => !x.feita).length || 0, 'tarefa', 'tarefas', 'dia')}</div></div>
+  ${atr ? `<div class="nota ruim"><b>${atr > 1 ? `${atr} coisas ficaram para trás.` : 'Uma coisa ficou para trás.'}</b><br><button type="button" class="b" data-a="ir" data-v="lista">Ver o que ficou</button></div>` : ''}
+  ${falta.length ? `<div class="nota gema"><b>${falta.length > 1 ? `Faltam ${falta.length} ingredientes` : 'Falta 1 ingrediente'} para os próximos 7 dias.</b> O primeiro é ${h(falta[0].insumo.nome.toLowerCase())}, na produção de ${quando(falta[0].faltaEm)}.<br><button type="button" class="b" data-a="ui" data-k="aba" data-v="comprar">Ver lista de compras</button></div>` : ''}
+  ${avisoCopia()}${avisoGoogle()}
+  <div class="dois"><div class="card"><h2>Vendas em ${nm}</h2><p class="grande">${R(f.vendas)}</p><p class="mute">${f.pedidos === 1 ? '1 pedido entregue' : `${f.pedidos} pedidos entregues`}${f.mes === mesAtual ? ' até agora' : ''}.</p>
+  ${meses.length > 1 ? `${colunas(meses.map((x) => ({ v: x.vendas, rot: curto(x.vendas), pe: dt(`${x.mes}-15`, { month: 'short' }).replace('.', ''), nome: `${nomeMes(x.mes)}: ${R(x.vendas)}`, atr: `data-a="ui" data-k="pmes" data-v="${x.mes}" aria-pressed="${x === f}"`, on: x === f })), 'Vendas por mês, em reais')}<p class="mute">Em reais. Toque num mês para ver os números dele.</p>` : '<p class="mute">O gráfico por mês aparece a partir do segundo mês com vendas.</p>'}
+  <ul class="lista conta">${linha('Sobrou para você', f.sobra, `t ${f.sobra < 0 ? 'neg' : 'pos'}`)}${linha('Lucro depois de pagar seu tempo', f.lucro, `t ${f.lucro < 0 ? 'neg' : 'pos'}`)}</ul></div>
+  <div class="card"><h2>Cozinha nos próximos 7 dias</h2>${min ? `<p class="mute">${horas(min)} de trabalho no total. Toque num dia para abrir.</p>${colunas(dias.map((x) => ({ v: ag[x] || 0, rot: ag[x] ? horas(ag[x]) : '', pe: x === t ? 'hoje' : dt(x, { weekday: 'short' }).replace('.', ''), nome: `${dt(x)}: ${ag[x] ? horas(ag[x]) : 'nada para produzir'}`, atr: `data-a="ir" data-v="dia" data-dia="${x}"`, on: true })), 'Horas de cozinha por dia')}` : '<p class="mute">Nada para produzir.</p>'}</div>
+  <div class="card"><h2>Encomendas</h2><ul class="lista conta"><li><span>Para entregar</span><b>${abertos.length === 1 ? '1 pedido' : `${abertos.length} pedidos`}</b></li>${linha('Valor desses pedidos', soma(abertos, M.totalPedido))}${linha('A receber dos clientes', soma(rec, (x) => x.falta), 't')}</ul>${abertos[0] ? `<p class="mute">Próxima entrega: ${h(abertos[0].cliente || 'sem nome')}, ${quando(abertos[0].entrega.slice(0, 10))} às ${abertos[0].entrega.slice(11, 16)}.</p>` : ''}<div class="linha" style="justify-content:start"><button type="button" class="b s p" data-a="ir" data-v="busca">Ver pedidos</button><button type="button" class="b s p" data-a="ui" data-k="aba" data-v="financeiro">Ver quem falta pagar</button></div></div>
+  <div class="card"><h2>Mais vendidos em ${nm}</h2>${vend.length ? `<ul class="barras">${vend.map((x) => `<li><span>${h(prod(x.produto).nome)}</span><b>${R(x.vendas)}</b><i style="width:${Math.max(1, 100 * x.vendas / topo)}%"></i><small>${N(x.qtd)} ${x.qtd === 1 ? 'vendido' : 'vendidos'}, ${x.lucro < 0 ? 'prejuízo' : 'lucro'} de ${R(Math.abs(x.lucro))}</small></li>`).join('')}</ul>` : '<p class="mute">Nenhuma entrega neste mês.</p>'}</div></div>`;
+}
+
 // ---------- Comprar ----------
 function telaComprar() {
   const [de0, ate] = faixa(), de = de0 <= hoje() ? '0' : de0, l = M.necessidade(db, de, ate);
@@ -251,7 +280,7 @@ const FORM = {
     <div class="g2">${F('ref', p.tipo === 'livre' ? 'De' : p.tipo === 'dia' ? 'Dia' : p.tipo === 'semana' ? 'Um dia dessa semana' : 'Um dia desse mês', 'type="date"')}${p.tipo === 'livre' ? F('fim', 'Até', 'type="date"') : ''}</div>
     <div><h3>O que sai no papel</h3>${[['agenda', 'Agenda: tarefas, produção e entregas'], ['ingredientes', 'Ingredientes: quanto vai gastar no período'], ['receitas', 'Receitas já multiplicadas pela quantidade']].map(([k, t]) => `<label class="check"><input type="checkbox" id="f-${k}" data-f="${k}" ${p[k] ? 'checked' : ''}>${t}</label>`).join('')}</div>
     <div id="calc" aria-live="polite"></div><p class="erro" id="erro" role="alert"></p><div class="linha"><span><button type="button" class="b" data-a="pdf">Gerar PDF</button> ${!noClaude && matchMedia('(pointer:fine)').matches ? '<button type="button" class="b s" data-a="papel">Imprimir direto</button>' : ''}</span><button type="button" class="b v" data-a="fechar">Fechar</button></div>`; },
-  marca: (f) => `<h2 id="ft">Seu negócio</h2><p class="mute">Aparece no topo do app e nas folhas impressas. Fica guardado só neste aparelho.</p>${F('nome', 'Nome da doceria', 'autocomplete="off" maxlength="60"')}${F('contato', 'Telefone ou Instagram (opcional)', 'autocomplete="off" maxlength="60"')}
+  marca: (f) => `<h2 id="ft">Seu negócio</h2><p class="mute">Aparece no topo do app e nas folhas impressas. Fica guardado só neste aparelho.</p>${F('nome', 'Nome da doceria', 'autocomplete="off" maxlength="60"')}${F('pessoa', 'Seu nome, para a saudação (opcional)', 'autocomplete="off" maxlength="30"')}${F('contato', 'Telefone ou Instagram (opcional)', 'autocomplete="off" maxlength="60"')}
     <div class="amostra">${f.d.logo ? `<img src="${h(f.d.logo)}" alt="Seu logotipo">` : ''}<label class="b s arq">${f.d.logo ? 'Trocar logotipo' : 'Escolher logotipo'}<input type="file" id="arqlogo" accept="image/*"></label>${f.d.logo ? '<button type="button" class="b v" data-a="semlogo">Tirar</button>' : ''}</div>
     <div><h3>Cor do app</h3><div class="cores" style="margin-top:8px">${Object.entries(CORES).map(([k, c]) => `<button type="button" data-a="cor" data-v="${k}" aria-pressed="${f.d.cor === k}"><i style="background:${c[4]};border:2px solid ${c[2]}"></i>${c[3]}</button>`).join('')}</div></div>${rodape('Salvar')}
     <button type="button" class="b s" data-a="copias">Cópia de segurança</button>`,
@@ -427,7 +456,7 @@ async function copiaNaHora() {
     }
   } catch { /* fica vencida: o aviso na Agenda oferece salvar */ }
   copiando = false;
-  if (ui.aba === 'agenda' && !ui.folha && faltaFora() && !$('#tela [data-a=copia]')) pintar();
+  if (['inicio', 'agenda'].includes(ui.aba) && !ui.folha && faltaFora() && !$('#tela [data-a=copia]')) pintar();
 }
 
 function abrir(tipo, d = {}, id = null) { ui.folha = { tipo, d, id }; folha(true); }
@@ -495,7 +524,7 @@ const GRAVAR = {
     const x = { nome, valor, tipo: d.tipo, data: d.data, desde: c?.desde || mes };
     if (c) Object.assign(c, x); else db.custos.push({ id: M.novoId(), ...x });
   },
-  marca(d) { db.marca = { nome: d.nome.trim(), contato: d.contato.trim(), cor: d.cor, logo: d.logo }; },
+  marca(d) { db.marca = { nome: d.nome.trim(), pessoa: (d.pessoa || '').trim(), contato: d.contato.trim(), cor: d.cor, logo: d.logo }; },
   config(d) {
     const v = M.numero(d.valorHora), q = M.numero(d.horasMes), m = M.numero(d.margem);
     if (!(v >= 0) || !(q > 0) || !(m >= 0 && m < 95)) return 'Confira os números. A margem vai de 0 a 94%.';
@@ -521,10 +550,11 @@ const novoItem = () => { const p = vivos('produtos')[0]; return { produto: p?.id
 const novaLinha = () => { const i = vivos('insumos')[0]; return { insumo: i?.id || '', qtd: '', med: M.MENORES[i?.un] ? 'p' : 'g' }; };
 const ACAO = {
   ui: (b) => { ui[b.dataset.k] = b.dataset.v; if (b.dataset.k === 'aba') scrollTo(0, 0); pintar(); },
+  ir: (b) => { ui.aba = 'agenda'; ui.modo = b.dataset.v; ui.dia = b.dataset.dia || hoje(); ui.mes = ui.dia.slice(0, 7); scrollTo(0, 0); pintar(); },
   andar: (b) => { const n = +b.dataset.v; ui.dia = n ? M.somaDias(ui.dia, n * (ui.modo === 'semana' ? 7 : 1)) : hoje(); ui.mes = ui.dia.slice(0, 7); pintar(); },
   verdia: (b) => { ui.dia = b.dataset.v; ui.mes = ui.dia.slice(0, 7); ui.modo = 'dia'; pintar(); },
   mes: (b) => { ui[b.dataset.k] = outroMes(ui[b.dataset.k], +b.dataset.v); if (b.dataset.k === 'mes') ui.dia = ui.mes === hoje().slice(0, 7) ? hoje() : `${ui.mes}-01`; pintar(); },
-  novo: () => ({ agenda: () => abrir('escolher'), comprar: () => ACAO.compra({ dataset: {} }), estoque: () => ACAO.compra({ dataset: {} }), produtos: () => ACAO.produto({ dataset: {} }), financeiro: () => ACAO.custo({ dataset: {} }) })[ui.aba](),
+  novo: () => ({ inicio: () => abrir('escolher'), agenda: () => abrir('escolher'), comprar: () => ACAO.compra({ dataset: {} }), estoque: () => ACAO.compra({ dataset: {} }), produtos: () => ACAO.produto({ dataset: {} }), financeiro: () => ACAO.custo({ dataset: {} }) })[ui.aba](),
   novopedido: () => {
     if (!vivos('produtos').length) { fechar(); ui.aba = 'produtos'; pintar(); avisar('Cadastre primeiro um produto.'); return; }
     const dia = calendario() && ui.dia > hoje() ? ui.dia : M.somaDias(hoje(), 2);
@@ -671,9 +701,11 @@ document.addEventListener('change', (e) => {
 document.addEventListener('change', (e) => { if (['de', 'ate'].includes(e.target.dataset.ui)) pintar(); });
 
 // ---------- Pintar ----------
-const ABAS = [['agenda', 'Agenda', 'M5 6h14v14H5zM5 10h14M9 3v4M15 3v4', 'Registrar'], ['comprar', 'Comprar', 'M4 5h2l2 10h9l2-7H7M9 19h.01M16 19h.01', 'Compra'], ['estoque', 'Estoque', 'M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9', 'Compra'], ['produtos', 'Produtos', 'M5 20h14v-8H5zM5 15q3.500 3 7 0t7 0M12 12V8M12 4v1', 'Produto'], ['financeiro', 'Financeiro', 'M12 3a9 9 0 1 0 .01 0M14.500 9q-1-1.500-2.500-1.500-2.500 0-2.500 2t2.500 2.300 2.500 2.200-2.500 2q-1.500 0-2.500-1.500M12 6v12', 'Gasto']];
-const TELA = { agenda: telaAgenda, comprar: telaComprar, estoque: telaEstoque, produtos: telaProdutos, financeiro: telaFinanceiro };
-const SUB = { agenda: () => { const d = M.agenda(db, hoje(), hoje())[0], n = (q, s, p) => (q ? `${q} ${q > 1 ? p : s}` : ''); return `Hoje: ${[n(d?.produzir.length, 'pedido para fazer', 'pedidos para fazer'), n(d?.entregar.filter((p) => p.status !== 'entregue').length, 'entrega', 'entregas'), n(d?.tarefas.filter((t) => !t.feita).length, 'tarefa', 'tarefas')].filter(Boolean).join(', ') || 'nada pendente'}`; }, comprar: () => 'O que falta até a data que você escolher', estoque: () => 'O que tem, o que já está reservado', produtos: () => 'Receitas, custo e preço de venda', financeiro: () => 'O que gastou e o que lucrou' };
+const ABAS = [['inicio', 'Início', 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', 'Registrar'], ['agenda', 'Agenda', 'M5 6h14v14H5zM5 10h14M9 3v4M15 3v4', 'Registrar'], ['comprar', 'Comprar', 'M4 5h2l2 10h9l2-7H7M9 19h.01M16 19h.01', 'Compra'], ['estoque', 'Estoque', 'M4 8l8-4 8 4v9l-8 4-8-4zM4 8l8 4 8-4M12 12v9', 'Compra'], ['produtos', 'Produtos', 'M5 20h14v-8H5zM5 15q3.500 3 7 0t7 0M12 12V8M12 4v1', 'Produto'], ['financeiro', 'Financeiro', 'M12 3a9 9 0 1 0 .01 0M14.500 9q-1-1.500-2.500-1.500-2.500 0-2.500 2t2.500 2.300 2.500 2.200-2.500 2q-1.500 0-2.500-1.500M12 6v12', 'Gasto']];
+const TELA = { inicio: telaInicio, agenda: telaAgenda, comprar: telaComprar, estoque: telaEstoque, produtos: telaProdutos, financeiro: telaFinanceiro };
+const SUB = { inicio: () => { const t = dt(hoje()); return t[0].toUpperCase() + t.slice(1); }, agenda: () => { const d = M.agenda(db, hoje(), hoje())[0], n = (q, s, p) => (q ? `${q} ${q > 1 ? p : s}` : ''); return `Hoje: ${[n(d?.produzir.length, 'pedido para fazer', 'pedidos para fazer'), n(d?.entregar.filter((p) => p.status !== 'entregue').length, 'entrega', 'entregas'), n(d?.tarefas.filter((t) => !t.feita).length, 'tarefa', 'tarefas')].filter(Boolean).join(', ') || 'nada pendente'}`; }, comprar: () => 'O que falta até a data que você escolher', estoque: () => 'O que tem, o que já está reservado', produtos: () => 'Receitas, custo e preço de venda', financeiro: () => 'O que gastou e o que lucrou' };
+const saudacao = () => { const n = new Date().getHours(); return `${n >= 5 && n < 12 ? 'Bom dia' : n >= 12 && n < 18 ? 'Boa tarde' : 'Boa noite'}${db.marca.pessoa ? `, ${db.marca.pessoa}` : ''}!`; };
+const titulo = (a) => (a[0] === 'inicio' ? saudacao() : a[1]);
 function pintar() {
   const a = ABAS.find((x) => x[0] === ui.aba), x = $('.chips') && [...document.querySelectorAll('#tela .chips')].map((c) => c.scrollLeft);
   const at = document.activeElement?.closest?.('#tela [data-a]'), sel = at && `#tela ${Object.entries(at.dataset).map(([k, v]) => `[data-${k}="${CSS.escape(v)}"]`).join('')}`;
@@ -681,7 +713,7 @@ function pintar() {
   raiz.setProperty('--hu', cor[0]); raiz.setProperty('--cr', cor[1]); $('meta[name=theme-color]').content = cor[4];
   $('#marca').innerHTML = `<span>${h(m.nome || 'Pôr o nome da doceria')}</span>${ico('M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3')}`;
   $('#logo').hidden = !m.logo; $('#semlogo').hidden = !!m.logo; if (m.logo) $('#logo').src = m.logo;
-  $('#titulo').textContent = a[1]; $('#sub').textContent = SUB[ui.aba]();
+  $('#titulo').textContent = titulo(a); $('#sub').textContent = SUB[ui.aba]();
   $('#tela').innerHTML = (db.exemplo && ui.aba !== 'financeiro' ? '<p class="ex">Dados de exemplo, inventados. Para usar os seus, esvazie em Financeiro.</p>' : '') + TELA[ui.aba]();
   document.querySelectorAll('#tela .chips').forEach((c, i) => { c.scrollLeft = x?.[i] || 0; });
   if (sel) $(sel)?.focus({ preventScroll: true });
@@ -701,7 +733,7 @@ if (!noClaude) navigator.storage?.persist?.().catch(() => {});
 (async () => {
   if (avs.google && CHAVE_GOOGLE && !noClaude) G.preparar().catch(() => {});
   if (C.pastaPossivel()) pasta = await C.lerPasta().catch(() => null) || null;
-  const conferir = async () => { await copiaNaHora(); await mostrarPopups(); };
+  const conferir = async () => { if (ui.aba === 'inicio' && !ui.folha && ($('#titulo').textContent !== saudacao() || $('#sub').textContent !== SUB.inicio())) pintar(); await copiaNaHora(); await mostrarPopups(); };
   await conferir();
   setInterval(conferir, 6e4);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) conferir(); });

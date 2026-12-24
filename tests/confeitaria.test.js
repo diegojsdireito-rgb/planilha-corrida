@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { numero, estoque, consumo, necessidade, produzir, entregar, reabrir, custoProduto, financeiro, aReceber, somaDias, agenda, concluirTarefa, producao, copiaTexto, lerCopia } from '../confeitaria/src/motor.js';
+import { numero, estoque, consumo, necessidade, produzir, entregar, reabrir, custoProduto, financeiro, aReceber, somaDias, agenda, concluirTarefa, producao, copiaTexto, lerCopia, ultimosMeses } from '../confeitaria/src/motor.js';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { PADRAO, popups, eventos, ics, linkGoogle } from '../confeitaria/src/avisos.js';
 import { agendaDe, codigo, evento, diferenca } from '../confeitaria/src/google.js';
@@ -148,4 +148,11 @@ test('google: duas agendas, código aceito e só mexe no que mudou', () => {
   const d = diferenca([c('a', 'A'), c('b', 'B2'), c('n', 'N')], [c('a', 'A'), c('b', 'B'), c('z', 'Z'), velho], new Date('2026-01-01'));
   assert.deepEqual([d.criar, d.trocar, d.apagar].map((l) => l.map((e) => e.summary)), [['N'], ['B2'], ['Z']]);
   assert.deepEqual(c('a', 'A').reminders.overrides, [{ method: 'popup', minutes: 60 }]);
+});
+
+test('painel: últimos meses batem com o financeiro e começam na primeira venda', () => {
+  const db = exemplo('2026-12-24'), l = ultimosMeses(db, '2026-12');
+  assert.deepEqual(l.map((x) => x.mes), ['2026-08', '2026-09', '2026-10', '2026-11', '2026-12']);
+  assert.equal(l.at(-1).vendas, financeiro(db, '2026-12').vendas);
+  assert.deepEqual(ultimosMeses(vazio(), '2026-01').map((x) => x.mes), ['2026-01']);
 });
