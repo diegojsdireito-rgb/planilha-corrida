@@ -8,7 +8,7 @@ import * as C from './copias.js';
 import { montarPdf, intervalo, CORES, MOLDURAS } from './impressao.js';
 import { graficoMeses, pizza, maiores, corDe } from './graficos.js';
 
-const VERSAO = '2.4.1'; // a mesma de sw.js
+const VERSAO = '2.4.2'; // a mesma de sw.js
 const $ = (s) => document.querySelector(s);
 const h = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const hoje = () => M.iso(new Date());
@@ -272,7 +272,7 @@ function telaProdutos() {
 
 // ---------- Financeiro ----------
 const rodapeApp = () => `<p class="ex">${db.exemplo ? 'Os nomes, preços e receitas mostrados são inventados.' : ''} Os dados ficam só neste aparelho. Versão ${VERSAO}. <button type="button" class="b v" data-a="copias">Cópia de segurança</button> <button type="button" class="b v" data-a="memoria">Memória</button> <button type="button" class="b v" data-a="zerar">${db.exemplo ? 'Começar com o caderno vazio' : 'Voltar ao exemplo'}</button></p>`;
-const FREQ = { recorrente: ['Recorrente', 'ok'], esporadico: ['Esporádico', ''], um: ['Um pedido só', 'gema'], nenhum: ['Nada entregue ainda', ''] };
+const FREQ = { recorrente: ['Assíduo', 'ok'], esporadico: ['Esporádico', ''], um: ['Um pedido só', 'gema'], nenhum: ['Nada entregue ainda', ''] };
 const seloCli = (f) => `<span class="selo ${FREQ[f.tipo][1]}">${FREQ[f.tipo][0]}</span>`;
 const inteiros = (v) => `${v < -0.5 ? '−' : ''}R$ ${Math.abs(Math.round(v)).toLocaleString('pt-BR')}`;
 const comData = (p, d) => liPedido(p).replace(/<time>.*?<\/time>/, `<time>${curta(d)}</time>`);
@@ -367,8 +367,8 @@ const PARTE = {
   clientes() {
     const b = ui.busca.trim(), t = db.clientes.map((c) => ({ c, f: M.perfilCliente(db, c.id, hoje()) })), n = (k) => t.filter((x) => x.f.tipo === k).length;
     const l = t.filter((x) => (ui.cli === 'todos' || x.f.tipo === ui.cli) && (!b || combina(textoCli(x.c), b))).sort((x, y) => y.f.total - x.f.total || x.c.nome.localeCompare(y.c.nome, 'pt-BR'));
-    return `${campoBusca('Procurar por nome, telefone ou Instagram')}<div class="chips" role="group" aria-label="Tipo de cliente">${escolha('cli', [['todos', `Todos (${t.length})`], ['recorrente', `Recorrentes (${n('recorrente')})`], ['esporadico', `Esporádicos (${n('esporadico')})`], ['um', `Um pedido só (${n('um')})`]], ui.cli)}</div>
-    <p class="mute">Quem mais comprou vem primeiro. Recorrente é quem recebeu 3 ou mais pedidos nos últimos 6 meses.${l.length && matchMedia('(pointer:coarse)').matches ? ' Para excluir, puxe o cliente para a esquerda.' : ''}</p>
+    return `${campoBusca('Procurar por nome, telefone ou Instagram')}<div class="chips" role="group" aria-label="Tipo de cliente">${escolha('cli', [['todos', `Todos (${t.length})`], ['recorrente', `Assíduos (${n('recorrente')})`], ['esporadico', `Esporádicos (${n('esporadico')})`], ['um', `Um pedido só (${n('um')})`]], ui.cli)}</div>
+    <p class="mute">Quem mais comprou vem primeiro. Assíduo é quem recebeu 3 ou mais pedidos nos últimos 6 meses.${l.length && matchMedia('(pointer:coarse)').matches ? ' Para excluir, puxe o cliente para a esquerda.' : ''}</p>
     <div class="dia">${l.map(liCliente).join('') || '<p class="mute">Nenhum cliente encontrado.</p>'}</div>`;
   },
 };
