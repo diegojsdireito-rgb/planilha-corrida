@@ -173,6 +173,7 @@ App separado, na pasta `confeitaria/`, para quem faz bolos, doces e comidas por 
 - **Receita por etapas:** massa, recheio, cobertura, embalagem e outras, cada uma com ingredientes, minutos, modo de preparo e custo. Caixas, forminhas, bandejas e cestas são cadastradas como embalagem e entram no custo, no estoque e na lista de compras.
 - **Produção em lote:** cada etapa pode ser feita uma receita por vez ou em levas de até N unidades, número que cada pessoa define conforme o forno. O tempo, a luz e o gás contam uma vez por leva, e os pedidos do mesmo dia dividem as levas.
 - **Pesquisa:** no topo do Início, por nome, telefone, @ ou produto, com ou sem acento.
+- **Pagamentos:** data e forma (Pix, dinheiro, crédito, débito) de cada um; a ficha do cliente mostra todos os pedidos com produtos, valores, datas e pagamentos, e a exclusão pede confirmação.
 - **Clientes:** nome, telefone e Instagram, preenchidos no próprio pedido e reaproveitados nos seguintes. O @ abre o perfil, e o telefone abre o WhatsApp ou a ligação.
 - **Preços e custos (no Relatório):** preço de cada ingrediente e custo de cada produto mês a mês, em 3, 6 ou 12 meses, com o preço de venda sugerido.
 - **Memória e limpeza:** mostra quanto está em uso, salva cópia na hora e apaga o histórico de um período sem mudar o estoque.

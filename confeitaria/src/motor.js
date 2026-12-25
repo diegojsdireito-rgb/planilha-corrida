@@ -123,6 +123,7 @@ export function reservado(db) {
 
 // ---------- Pedidos ----------
 export const totalPedido = (p) => p.itens.reduce((s, i) => s + i.qtd * i.preco, 0);
+export const FORMAS = { pix: 'Pix', dinheiro: 'Dinheiro', credito: 'Cartão de crédito', debito: 'Cartão de débito', transferencia: 'Transferência', outro: 'Outra forma' };
 export const recebido = (p) => p.pagamentos.reduce((s, x) => s + x.valor, 0);
 
 // Dá baixa uma única vez, na produção. O custo do dia fica gravado no pedido, para o lucro não mudar com o preço futuro.
@@ -264,6 +265,8 @@ export function ultimosMeses(db, mes, n = 6) {
 export const feitoEm = (p) => p.feitoEm || [...p.pagamentos.map((x) => x.data), p.produzir, p.entrega?.slice(0, 10)].filter(Boolean).sort()[0] || '';
 export const dataPedido = (p) => p.entregueEm || p.entrega.slice(0, 10);
 
+// Quem fez o pedido: o cadastro ou, se ele foi excluído, o nome que ficou no pedido.
+const quemComprou = (p) => p.clienteId || (p.cliente?.trim() ? `n:${chave(p.cliente)}` : '');
 // Tudo de um mês, para o relatório: pedidos, produção, resultado e caixa.
 export function relatorio(db, mes) {
   const f = financeiro(db, mes), no = (d) => (d || '').slice(0, 7) === mes;
@@ -271,8 +274,8 @@ export function relatorio(db, mes) {
   const produzidos = db.pedidos.filter((p) => p.status !== 'aberto' && no(p.produzidoEm)), prod = {};
   for (const i of produzidos.flatMap((p) => p.itens)) prod[i.produto] = limpa((prod[i.produto] || 0) + i.qtd);
   const primeiro = {};
-  for (const p of db.pedidos) if (p.status === 'entregue' && p.clienteId && (!primeiro[p.clienteId] || p.entregueEm < primeiro[p.clienteId])) primeiro[p.clienteId] = p.entregueEm;
-  const cli = [...new Set(entregues.map((p) => p.clienteId).filter(Boolean))];
+  for (const p of db.pedidos) { const k = quemComprou(p); if (p.status === 'entregue' && k && (!primeiro[k] || p.entregueEm < primeiro[k])) primeiro[k] = p.entregueEm; }
+  const cli = [...new Set(entregues.map(quemComprou).filter(Boolean))];
   return { ...f, mes, feitos: db.pedidos.filter((p) => no(feitoEm(p))).length, produzidos: produzidos.length, entregues, clientes: cli.length, novos: cli.filter((c) => no(primeiro[c])).length,
     medio: f.pedidos ? f.vendas / f.pedidos : 0, contas: f.mensais + f.avulsos, pagou: f.compras + f.mensais + f.avulsos,
     producao: Object.entries(prod).map(([produto, qtd]) => ({ produto, qtd })).sort((a, b) => b.qtd - a.qtd),
@@ -286,14 +289,15 @@ export const LINHAS = [
 ];
 // ---------- Números dos gráficos ----------
 export const POR_MES = { resumo: 'Faturamento, custos e lucro', vendas: 'Faturamento', custos: 'Custos', contas: 'Contas e gastos', compras: 'Compras', lucro: 'Lucro depois do seu tempo', sobra: 'Sobrou para você', pedidos: 'Pedidos entregues' };
-export const DIVISAO = { custos: 'Custos por tipo', vendas: 'Faturamento por produto', clientes: 'Faturamento por cliente', lucro: 'Lucro por produto', contas: 'Contas e gastos, um por um', compras: 'Compras por item' };
+export const DIVISAO = { custos: 'Custos por tipo', vendas: 'Faturamento por produto', clientes: 'Faturamento por cliente', lucro: 'Lucro por produto', contas: 'Contas e gastos, um por um', compras: 'Compras por item', formas: 'Recebido por forma de pagamento' };
 // Em que se divide a medida no mês: [{ id, nome, v }], do maior para o menor.
 export function partesMes(db, mes, med) {
   const no = (d) => (d || '').slice(0, 7) === mes, m = {}, soma = (id, nome, v) => { (m[id] ||= { id, nome, v: 0 }).v += v; };
   if (med === 'custos') { const f = financeiro(db, mes); soma('ing', 'Ingredientes e embalagens', f.ingredientes); soma('contas', 'Contas e gastos', f.mensais + f.avulsos); soma('tempo', 'Seu tempo', f.tempo); soma('perdas', 'Perdas', f.perdas); }
   if (med === 'vendas' || med === 'lucro') for (const x of financeiro(db, mes).produtos) soma(x.produto, porId(db.produtos, x.produto)?.nome || 'Produto', x[med]);
-  if (med === 'clientes') for (const p of db.pedidos) if (p.status === 'entregue' && no(p.entregueEm)) soma(p.clienteId || 'sem', porId(db.clientes, p.clienteId)?.nome || p.cliente || 'Sem nome', totalPedido(p));
+  if (med === 'clientes') for (const p of db.pedidos) if (p.status === 'entregue' && no(p.entregueEm)) soma(quemComprou(p) || 'sem', porId(db.clientes, p.clienteId)?.nome || p.cliente || 'Sem nome', totalPedido(p));
   if (med === 'contas') for (const c of db.custos) if (valeNoMes(c, mes)) soma(chave(c.nome), c.nome, c.valor);
+  if (med === 'formas') for (const x of db.pedidos.flatMap((p) => p.pagamentos)) if (no(x.data)) soma(x.forma || 'sem', FORMAS[x.forma] || 'Não informada', x.valor);
   if (med === 'compras') for (const x of db.movs) if (x.tipo === 'compra' && no(x.data)) soma(x.insumo, porId(db.insumos, x.insumo)?.nome || 'Item', x.qtd * x.preco);
   return Object.values(m).filter((x) => Math.abs(x.v) > 0.004).sort((a, b) => b.v - a.v);
 }
@@ -425,10 +429,18 @@ const igual = (a, b) => { const c = (x) => String(x ?? '').normalize('NFD').repl
 export const clientesDe = (db, nome) => db.clientes.filter((c) => igual(c.nome, nome));
 export const contatoDe = (db, p) => { const c = porId(db.clientes, p.clienteId); return [c?.fone || p.fone, c?.insta && `@${c.insta}`].filter(Boolean).join(', '); };
 // Pedidos de antes do cadastro de clientes ganham um, a partir do nome e do telefone que já tinham.
+// Exclui o cadastro. Os pedidos ficam só com o nome, para as contas não mudarem; com "tudo", saem também os entregues e pagos.
+export function excluirCliente(db, id, tudo) {
+  const pago = (p) => p.status === 'entregue' && recebido(p) >= totalPedido(p) - 0.005, saem = new Set(tudo ? db.pedidos.filter((p) => p.clienteId === id && pago(p)).map((p) => p.id) : []);
+  db.pedidos = db.pedidos.filter((p) => !saem.has(p.id));
+  for (const m of db.movs) if (saem.has(m.pedido)) delete m.pedido; // o ingrediente foi gasto de verdade: o estoque não muda
+  for (const p of db.pedidos) if (p.clienteId === id) { delete p.clienteId; p.semCadastro = true; if (p.status === 'entregue') p.fone = ''; }
+  db.clientes = db.clientes.filter((c) => c.id !== id);
+}
 export function juntarClientes(db) {
   const n = (f) => String(f ?? '').replace(/\D/g, '');
   for (const p of db.pedidos) {
-    if (!p.cliente?.trim() || porId(db.clientes, p.clienteId)) continue;
+    if (!p.cliente?.trim() || p.semCadastro || porId(db.clientes, p.clienteId)) continue;
     let c = clientesDe(db, p.cliente).find((x) => !n(p.fone) || !n(x.fone) || n(x.fone) === n(p.fone));
     if (!c) db.clientes.push(c = { id: novoId(), nome: p.cliente.trim(), fone: '', insta: '' });
     c.fone ||= p.fone || ''; p.clienteId = c.id;

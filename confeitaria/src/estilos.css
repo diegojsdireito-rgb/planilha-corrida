@@ -112,3 +112,7 @@ a.b{display:inline-flex;align-items:center;min-height:44px;text-decoration:none;
 .altas li{align-items:center}.altas .b{padding:0;text-align:left}
 .medidor{height:14px;border-radius:7px;background:var(--rosa);overflow:hidden;margin:10px 0}.medidor i{display:block;height:100%;border-radius:7px;background:var(--link)}
 #aviso button{flex:none}
+.ficha{border:1px solid var(--linha);border-radius:14px;padding:12px 14px;display:grid;gap:6px}.ficha h4{margin:0;font-size:16px}.ficha ul,.pags{list-style:none;margin:0;padding:0;display:grid;gap:8px}.ficha li{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:10px}.ficha li small,.pags small{display:block;color:var(--mute);font-size:14px}.ficha .tot{border-top:1px solid var(--linha);padding-top:8px;font-weight:700}.ficha .b{justify-self:start;padding:0}
+.pags{margin-top:8px}.pags li{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr) auto;gap:10px;align-items:center}.ver{display:block;color:var(--link);font-weight:700;font-size:14px;text-decoration:underline;margin-top:2px}
+.b.perigo{color:var(--ruim);background:var(--ruimf)}.b.perigo.cheio{background:#a3271a;color:#fff}
+.desl{position:relative;border-radius:16px;overflow:hidden}.desl .item{position:relative;touch-action:pan-y}.tras{position:absolute;inset:0 0 0 auto;width:112px;padding:0 0 0 16px;background:#a3271a;color:#fff;font-weight:700;visibility:hidden}.desl.on .tras{visibility:visible}

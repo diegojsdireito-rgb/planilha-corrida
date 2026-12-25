@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { numero, estoque, consumo, necessidade, produzir, entregar, reabrir, custoProduto, financeiro, aReceber, somaDias, agenda, concluirTarefa, producao, copiaTexto, lerCopia, ultimosMeses, etapasDe, minutosProduto, custoHora, custoPedido, itensDigitados, semReceita, insta, whats, juntarClientes, contatoDe, relatorio, perfilCliente, mesesComDados, LINHAS, financeiro as fin, partesMes, valorMes, POR_MES, limpar, aLimpar, tamanhos, saldoAte, precosMes, custoNoMes, evolucao } from '../confeitaria/src/motor.js';
+import { numero, estoque, consumo, necessidade, produzir, entregar, reabrir, custoProduto, financeiro, aReceber, somaDias, agenda, concluirTarefa, producao, copiaTexto, lerCopia, ultimosMeses, etapasDe, minutosProduto, custoHora, custoPedido, itensDigitados, semReceita, insta, whats, juntarClientes, contatoDe, relatorio, perfilCliente, mesesComDados, LINHAS, financeiro as fin, partesMes, valorMes, POR_MES, limpar, aLimpar, tamanhos, saldoAte, precosMes, custoNoMes, evolucao, excluirCliente } from '../confeitaria/src/motor.js';
 import { escala, maiores, fatias } from '../confeitaria/src/graficos.js';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { PADRAO, popups, eventos, ics, linkGoogle } from '../confeitaria/src/avisos.js';
@@ -290,4 +290,15 @@ test('preços: média do mês, último preço quando não comprou e custo da rec
   assert.equal(precosMes(db, '2026-01').f.v, 7); assert.deepEqual(precosMes(db, '2026-02').f, { v: 8, comprou: false, custo: 8 }); assert.equal(precosMes(db, '2025-12').f.v, null);
   assert.equal(custoNoMes(db, db.produtos[0], '2026-01'), 14); assert.equal(custoNoMes(db, db.produtos[0], '2025-12'), 8);
   const e = evolucao(db, ['2026-01', '2026-02', '2026-03']); assert.equal(e.itens[0].dif, 50); assert.deepEqual(e.produtos[0].custo, [14, 16, 21]); assert.deepEqual(e.produtos[0].vendido, [null, null, null]);
+});
+
+test('excluir cliente: some o cadastro, as contas ficam e ele não volta ao abrir o app', () => {
+  const novo = () => juntarClientes(exemplo('2026-12-24')), db = novo(), c = db.clientes.find((x) => x.nome === 'Bia'), antes = relatorio(db, '2026-12'), est = estoque(db);
+  const formas = partesMes(db, '2026-12', 'formas'); assert.ok(Math.abs(formas.reduce((s, x) => s + x.v, 0) - antes.entrou) < 0.01);
+  excluirCliente(db, c.id, false); juntarClientes(db);
+  assert.ok(!db.clientes.some((x) => x.nome === 'Bia')); assert.equal(db.pedidos.filter((p) => p.cliente === 'Bia').length, 2);
+  const d = relatorio(db, '2026-12'); for (const k of ['vendas', 'lucro', 'entrou', 'clientes', 'novos']) assert.equal(d[k], antes[k], k);
+  assert.deepEqual(lerCopia(copiaTexto(db)), db);
+  const e = novo(); excluirCliente(e, e.clientes.find((x) => x.nome === 'Bia').id, true); assert.equal(e.pedidos.filter((p) => p.cliente === 'Bia').length, 0); assert.deepEqual(estoque(e), est);
+  const g = novo(); excluirCliente(g, g.clientes.find((x) => x.nome === 'Lúcia').id, true); assert.equal(g.pedidos.filter((p) => p.cliente === 'Lúcia').length, 1); // ainda deve metade
 });
