@@ -179,7 +179,7 @@ App separado, na pasta `confeitaria/`, para quem faz bolos, doces e comidas por 
 - **Memória e limpeza:** mostra quanto está em uso, salva cópia na hora e apaga o histórico de um período sem mudar o estoque.
 - **Folhas impressas:** logotipo, nome e moldura (renda, corações ou flores) em toda página.
 - **Estoque numa aba só:** "O que comprar" sai dos pedidos do período escolhido, e "O que tenho" mostra quantidades, preços e reservas.
-- **Histórico (em Agenda, Pedidos), Clientes e relatório (no Financeiro):** lista os pedidos por mês, com busca; compara dois meses em pedidos, resultado e caixa, com gráficos de colunas, linha, pizza e barras à escolha, e PDF; e mostra se o cliente é recorrente, esporádico ou fez um pedido só.
+- **Histórico (em Agenda, Pedidos), Clientes e relatório (no Financeiro):** lista os pedidos por mês, com busca; compara dois meses em pedidos, resultado e caixa, com gráficos de colunas, linha, pizza e barras à escolha, e PDF; e mostra se o cliente é assíduo, esporádico ou fez um pedido só.
 - **Receita antes do estoque:** o cadastro começa pelo produto. O ingrediente é digitado na receita e entra sozinho na lista de itens, sem quantidade. O estoque é opcional: um item só passa a ser descontado depois da primeira compra ou contagem.
 - **Forno e fogão:** cada etapa pode dizer quanto tempo o forno a gás, o forno elétrico ou a boca do fogão fica ligado. O custo da hora sai do preço do botijão e do consumo, ou da potência e da tarifa. A conta do gás marcada como do forno não entra duas vezes no custo.
 - **Embalagem do pedido:** cesta, bandeja ou sacola que junta vários produtos, com baixa no estoque e custo no pedido.

@@ -8,7 +8,7 @@ import * as C from './copias.js';
 import { montarPdf, intervalo, CORES, MOLDURAS } from './impressao.js';
 import { graficoMeses, pizza, maiores, corDe } from './graficos.js';
 
-const VERSAO = '2.4'; // a mesma de sw.js
+const VERSAO = '2.4.2'; // a mesma de sw.js
 const $ = (s) => document.querySelector(s);
 const h = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const hoje = () => M.iso(new Date());
@@ -99,8 +99,8 @@ const pedidosDe = (id) => db.pedidos.filter((p) => p.clienteId === id).sort((a, 
 // Toque no @ abre o perfil; no telefone, a conversa ou a ligação.
 function contatos(c) {
   const w = M.whats(c?.fone), tel = String(c?.fone ?? '').replace(/[^\d+]/g, ''), i = M.insta(c?.insta), a = (u, t, r) => `<a class="b s p" href="${u}" target="_blank" rel="noopener noreferrer" aria-label="${r}">${t}</a>`;
-  const l = [i && a(`https://www.instagram.com/${i}/`, `@${h(i)}`, `Abrir o Instagram de ${h(c.nome)}`), w && a(`https://wa.me/${w}`, 'WhatsApp', `Conversar com ${h(c.nome)} no WhatsApp`), tel && `<a class="b s p" href="tel:${tel}" aria-label="Ligar para ${h(c.nome)}">Ligar ${h(c.fone)}</a>`].filter(Boolean);
-  return l.length ? `<div class="linha" style="justify-content:start">${l.join('')}</div>` : '';
+  const l = [i && a(`https://www.instagram.com/${i}/`, `@${h(i)}`, `Abrir o Instagram de ${h(c.nome)}`), w && a(`https://wa.me/${w}`, 'WhatsApp', `Conversar com ${h(c.nome)} no WhatsApp`), tel && `<a class="b s p" href="tel:${tel}" aria-label="Ligar para ${h(c.nome)}">Ligar</a>`].filter(Boolean);
+  return l.length ? `<div><div class="contatos">${l.join('')}</div>${tel ? `<p class="mute">Telefone: ${h(c.fone)}</p>` : ''}</div>` : '';
 }
 const liPedido = (p) => `<div class="item"><time>${p.entrega.slice(11, 16)}</time><button type="button" class="abrir" data-a="pedido" data-id="${p.id}"><b>${h(p.cliente || 'Sem nome')}</b><small>Entregar ${h(nomes(p))}</small>${mini(p)}</button>${selo(p)}</div>`;
 const liProduzir = (p) => `<div class="item"><time>${p.horaProduzir || 'Fazer'}</time><button type="button" class="abrir" data-a="pedido" data-id="${p.id}"><b>${h(nomes(p))}</b><small>Para ${h(p.cliente || 'sem nome')}, ${quando(p.entrega.slice(0, 10))} às ${p.entrega.slice(11, 16)}. ${horas(M.minutosDe(db, p.itens))} de trabalho</small>${mini(p)}</button><button type="button" class="marcar" data-a="produzir" data-id="${p.id}" aria-label="Marcar ${h(nomes(p))} como produzido">${VISTO}</button></div>`;
@@ -272,7 +272,7 @@ function telaProdutos() {
 
 // ---------- Financeiro ----------
 const rodapeApp = () => `<p class="ex">${db.exemplo ? 'Os nomes, preços e receitas mostrados são inventados.' : ''} Os dados ficam só neste aparelho. Versão ${VERSAO}. <button type="button" class="b v" data-a="copias">Cópia de segurança</button> <button type="button" class="b v" data-a="memoria">Memória</button> <button type="button" class="b v" data-a="zerar">${db.exemplo ? 'Começar com o caderno vazio' : 'Voltar ao exemplo'}</button></p>`;
-const FREQ = { recorrente: ['Recorrente', 'ok'], esporadico: ['Esporádico', ''], um: ['Um pedido só', 'gema'], nenhum: ['Nada entregue ainda', ''] };
+const FREQ = { recorrente: ['Assíduo', 'ok'], esporadico: ['Esporádico', ''], um: ['Um pedido só', 'gema'], nenhum: ['Nada entregue ainda', ''] };
 const seloCli = (f) => `<span class="selo ${FREQ[f.tipo][1]}">${FREQ[f.tipo][0]}</span>`;
 const inteiros = (v) => `${v < -0.5 ? '−' : ''}R$ ${Math.abs(Math.round(v)).toLocaleString('pt-BR')}`;
 const comData = (p, d) => liPedido(p).replace(/<time>.*?<\/time>/, `<time>${curta(d)}</time>`);
@@ -367,8 +367,8 @@ const PARTE = {
   clientes() {
     const b = ui.busca.trim(), t = db.clientes.map((c) => ({ c, f: M.perfilCliente(db, c.id, hoje()) })), n = (k) => t.filter((x) => x.f.tipo === k).length;
     const l = t.filter((x) => (ui.cli === 'todos' || x.f.tipo === ui.cli) && (!b || combina(textoCli(x.c), b))).sort((x, y) => y.f.total - x.f.total || x.c.nome.localeCompare(y.c.nome, 'pt-BR'));
-    return `${campoBusca('Procurar por nome, telefone ou Instagram')}<div class="chips" role="group" aria-label="Tipo de cliente">${escolha('cli', [['todos', `Todos (${t.length})`], ['recorrente', `Recorrentes (${n('recorrente')})`], ['esporadico', `Esporádicos (${n('esporadico')})`], ['um', `Um pedido só (${n('um')})`]], ui.cli)}</div>
-    <p class="mute">Quem mais comprou vem primeiro. Recorrente é quem recebeu 3 ou mais pedidos nos últimos 6 meses.${l.length && matchMedia('(pointer:coarse)').matches ? ' Para excluir, puxe o cliente para a esquerda.' : ''}</p>
+    return `${campoBusca('Procurar por nome, telefone ou Instagram')}<div class="chips" role="group" aria-label="Tipo de cliente">${escolha('cli', [['todos', `Todos (${t.length})`], ['recorrente', `Assíduos (${n('recorrente')})`], ['esporadico', `Esporádicos (${n('esporadico')})`], ['um', `Um pedido só (${n('um')})`]], ui.cli)}</div>
+    <p class="mute">Quem mais comprou vem primeiro. Assíduo é quem recebeu 3 ou mais pedidos nos últimos 6 meses.${l.length && matchMedia('(pointer:coarse)').matches ? ' Para excluir, puxe o cliente para a esquerda.' : ''}</p>
     <div class="dia">${l.map(liCliente).join('') || '<p class="mute">Nenhum cliente encontrado.</p>'}</div>`;
   },
 };
@@ -437,7 +437,7 @@ const FORM = {
     return `<div class="linha"><h2 id="ft">${h(c.nome)}</h2>${seloCli(x)}</div>${contatos(c) || '<p class="mute">Ainda sem telefone e sem Instagram.</p>'}
     <ul class="lista conta">${li('Pedidos entregues', x.entregues)}${x.entregues ? li('Já comprou', R(x.total)) + li('Valor médio', R(x.total / x.entregues)) + li('Último entregue', diaTodo(x.ultimo)) : ''}${x.cada ? li('Compra em média a cada', x.cada === 1 ? '1 dia' : `${x.cada} dias`) : ''}${x.favorito ? li('O que mais pede', h(prod(x.favorito).nome)) : ''}${mais ? li('Costuma pagar com', M.FORMAS[mais]) : ''}${falta > 0.005 ? li('Falta pagar', R(falta)) : ''}</ul>
     <h3>Histórico de pedidos (${l.length})</h3>${l.length ? l.slice(0, n).map(fichaPedido).join('') : '<p class="mute">Nenhum pedido ainda.</p>'}${l.length > n ? `<button type="button" class="b s" data-a="maisficha">Ver pedidos mais antigos (${l.length - n})</button>` : ''}
-    <div class="linha"><button type="button" class="b" data-a="novopedido" data-id="${c.id}">Novo pedido</button><span><button type="button" class="b v" data-a="cliente" data-id="${c.id}">Editar cliente</button><button type="button" class="b v" data-a="fechar">Fechar</button></span></div><div><button type="button" class="b perigo" data-a="excluircliente" data-id="${c.id}">Excluir cliente</button></div>`;
+    <div class="uma"><button type="button" class="b" data-a="novopedido" data-id="${c.id}">Novo pedido</button><button type="button" class="b s" data-a="cliente" data-id="${c.id}" aria-label="Editar cliente">Editar</button><button type="button" class="b perigo" data-a="excluircliente" data-id="${c.id}" aria-label="Excluir cliente">Excluir</button><button type="button" class="b v" data-a="fechar">Fechar</button></div>`;
   },
   excluircliente: (f) => {
     const c = acha('clientes', f.id), l = pedidosDe(c.id), pagos = l.filter((p) => p.status === 'entregue' && M.recebido(p) >= M.totalPedido(p) - 0.005).length, vivo = l.length - pagos;
@@ -1149,6 +1149,10 @@ document.addEventListener('change', (e) => { const n = e.target.dataset.forma; i
   }, { passive: true });
   const solta = () => { if (alvo && indo) { const abre = x < -LARG / 2; por(alvo, abre ? -LARG : 0, true); aberto = abre ? alvo : null; arrastou = Date.now(); } alvo = null; };
   document.addEventListener('touchend', solta); document.addEventListener('touchcancel', solta);
+  // Logo depois de um arrasto o navegador pode engolir o clique: o Excluir responde ao próprio toque.
+  let tras = null;
+  document.addEventListener('touchstart', (e) => { const b = e.target.closest('.tras'), t = e.touches[0]; tras = b && e.touches.length === 1 ? [b, t.clientX, t.clientY] : null; }, { passive: true });
+  document.addEventListener('touchend', (e) => { const t = e.changedTouches[0], x = tras; tras = null; if (!x || Math.hypot(t.clientX - x[1], t.clientY - x[2]) > 12) return; e.preventDefault(); aberto = null; ACAO.excluircliente(x[0]); }, { passive: false });
   // O toque que terminou um arrasto não abre a ficha; tocar no cartão aberto só o fecha.
   document.addEventListener('click', (e) => { const el = e.target.closest('.desl > .item'); if (el && (Date.now() - arrastou < 350 || el === aberto)) { e.stopPropagation(); e.preventDefault(); if (Date.now() - arrastou >= 350) fecha(); } }, true);
 }
