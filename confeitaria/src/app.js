@@ -8,7 +8,7 @@ import * as C from './copias.js';
 import { montarPdf, intervalo, CORES, MOLDURAS } from './impressao.js';
 import { graficoMeses, pizza, maiores, corDe } from './graficos.js';
 
-const VERSAO = '2.4.2'; // a mesma de sw.js
+const VERSAO = '2.4.3'; // a mesma de sw.js
 const $ = (s) => document.querySelector(s);
 const h = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const hoje = () => M.iso(new Date());
@@ -1090,7 +1090,9 @@ function pintar() {
 const hot = globalThis.claude?.hot;
 hot?.snapshot?.(() => ({ ui }));
 const iniciar = (d) => { if (d?.ui && TELA[d.ui.aba]) ui = { ...ui, ...d.ui }; pintar(); };
-if (hot?.ready) hot.ready(iniciar); else iniciar(hot?.data);
+// Depois de puxar para atualizar, volta para a mesma tela. Vale uma vez só: abrir o app de novo começa no Início.
+const ondeEstava = () => { try { const t = sessionStorage.getItem('confeitaria-tela'); sessionStorage.removeItem('confeitaria-tela'); return t ? { ui: JSON.parse(t) } : null; } catch { return null; } };
+if (hot?.ready) hot.ready(iniciar); else iniciar(hot?.data || ondeEstava());
 
 if (!noClaude && 'serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js').catch(() => {});
 if (!noClaude) navigator.storage?.persist?.().catch(() => {});
@@ -1112,7 +1114,7 @@ async function atualizar() {
     if (!/const VERSAO/.test(await (await fetch('sw.js', { cache: 'no-store' })).text())) throw new Error('sem internet');
     await (await navigator.serviceWorker?.getRegistration())?.update();
   } catch { avisar('Sem internet agora. Tente atualizar mais tarde.'); return; }
-  try { sessionStorage.setItem('confeitaria-atualizou', '1'); } catch { /* só perde o aviso */ }
+  try { sessionStorage.setItem('confeitaria-atualizou', '1'); sessionStorage.setItem('confeitaria-tela', JSON.stringify({ ...ui, folha: null })); } catch { /* só perde o aviso */ }
   location.reload();
 }
 if (!noClaude) {
