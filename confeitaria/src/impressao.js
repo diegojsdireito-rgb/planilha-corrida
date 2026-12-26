@@ -1,6 +1,6 @@
 // PDF para o mural, em A4: agenda do período, ingredientes que serão gastos e receitas já multiplicadas.
 import { pdfMeses, pdfPizza } from './graficos.js';
-import { agenda, necessidade, producao, minutosDe, somaDias, dataDe, iso, etapasDe, EQUIP, semReceita, contatoDe, relatorio, LINHAS, partesMes, DIVISAO, evolucao, custoProduto } from './motor.js';
+import { agenda, necessidade, producao, minutosDe, somaDias, dataDe, iso, etapasDe, EQUIP, semReceita, contatoDe, relatorio, LINHAS, partesMes, DIVISAO, evolucao, custoProduto, aProduzir } from './motor.js';
 
 // Matiz, força da cor, tom forte (botões e destaques), nome, tom claro (faixa do topo).
 export const CORES = { rosa: [0, 1, '#b8446f', 'Rosa', '#ffd3df'], pessego: [45, 0.8, '#a8532c', 'Pêssego', '#ffdcc8'], lilas: [305, 0.85, '#8455a8', 'Lilás', '#ead8f8'], azul: [240, 0.7, '#2f70a0', 'Azul-claro', '#cfe6f8'], menta: [165, 0.6, '#2b7a5c', 'Menta', '#cdeedd'], baunilha: [80, 0.6, '#87621f', 'Baunilha', '#f8e6bf'] };
@@ -102,7 +102,7 @@ export function montarPdf(lib, db, { tipo, de, ate, partes, nomeImg }, fmt) {
       const x = mapa[d], l = [];
       if (x) {
         x.tarefas.filter((k) => !k.feita).forEach((k) => l.push(`[  ] ${k.hora ? `${k.hora} ` : ''}${t(k.titulo)}`));
-        x.produzir.forEach((p) => l.push(`[  ] FAZER ${p.horaProduzir ? `${p.horaProduzir} ` : ''}${itens(p)} (${t(p.cliente) || 'sem nome'})${tipo === 'semana' ? obs(p) : ''}`));
+        x.produzir.forEach((p) => l.push(`[  ] FAZER ${p.horaProduzir ? `${p.horaProduzir} ` : ''}${itens(p)} (${p.plano ? 'para vender' : t(p.cliente) || 'sem nome'})${tipo === 'semana' ? obs(p) : ''}`));
         x.entregar.filter((p) => p.status !== 'entregue').forEach((p) => l.push(`[  ] ENTREGAR ${p.entrega.slice(11, 16)} ${t(p.cliente) || 'sem nome'}${tipo === 'semana' ? `: ${itens(p)}` : ''}`));
       }
       const cab = tipo === 'mes' ? `${+d.slice(8)}\n` : '';
@@ -118,7 +118,7 @@ export function montarPdf(lib, db, { tipo, de, ate, partes, nomeImg }, fmt) {
     let y = folha('Agenda', 'portrait');
     const vistos = dias.map((d) => ({ d, l: [
       ...d.tarefas.filter((k) => !k.feita).map((k) => [k.hora || '', 'Tarefa', t(k.titulo) + obs(k)]),
-      ...d.produzir.map((p) => [p.horaProduzir || '', 'Fazer', `${itens(p)}\nPara ${t(p.cliente) || 'sem nome'}, ${curta(p.entrega.slice(0, 10))} às ${p.entrega.slice(11, 16)}. ${fmt.horas(minutosDe(db, p.itens))} de trabalho${obs(p)}`]),
+      ...d.produzir.map((p) => [p.horaProduzir || '', 'Fazer', `${itens(p)}\n${p.plano ? 'Para vender' : `Para ${t(p.cliente) || 'sem nome'}, ${curta(p.entrega.slice(0, 10))} às ${p.entrega.slice(11, 16)}`}. ${fmt.horas(minutosDe(db, p.itens))} de trabalho${obs(p)}`]),
       ...d.entregar.filter((p) => p.status !== 'entregue').map((p) => [p.entrega.slice(11, 16), 'Entregar', `${t(p.cliente) || 'Sem nome'}${contatoDe(db, p) ? ` (${t(contatoDe(db, p))})` : ''}\n${itens(p)}`]),
     ].sort((a, b) => (a[0] || '00').localeCompare(b[0] || '00')) })).filter((x) => x.l.length);
     if (!vistos.length) { doc.setTextColor(...TINTA); doc.text('Nada marcado neste período.', M, y + 6); }
@@ -136,7 +136,7 @@ export function montarPdf(lib, db, { tipo, de, ate, partes, nomeImg }, fmt) {
       body: l.length ? l.sort((a, b) => a.insumo.nome.localeCompare(b.insumo.nome, 'pt-BR')).map((x) => ['', t(x.insumo.nome), fmt.Q(x.usar, x.insumo.un), ...(antes ? [x.antes ? fmt.Q(x.antes, x.insumo.un) : '-'] : []), fmt.Q(x.tem, x.insumo.un), x.comprar ? fmt.Q(x.comprar, x.insumo.un) : 'Já tem']) : [['', { content: 'Nenhuma produção em aberto neste período.', colSpan: antes ? 5 : 4 }]],
       columnStyles: { 0: { cellWidth: 9 } }, didParseCell: (c) => { if (c.section === 'body' && l.length && c.column.index === (antes ? 5 : 4) && c.cell.raw !== 'Já tem') { c.cell.styles.fontStyle = 'bold'; c.cell.styles.textColor = cor; } if (c.column.index === 2) c.cell.styles.fontStyle = 'bold'; },
       didDrawCell: (c) => { if (l.length && c.section === 'body' && c.column.index === 0) quadro(c.cell); } });
-    const semR = semReceita(db, db.pedidos.filter((p) => p.status === 'aberto' && p.produzir >= de && p.produzir <= ate).flatMap((p) => p.itens));
+    const semR = semReceita(db, aProduzir(db).filter((p) => p.produzir >= de && p.produzir <= ate).flatMap((p) => p.itens));
     let f = doc.lastAutoTable.finalY + 7;
     if (f > 274) { doc.addPage('a4', 'portrait'); feitas.add(doc.getNumberOfPages()); emoldurar(); f = 18; }
     doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...TINTA);
@@ -168,7 +168,7 @@ export function montarPdf(lib, db, { tipo, de, ate, partes, nomeImg }, fmt) {
     }
     if (a.incompletos) { doc.setFont('helvetica', 'normal'); doc.setFontSize(9.5); doc.setTextColor(...TINTA); doc.text(doc.splitTextToSize(`Atenção: ${a.incompletos} ${a.incompletos > 1 ? 'pedidos entregues estão' : 'pedido entregue está'} sem o custo completo em ${nm(mes)}, então o lucro real é menor.`, 186), M, y); y += 9; }
     if (a.producao.length) { tabela({ startY: y, head: [[`Produzido em ${nm(mes)}`, 'Quantidade', 'Vendas entregues', 'Lucro']], body: a.producao.map((x) => { const f = a.produtos.find((k) => k.produto === x.produto), p = db.produtos.find((k) => k.id === x.produto); return [nomeP(x.produto), `${fmt.N(x.qtd)} ${t(p?.un)}${x.qtd >= 2 && p?.un !== 'kg' ? 's' : ''}`, f ? t(fmt.R(f.vendas)) : '-', f ? t(fmt.R(f.lucro)) : '-']; }), styles: { fontSize: 10.5, cellPadding: 1.9 } }); y = doc.lastAutoTable.finalY + 5; }
-    if (a.entregues.length) tabela({ startY: y, head: [[`Entregas de ${nm(mes)}`, 'Cliente', 'Pedido', 'Valor']], body: a.entregues.map((p) => [curta(p.entregueEm), t(p.cliente) || 'Sem nome', itens(p), t(fmt.R(p.itens.reduce((s, i) => s + i.qtd * i.preco, 0)))]), styles: { fontSize: 10.5, cellPadding: 1.9 }, columnStyles: { 3: { halign: 'right', cellWidth: 30 } } });
+    if (a.entregues.length) tabela({ startY: y, head: [[`Entregas de ${nm(mes)}`, 'Cliente', 'Pedido', 'Valor']], body: a.entregues.map((p) => [curta(p.entregueEm), t(p.cliente) || (p.balcao ? 'Pronta entrega' : 'Sem nome'), itens(p), t(fmt.R(p.itens.reduce((s, i) => s + i.qtd * i.preco, 0)))]), styles: { fontSize: 10.5, cellPadding: 1.9 }, columnStyles: { 3: { halign: 'right', cellWidth: 30 } } });
     const g = partes.relatorio.graf;
     if (g) {
       y = folha('Gráficos', 'portrait') + 2;

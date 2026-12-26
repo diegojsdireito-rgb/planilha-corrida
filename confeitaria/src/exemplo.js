@@ -1,7 +1,7 @@
 // Dados inventados, montados em volta da data de hoje, para o app abrir em uso.
-import { iso, somaDias, produzir, entregar } from './motor.js';
+import { iso, somaDias, produzir, entregar, fazerPronto } from './motor.js';
 
-export const vazio = () => ({ versao: 1, exemplo: false, insumos: [], produtos: [], clientes: [], pedidos: [], tarefas: [], movs: [], custos: [], config: { valorHora: 20, horasMes: 80, margem: 30 }, forno: { botijao: null, quilos: 13, gasForno: 0.3, gasFogao: 0.15, potencia: null, tarifa: null }, marca: { nome: '', pessoa: '', contato: '', cor: 'rosa', logo: '', moldura: 'renda' } });
+export const vazio = () => ({ versao: 1, exemplo: false, insumos: [], produtos: [], clientes: [], pedidos: [], tarefas: [], movs: [], prontos: [], planos: [], custos: [], config: { valorHora: 20, horasMes: 80, margem: 30 }, forno: { botijao: null, quilos: 13, gasForno: 0.3, gasFogao: 0.15, potencia: null, tarifa: null }, marca: { nome: '', pessoa: '', contato: '', cor: 'rosa', logo: '', moldura: 'renda' } });
 
 export function exemplo(hoje) {
   const db = { ...vazio(), exemplo: true };
@@ -12,7 +12,7 @@ export function exemplo(hoje) {
     ['creme', 'Creme de leite', 'lata', 3, 12, 3.8], ['morango', 'Morango', 'bdj', 0, 7, 9.5], ['chocolate', 'Chocolate em pó', 'kg', 0.3, 1.6, 42],
     ['granulado', 'Granulado', 'kg', 0.2, 0.9, 32], ['quiabo', 'Quiabo', 'kg', 0, 3, 9], ['camarao', 'Camarão seco', 'kg', 0.2, 0.7, 78],
     ['dende', 'Azeite de dendê', 'L', 0.3, 0.9, 24], ['castanha', 'Castanha de caju', 'kg', 0, 0.5, 68], ['cebola', 'Cebola', 'kg', 1, 2, 5.2],
-    ['caixa', 'Caixa para bolo', 'un', 5, 12, 4.5], ['forminha', 'Forminha para doce', 'un', 100, 1000, 0.08], ['bandeja', 'Bandeja para doces', 'un', 3, 15, 2.2], ['pote', 'Pote de 1 litro', 'un', 4, 16, 1.9], ['cesta', 'Cesta de presente', 'un', 0, 1, 14],
+    ['caixa', 'Caixa para bolo', 'un', 5, 12, 4.5], ['forminha', 'Forminha para doce', 'un', 100, 1000, 0.08], ['bandeja', 'Bandeja para doces', 'un', 3, 15, 2.2], ['pote', 'Pote de 1 litro', 'un', 4, 16, 1.9], ['potinho', 'Pote de 250 ml', 'un', 4, 16, 0.9], ['cesta', 'Cesta de presente', 'un', 0, 1, 14],
   ];
   I.forEach(([id, nome, un, min, qtd, preco], n) => {
     db.insumos.push({ id, nome, un, min, tipo: ['caixa', 'forminha', 'bandeja', 'pote', 'cesta'].includes(id) ? 'emb' : 'ing' });
@@ -36,6 +36,9 @@ export function exemplo(hoje) {
     ['caruru', 'Caruru', 'litro', 55, 4, [
       ['Cortar e preparar', 80, { quiabo: 2, camarao: 0.3, castanha: 0.25, cebola: 0.5 }, ''], ['Cozinhar', 90, { dende: 0.4 }, '', 0, 'fogao', 80],
       ['Embalagem e entrega', 10, { pote: 4 }, '']]],
+    ['bpote', 'Bolo de pote', 'pote', 14, 10, [
+      ['Massa', 25, { farinha: 0.4, acucar: 0.3, ovo: 4, leite: 0.25, chocolate: 0.1 }, '', 20, 'eletrico', 35],
+      ['Recheio', 20, { condensado: 2, creme: 1 }, '', 20, 'fogao', 15], ['Montagem', 30, {}, ''], ['Embalagem e entrega', 10, { potinho: 10 }, '']]],
   ];
   for (const [id, nome, un, preco, rende, ets] of P) {
     db.produtos.push({ id, nome, un, preco, rende, minutos: ets.reduce((t, e) => t + e[1], 0), etapas: ets.map(([n, minutos, , preparo, lote = 0, equip = '', forno = 0]) => ({ nome: n, minutos, preparo, lote, equip, forno })), receita: ets.flatMap((e, etapa) => Object.entries(e[2]).map(([insumo, qtd]) => ({ insumo, qtd, etapa }))) });
@@ -72,6 +75,9 @@ export function exemplo(hoje) {
     const itens = its.map(([produto, qtd]) => ({ produto, qtd, preco: db.produtos.find((p) => p.id === produto).preco, custo: custo(produto) }));
     db.pedidos.push({ id: `h${n}`, cliente, fone: '', feitoEm: d, entrega: `${d}T15:00`, produzir: d, produzidoEm: d, entregueEm: d, itens, obs: '', status: 'entregue', pagamentos: [{ data: d, valor: itens.reduce((s, i) => s + i.qtd * i.preco, 0), forma: ['pix', 'credito', 'dinheiro', 'pix'][n] }] });
   });
+  // Pronta entrega: o que já estava feito e a próxima produção, marcada na agenda.
+  fazerPronto(db, { itens: [{ produto: 'bpote', qtd: 12 }], dia: somaDias(hoje, -1), vale: 4, tirar: false });
+  db.planos.push({ id: 'n1', plano: true, status: 'aberto', cliente: '', produzir: somaDias(hoje, 4), horaProduzir: '09:00', entrega: `${somaDias(hoje, 4)}T23:59`, itens: [{ produto: 'bpote', qtd: 20 }], vale: 5, obs: '' });
   const T = (id, titulo, tipo, d, hora, mais = {}) => db.tarefas.push({ id, titulo, tipo, data: somaDias(hoje, d), hora, obs: '', repetir: '', feita: false, ...mais });
   T('t1', 'Ir ao mercado', 'mercado', 1, '08:00', { cobrir: somaDias(hoje, 8), repetir: 'semanal' });
   T('t2', 'Lavar e secar as formas', 'producao', 0, '09:00');

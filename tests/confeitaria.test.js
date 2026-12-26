@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { numero, estoque, consumo, necessidade, produzir, entregar, reabrir, custoProduto, financeiro, aReceber, somaDias, agenda, concluirTarefa, producao, copiaTexto, lerCopia, ultimosMeses, etapasDe, minutosProduto, custoHora, custoPedido, itensDigitados, semReceita, insta, whats, juntarClientes, contatoDe, relatorio, perfilCliente, mesesComDados, LINHAS, financeiro as fin, partesMes, valorMes, POR_MES, limpar, aLimpar, tamanhos, saldoAte, precosMes, custoNoMes, evolucao, excluirCliente } from '../confeitaria/src/motor.js';
+import { numero, estoque, consumo, necessidade, produzir, entregar, reabrir, custoProduto, financeiro, aReceber, somaDias, agenda, concluirTarefa, producao, copiaTexto, lerCopia, ultimosMeses, etapasDe, minutosProduto, custoHora, custoPedido, itensDigitados, semReceita, insta, whats, juntarClientes, contatoDe, relatorio, perfilCliente, mesesComDados, LINHAS, financeiro as fin, partesMes, valorMes, POR_MES, limpar, aLimpar, tamanhos, saldoAte, precosMes, custoNoMes, evolucao, excluirCliente, estoqueProntos, fazerPronto, fazerPlano, venderPronto, usarPronto, cancelarVenda, desfazerPronto, acertarPronto, cortePronto } from '../confeitaria/src/motor.js';
 import { escala, maiores, fatias } from '../confeitaria/src/graficos.js';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { PADRAO, popups, eventos, ics, linkGoogle } from '../confeitaria/src/avisos.js';
@@ -121,7 +121,7 @@ test('avisos: véspera, antecedência e conferência do estoque, sem repetir for
   const db = base();
   db.tarefas.push({ id: 't', titulo: 'Mercado', data: '2026-01-10', hora: '08:00', tipo: 'outro', obs: '' });
   const ver = (a, b, c = PADRAO) => popups(db, c, new Date(a), new Date(b), FMT).map((x) => [x.hora.getHours(), x.titulo]);
-  assert.deepEqual(ver('2026-01-09T12:00', '2026-01-10T07:30'), [[20, 'Amanhã: 1 pedido para fazer, 1 tarefa'], [7, 'Mercado']]);
+  assert.deepEqual(ver('2026-01-09T12:00', '2026-01-10T07:30'), [[20, 'Amanhã: 1 produção, 1 tarefa'], [7, 'Mercado']]);
   assert.deepEqual(ver('2026-01-10T07:30', '2026-01-10T12:00'), [[8, 'Fazer 1 bolo']]);
   assert.deepEqual(ver('2026-01-11T07:59', '2026-01-11T08:00'), [[8, 'Entregar para A']]);
   assert.deepEqual(ver('2026-01-12T08:30', '2026-01-12T09:30'), [[9, 'Conferir o estoque']]);
@@ -301,4 +301,45 @@ test('excluir cliente: some o cadastro, as contas ficam e ele não volta ao abri
   assert.deepEqual(lerCopia(copiaTexto(db)), db);
   const e = novo(); excluirCliente(e, e.clientes.find((x) => x.nome === 'Bia').id, true); assert.equal(e.pedidos.filter((p) => p.cliente === 'Bia').length, 0); assert.deepEqual(estoque(e), est);
   const g = novo(); excluirCliente(g, g.clientes.find((x) => x.nome === 'Lúcia').id, true); assert.equal(g.pedidos.filter((p) => p.cliente === 'Lúcia').length, 1); // ainda deve metade
+});
+
+const comPote = () => { const db = vazio(); db.insumos = [{ id: 'l', nome: 'Leite', un: 'L', min: 0 }]; db.movs = [{ id: 'c', data: '2026-03-01', insumo: 'l', qtd: 10, preco: 5, tipo: 'compra' }];
+  db.produtos = [{ id: 'k', nome: 'Bolo de pote', un: 'pote', preco: 12, rende: 10, minutos: 60, receita: [{ insumo: 'l', qtd: 2 }] }]; db.config = { valorHora: 20, horasMes: 80, margem: 30 }; return db; };
+test('pronta entrega: produzir gasta ingredientes, vender vira faturamento e nada conta duas vezes', () => {
+  const db = comPote(); fazerPronto(db, { itens: [{ produto: 'k', qtd: 20 }], dia: '2026-03-02', vale: 3 });
+  assert.equal(estoque(db).l.qtd, 6); let e = estoqueProntos(db).k; assert.equal(e.qtd, 20); assert.equal(e.lotes[0].vence, '2026-03-05'); assert.ok(Math.abs(e.custo.ingredientes - 1) < 1e-9);
+  assert.equal(financeiro(db, '2026-03').ingredientes, 0);
+  const id = venderPronto(db, { itens: [{ produto: 'k', qtd: 5, preco: 12 }], dia: '2026-03-03', hora: '10:00', forma: 'pix' }), f = financeiro(db, '2026-03');
+  assert.deepEqual([f.vendas, f.ingredientes, f.entrou, f.balcao, f.vendasBalcao], [60, 5, 60, 1, 60]); assert.equal(estoque(db).l.qtd, 6); assert.equal(estoqueProntos(db).k.qtd, 15);
+  const r = relatorio(db, '2026-03'); assert.deepEqual(r.producao, [{ produto: 'k', qtd: 20 }]); assert.equal(r.produzidos, 0);
+  assert.equal(venderPronto(db, { itens: [{ produto: 'k', qtd: 16, preco: 12 }], dia: '2026-03-03', hora: '10:00', forma: 'pix' }), null);
+  assert.deepEqual(agenda(db, '2026-03-01', '2026-03-09'), []);
+  acertarPronto(db, 'k', 'perda', 2, '2026-03-04'); assert.equal(financeiro(db, '2026-03').perdas, 2); assert.equal(acertarPronto(db, 'k', 'perda', 99, '2026-03-04'), false);
+  acertarPronto(db, 'k', 'contagem', 10, '2026-03-04'); assert.equal(estoqueProntos(db).k.qtd, 10);
+  assert.equal(desfazerPronto(db, db.prontos[0].fornada), false); assert.deepEqual(lerCopia(copiaTexto(db)), db);
+  cancelarVenda(db, id); assert.equal(estoqueProntos(db).k.qtd, 15); assert.equal(financeiro(db, '2026-03').vendas, 0);
+});
+test('pronta entrega: vence primeiro sai primeiro, e desfazer devolve os ingredientes', () => {
+  const db = comPote(); fazerPronto(db, { itens: [{ produto: 'k', qtd: 4 }], dia: '2026-03-02', vale: 9 }); const f2 = fazerPronto(db, { itens: [{ produto: 'k', qtd: 4 }], dia: '2026-03-03', vale: 2 });
+  venderPronto(db, { itens: [{ produto: 'k', qtd: 3, preco: 12 }], dia: '2026-03-03', hora: '10:00' });
+  assert.deepEqual(estoqueProntos(db).k.lotes.map((x) => [x.qtd, x.vence]), [[1, '2026-03-05'], [4, '2026-03-11']]); assert.equal(aReceber(db).length, 1);
+  assert.equal(desfazerPronto(db, f2), true); assert.equal(estoqueProntos(db).k.qtd, 1); assert.ok(Math.abs(estoque(db).l.qtd - 9.2) < 1e-9);
+});
+test('produção programada: entra na agenda e nas compras, e feita vira pronto uma vez só', () => {
+  const db = comPote(); db.planos.push({ id: 'n', plano: true, status: 'aberto', cliente: '', produzir: '2026-03-10', horaProduzir: '', entrega: '2026-03-10T23:59', itens: [{ produto: 'k', qtd: 60 }], vale: 3, obs: '' });
+  const n = necessidade(db, '0', '2026-03-10')[0]; assert.deepEqual([n.usar, n.comprar], [12, 2]); const a = agenda(db, '2026-03-10', '2026-03-10')[0]; assert.deepEqual([a.produzir.length, a.entregar.length, a.minutos], [1, 0, 360]);
+  assert.equal(producao(db, '2026-03-10', '2026-03-10')[0].qtd, 60); fazerPlano(db, 'n', '2026-03-09'); assert.equal(fazerPlano(db, 'n', '2026-03-09'), false);
+  assert.equal(db.planos.length, 0); assert.equal(estoqueProntos(db).k.qtd, 60); assert.equal(estoqueProntos(db).k.lotes[0].vence, '2026-03-12'); assert.deepEqual(necessidade(db, '0', '2026-03-10'), []);
+});
+test('encomenda atendida com o que está pronto não gasta ingrediente, e reabrir devolve', () => {
+  const db = comPote(); fazerPronto(db, { itens: [{ produto: 'k', qtd: 10 }], dia: '2026-03-02' }); const l = estoque(db).l.qtd;
+  db.pedidos.push({ id: 'p', cliente: 'Ana', fone: '', feitoEm: '2026-03-02', entrega: '2026-03-04T10:00', produzir: '2026-03-03', itens: [{ produto: 'k', qtd: 6, preco: 12 }], obs: '', status: 'aberto', pagamentos: [] });
+  assert.equal(usarPronto(db, 'p', '2026-03-03'), true); assert.equal(estoque(db).l.qtd, l); assert.equal(estoqueProntos(db).k.qtd, 4); entregar(db, 'p', '2026-03-04'); assert.equal(financeiro(db, '2026-03').ingredientes, 6);
+  reabrir(db, 'p'); assert.equal(estoqueProntos(db).k.qtd, 10); assert.equal(db.pedidos[0].pronto, undefined);
+});
+test('limpeza: os prontos continuam iguais, com a validade de cada sobra', () => {
+  const db = comPote(); fazerPronto(db, { itens: [{ produto: 'k', qtd: 4 }], dia: '2026-03-02', vale: 9 }); fazerPronto(db, { itens: [{ produto: 'k', qtd: 4 }], dia: '2026-03-03', vale: 2 });
+  venderPronto(db, { itens: [{ produto: 'k', qtd: 3, preco: 12 }], dia: '2026-03-03', hora: '10:00', forma: 'pix' }); const fiado = venderPronto(db, { itens: [{ produto: 'k', qtd: 2, preco: 12 }], dia: '2026-03-04', hora: '10:00' });
+  const antes = estoqueProntos(db); limpar(db, '2026-01-01', '2026-03-05', { pedidos: true, estoque: true, tarefas: true, gastos: true });
+  assert.deepEqual(estoqueProntos(db), antes); assert.equal(db.pedidos.length, 1); assert.equal(cortePronto(db, [{ produto: 'k', qtd: 1 }]), '2026-03-05'); cancelarVenda(db, fiado); assert.equal(estoqueProntos(db).k.qtd, 5);
 });
