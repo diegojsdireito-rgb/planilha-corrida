@@ -10,6 +10,12 @@
 // (ônibus na contramão, bicicleta, cachorro, caranguejo, bola de praia, tronco, galho, bola de neve,
 // pinguim, jujuba, minhoca de goma, carrinho de bate-bate, bola de algodão-doce, bola de feno,
 // camelo, robozinho lunar e meteorito): sempre com aviso antes e sempre com uma passagem possível.
+// E veículos compridos (ônibus sanfonado, trenzinho, vagão, carroção...) com rampa para subir e correr
+// por cima, alguns vindo de frente (veja corrida-vagoes.js); túneis de enfeite; multiplicador de pontos;
+// "continuar" depois da batida; e a decoração de Natal de 1º de dezembro a 6 de janeiro.
+import { chaoSob, colideVagao, gerarTrecho, INICIO_VAGOES, INICIO_CONTRAMAO_VAGAO, ALTURA_VAGAO } from './corrida-vagoes.js';
+
+export { ALTURA_VAGAO, RAMPA, VAGOES, superficie, chaoSob, gerarTrecho, trechoJusto, TIPOS_TRECHO, INICIO_VAGOES } from './corrida-vagoes.js';
 
 export const LONGE = 70;
 const GRAVIDADE = 30;
@@ -101,9 +107,11 @@ export function nova(nivel = 'medio', cfg = {}) {
     // dom do personagem escolhido (cada um da turma tem o seu)
     dom: cfg.dom ?? null, puloNoAr: false,
     vivo: true, eventos: ['perseguidor'],
+    chao: 0, passoZ: 0, proximoTrecho: INICIO_VAGOES, // chão debaixo dela (a rua ou o teto de um veículo)
+    multiplicador: Math.max(1, Math.floor(cfg.multiplicador ?? 1)), continuacoes: 0,
     perseguidor: { dist: PERSEGUIDOR.perto, perto: PERSEGUIDOR.largada },
     contagem: { pulos: 0, deslizes: 0, maletas: 0, supercargas: 0, skates: 0, superPulos: 0, arrancadas: 0, itens: 0, cargasUsadas: 0, capas: 0, naves: 0,
-      patinetes: 0, cargasPatineteUsadas: 0, manobras: 0, metrosPatinete: 0, turbosPatinete: 0 },
+      patinetes: 0, cargasPatineteUsadas: 0, manobras: 0, metrosPatinete: 0, turbosPatinete: 0, metrosEmCima: 0 },
   };
 }
 
@@ -214,7 +222,7 @@ export const MOVEIS = {
   robo: { cenario: 'lua', jeito: 'troca', comp: 0.9, larg: 0.45, passa: 'pular', altura: 0.55, zTroca: 18, troca: 14, longe: true },
   meteorito: { cenario: 'lua', jeito: 'quica', comp: 0.9, larg: 0.42, raio: 0.45 },
 };
-export const ehObstaculo = (o) => o.movel || o.tipo === 'cerca' || o.tipo === 'faixa' || o.tipo === 'carrinho';
+export const ehObstaculo = (o) => o.movel || o.tipo === 'cerca' || o.tipo === 'faixa' || o.tipo === 'carrinho' || o.tipo === 'vagao';
 export const comoPassar = (o) => (MOVEIS[o.tipo]?.jeito === 'quica' ? (o.modo === 'alto' ? 'deslizar' : 'pular') : MOVEIS[o.tipo]?.passa);
 
 // Chance de uma linha nova trazer um obstáculo em movimento: zero no trecho inicial e,
@@ -339,7 +347,7 @@ function linhaMovel(tipo, z, r, vel) {
 // Na hora de uma linha nova: às vezes sorteia um obstáculo em movimento do cenário atual.
 // Os da contramão primeiro reservam uma faixa e só entram quando ela estiver vazia.
 function sortearMovel(s, r) {
-  if (!s.cenario || s.reserva || s.dist < INICIO_MOVEIS || s.objetos.some((o) => o.movel)) return null;
+  if (!s.cenario || s.reserva || s.dist < INICIO_MOVEIS || s.objetos.some((o) => o.movel || o.tipo === 'vagao')) return null;
   const tema = cenarioDaCorrida(s.cenario, s.dist);
   if (tema !== cenarioDaCorrida(s.cenario, s.dist + LONGE + 30)) return null; // perto da troca de cenário, não
   if (r() >= chanceMovel(s.nivel, s.dist)) return null;
@@ -401,8 +409,8 @@ export function comando(s, acao) {
   if (!s.vivo) return;
   if (acao === 'esquerda' && s.faixa > 0) { s.faixa--; s.eventos.push('troca'); }
   else if (acao === 'direita' && s.faixa < 2) { s.faixa++; s.eventos.push('troca'); }
-  else if (acao === 'pular' && s.voo <= 0 && (s.y <= 0.001 || (s.dom === 'saltoDuplo' && !s.puloNoAr))) {
-    if (s.y > 0.001) s.puloNoAr = true; // salto duplo: um pulo a mais no ar
+  else if (acao === 'pular' && s.voo <= 0 && (s.y <= (s.chao ?? 0) + 0.001 || (s.dom === 'saltoDuplo' && !s.puloNoAr))) {
+    if (s.y > (s.chao ?? 0) + 0.001) s.puloNoAr = true; // salto duplo: um pulo a mais no ar
     const sk = skateAtivo(s);
     const forte = s.superPulo > 0 || s.supercarga > 0;
     s.vy = PULO * (forte ? SUPER_PULO : 1) * (sk?.pulo ?? 1) * (s.dom === 'superpulo' ? 1.15 : s.dom === 'agil' ? 1.05 : 1);
@@ -410,7 +418,7 @@ export function comando(s, acao) {
     if (s.patinete > 0) {
       // de patinete, todo pulo vira manobra: o rodopio dura o tempo que ela fica no ar
       const g = GRAVIDADE * (sk?.gravidade ?? 1);
-      const dur = (s.vy + Math.sqrt(s.vy * s.vy + 2 * g * s.y)) / g;
+      const dur = (s.vy + Math.sqrt(s.vy * s.vy + 2 * g * Math.max(0, s.y - (s.chao ?? 0)))) / g;
       const antes = s.manobra ? s.manobra.voltas : 0; // salto duplo: o rodopio continua e ganha voltas
       s.manobra = { voltas: antes + voltasDoPulo(dur), dur: (s.manobra?.t ?? 0) + dur, t: s.manobra?.t ?? 0 };
       s.eventos.push('manobra-inicio');
@@ -419,7 +427,7 @@ export function comando(s, acao) {
     if (forte) s.contagem.superPulos++;
     s.eventos.push(forte ? 'superpulo' : 'pulo');
   } else if (acao === 'deslizar' && s.voo <= 0) {
-    if (s.y > 0.001) s.vy = -PULO * 1.6; // desce rápido e já desliza
+    if (s.y > (s.chao ?? 0) + 0.001) s.vy = -PULO * 1.6; // desce rápido e já desliza
     if (s.manobra) s.manobra.falhou = true; // desceu antes de completar o rodopio: não vale
     s.deslizando = DESLIZE;
     s.contagem.deslizes++;
@@ -456,6 +464,7 @@ export function comando(s, acao) {
 
 export function colide(s, o) {
   if (o.movel) return colideMovel(s, o);
+  if (o.tipo === 'vagao') return colideVagao(s, o);
   if (Math.abs(o.faixa - s.x) > 0.55) return false;
   const frente = o.z;
   const tras = o.z + (o.comp ?? 0);
@@ -497,14 +506,6 @@ export function avancar(s, dt, aleatorio = Math.random) {
   // personagem
   const passo = TROCA_DE_FAIXA * dt * (s.dom === 'desvio' ? 1.6 : s.dom === 'agil' ? 1.25 : 1);
   s.x = Math.abs(s.faixa - s.x) <= passo ? s.faixa : s.x + Math.sign(s.faixa - s.x) * passo;
-  if (s.voo > 0) {
-    s.y += (ALTURA_VOO - s.y) * Math.min(1, dt * 4);
-    s.vy = 0;
-  } else if (s.y > 0 || s.vy > 0) {
-    s.vy -= GRAVIDADE * (sk?.gravidade ?? 1) * dt;
-    s.y = Math.max(0, s.y + s.vy * dt);
-    if (s.y === 0) { s.vy = 0; s.puloNoAr = false; s.eventos.push('pouso'); pousarManobra(s); }
-  }
   if (s.manobra) s.manobra.t += dt;
   const voava = s.voo > 0;
   const carregada = s.supercarga > 0;
@@ -514,16 +515,16 @@ export function avancar(s, dt, aleatorio = Math.random) {
     s[k] = Math.max(0, s[k] - dt);
     if (antes > 0 && s[k] === 0 && ['ima', 'superPulo', 'supercarga', 'dobro'].includes(k)) s.eventos.push('poder-fim');
   }
-  if (carregada && s.supercarga === 0 && s.voo <= 0 && s.y > 0.05) {
+  if (carregada && s.supercarga === 0 && s.voo <= 0 && s.y > s.chao + 0.05) {
     // a supercarga acabou no meio de um super pulo: fica protegida até pousar e mais um pouquinho,
     // para não cair em cima de algo que ela não tinha como ver chegando
     const g = GRAVIDADE * (skateAtivo(s)?.gravidade ?? 1);
-    s.invencivel = Math.max(s.invencivel, (s.vy + Math.sqrt(s.vy * s.vy + 2 * g * s.y)) / g + 0.5);
+    s.invencivel = Math.max(s.invencivel, (s.vy + Math.sqrt(s.vy * s.vy + 2 * g * (s.y - s.chao))) / g + 0.5);
   }
   if (voava && s.voo === 0) {
     s.vy = 0;
     s.invencivel = Math.max(s.invencivel, 1.2);
-    if (s.vooTipo === 'nave') { s.y = 0; s.eventos.push('teletransporte'); } // o feixe a devolve direto ao chão
+    if (s.vooTipo === 'nave') { s.y = chaoSob(s.objetos, s.x, 0, 0, true); s.eventos.push('teletransporte'); } // o feixe a devolve direto ao chão (ou ao teto de um veículo)
     else s.eventos.push(s.vooTipo === 'capa' ? 'pouso-heroi' : 'pouso-jato');
     s.vooTipo = 'mochila';
   }
@@ -554,6 +555,10 @@ export function avancar(s, dt, aleatorio = Math.random) {
       o.z -= o.vz * dt;
       o.passo = dz + o.vz * dt;
       posicionar(o);
+    } else if (o.vz) {
+      // veículo comprido vindo de frente
+      o.z -= o.vz * dt;
+      o.passo = dz + o.vz * dt;
     }
     if (s.ima > 0 && o.tipo === 'moeda' && o.z < 10 && o.z > -1) {
       o.faixa += (s.x - o.faixa) * Math.min(1, dt * 10);
@@ -565,11 +570,13 @@ export function avancar(s, dt, aleatorio = Math.random) {
   }
   s.objetos = s.objetos.filter((o) => o.z + (o.comp ?? 0) > -6 && !o.pego && !o.quebrado);
   s.ultimaLinha -= dz;
-  if (s.ultimaLinha <= LONGE - intervalo(s.vel / turbo)) {
+  // com o tênis de mola o pulo dura bem mais: as linhas vêm mais espaçadas, para ela pousar e ter tempo de pular de novo
+  if (s.ultimaLinha <= LONGE - intervalo(s.vel / turbo) * (s.superPulo > 0 ? 1.4 : 1)) {
     const voando = s.voo > 1.5;
-    const movel = voando ? null : sortearMovel(s, aleatorio);
-    s.ultimaLinha = LONGE;
-    if (movel) {
+    const trecho = voando ? false : colocarTrecho(s, aleatorio, turbo);
+    const movel = voando || trecho ? null : sortearMovel(s, aleatorio);
+    if (!trecho) s.ultimaLinha = LONGE;
+    if (trecho) { /* o trecho de veículos já entrou */ } else if (movel) {
       s.objetos.push(...linhaMovel(movel, LONGE, aleatorio, s.vel));
       s.eventos.push(`alerta:${movel}`);
       const vz = MOVEIS[movel].vz ?? 0;
@@ -581,6 +588,24 @@ export function avancar(s, dt, aleatorio = Math.random) {
     } else s.objetos.push(...gerarLinha(LONGE, aleatorio, s.dist, voando, s.vel, s.reserva?.faixa ?? null));
   }
   if (s.reserva && s.voo <= 0) soltarContramao(s, aleatorio, turbo);
+
+  // altura: voando, no ar (pulo ou caindo da ponta de um veículo), ou com os pés no chão,
+  // que pode ser a rua, a rampa (sobe junto) ou o teto de um veículo
+  s.passoZ = dz;
+  const chao = chaoSob(s.objetos, s.x, s.y, dz);
+  s.chao = chao;
+  if (s.voo > 0) {
+    s.y += (ALTURA_VOO - s.y) * Math.min(1, dt * 4);
+    s.vy = 0;
+  } else if (s.vy !== 0 || s.y > chao + 0.001) {
+    s.vy -= GRAVIDADE * (sk?.gravidade ?? 1) * dt;
+    s.y = Math.max(chao, s.y + s.vy * dt);
+    if (s.y === chao) { s.vy = 0; s.puloNoAr = false; s.eventos.push('pouso'); pousarManobra(s); }
+  } else {
+    s.y = chao;
+    s.vy = 0;
+    if (chao >= ALTURA_VAGAO - 0.01) s.contagem.metrosEmCima += dz; // correndo em cima de um veículo
+  }
 
   // coletas e batidas
   for (const o of s.objetos) {
@@ -700,8 +725,94 @@ function coletar(s, o) {
 
 // Pontos: distância (em dobro enquanto vale o ×2) mais 5 por moeda e as manobras de patinete.
 // As moedas também vão para a carteira.
-export const pontos = (s) => Math.floor(s.dist + s.bonus) + s.moedas * 5 + (s.pontosManobra ?? 0);
+// O multiplicador (×1, ×2, ×3..., que sobe com as missões cumpridas) multiplica tudo.
+export const pontos = (s) => (Math.floor(s.dist + s.bonus) + s.moedas * 5 + (s.pontosManobra ?? 0)) * (s.multiplicador ?? 1);
 
 export const resumo = (s) => ({
-  pontos: pontos(s), moedas: s.moedas, metros: Math.floor(s.dist), ...s.contagem, metrosPatinete: Math.floor(s.contagem.metrosPatinete ?? 0),
+  pontos: pontos(s), moedas: s.moedas, metros: Math.floor(s.dist), ...s.contagem, metrosPatinete: Math.floor(s.contagem.metrosPatinete ?? 0), metrosEmCima: Math.floor(s.contagem.metrosEmCima ?? 0),
+  moedasCarteira: Math.max(0, s.moedas - (s.moedasGastas ?? 0)), continuacoes: s.continuacoes ?? 0,
 });
+
+// ---------- Trechos de veículos compridos ----------
+// De tempos em tempos (depois dos primeiros metros) entra um trecho pronto: veículos com rampa para
+// subir e correr por cima, ou um vindo de frente. Enquanto ele passa, não entra mais nada na pista.
+function colocarTrecho(s, r, turbo) {
+  if (!s.cenario || s.dist < s.proximoTrecho || s.reserva || s.voo > 0 || s.objetos.some((o) => o.movel)) return false;
+  const tema = cenarioDaCorrida(s.cenario, s.dist);
+  if (tema !== cenarioDaCorrida(s.cenario, s.dist + LONGE + 90)) return false; // perto da troca de cenário, não
+  if (r() >= 0.55) return false;
+  const v = s.vel;
+  let opcoes = {};
+  if (s.dist >= INICIO_CONTRAMAO_VAGAO && r() < 0.3) {
+    // vindo de frente: escolhe a própria velocidade para passar pela menina num vão entre os obstáculos
+    // que já estão na pista (como o ônibus na contramão)
+    const comp = 12;
+    const janelas = s.objetos.filter(ehObstaculo).map((o) => [(o.z - 0.45) / v, (o.z + (o.comp ?? 0.4) + 0.45) / v]);
+    const maior = Math.max(3, Math.min(12, LONGE / AVISO_CONTRAMAO - v));
+    for (let vz = maior; vz >= 3; vz -= 0.5) {
+      const chega = (LONGE - 0.45) / (v + vz);
+      const sai = (LONGE + comp + 0.45) / (v + vz);
+      if (janelas.some(([a, b]) => !(sai + 0.6 <= a || b + 0.6 <= chega))) continue;
+      opcoes = { contramao: true, vz };
+      break;
+    }
+  }
+  const { objetos, comp } = gerarTrecho(LONGE, r, opcoes);
+  s.objetos.push(...objetos);
+  s.ultimaLinha = LONGE + comp;
+  const vindo = objetos.find((o) => o.vz);
+  if (vindo) {
+    s.eventos.push('alerta:vagao');
+    const sai = (LONGE + vindo.comp + 0.45) / (v + vindo.vz);
+    s.ultimaLinha = Math.max(s.ultimaLinha, v * (sai + 0.6) - intervalo(v / turbo) + 0.45);
+  }
+  s.proximoTrecho = s.dist + comp + 40 + r() * 140;
+  return true;
+}
+
+// ---------- Continuar depois da batida ----------
+// Gastando moedas (o preço dobra a cada vez na mesma corrida) ou uma chave. Ela volta piscando,
+// protegida por alguns segundos, e os obstáculos de perto saem da pista.
+export const PRECO_CONTINUAR = 100;
+export const precoContinuar = (vezes = 0) => PRECO_CONTINUAR * 2 ** vezes;
+export const INVENCIVEL_CONTINUAR = 3;
+export const TEMPO_CONTINUAR = 5; // segundos para decidir
+export function continuar(s) {
+  if (s.vivo) return s;
+  s.vivo = true;
+  s.continuacoes = (s.continuacoes ?? 0) + 1;
+  s.invencivel = INVENCIVEL_CONTINUAR;
+  s.objetos = s.objetos.filter((o) => !ehObstaculo(o) || o.z > 40);
+  s.reserva = null;
+  s.perseguidor = { dist: PERSEGUIDOR.longe, perto: 0 };
+  s.vy = 0; s.deslizando = 0; s.manobra = null;
+  s.eventos.push('continuar');
+  return s;
+}
+
+// ---------- Túneis (só de enfeite: escurece um pouco e tem luzinhas) ----------
+// Um por trecho de 500 m, sempre longe da troca de cenário do Passeio.
+export const TUNEL = { periodo: 500, ini: 230, comp: 80 };
+// O túnel que aparece agora na tela (z do começo, em relação à menina), ou null.
+export function tunelPerto(dist) {
+  const k = Math.floor((dist + LONGE + 30 - TUNEL.ini) / TUNEL.periodo);
+  if (k < 0) return null;
+  const ini = k * TUNEL.periodo + TUNEL.ini;
+  const z = ini - dist;
+  if (z + TUNEL.comp < -15 || z > LONGE + 30) return null;
+  return { z, ini, comp: TUNEL.comp };
+}
+// Quanto ela está dentro do túnel (0 fora, 1 dentro), com a entrada e a saída suaves.
+export function dentroDoTunel(dist) {
+  const t = tunelPerto(dist);
+  if (!t) return 0;
+  const u = -t.z;
+  return limitar(Math.min(u + 4, t.comp + 2 - u) / 8, 0, 1);
+}
+
+// ---------- Natal ----------
+// A decoração de fim de ano vale de 1º de dezembro a 6 de janeiro (Dia de Reis).
+export function natalAtivo(data = new Date()) {
+  const m = data.getMonth(); const d = data.getDate();
+  return m === 11 || (m === 0 && d <= 6);
+}

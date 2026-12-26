@@ -4,6 +4,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import * as corrida from '../jogos/src/corrida.js';
+import { robo } from './robo-corrida.js';
 import { quemPersegue, NOMES, EMOJI, SOM } from '../jogos/src/perseguidores.js';
 
 const { MOVEIS, ehObstaculo, comoPassar, cenarioDaCorrida, CENARIOS_IDS } = corrida;
@@ -89,32 +90,7 @@ test('cenários: em cada cenário novo as linhas paradas e os móveis são váli
   }
 });
 
-// Robô de teste (o mesmo da corrida com móveis): olha o que vem pela frente e escolhe a ação.
-const JEITO = { cerca: 'pular', faixa: 'deslizar', carrinho: 'desviar' };
-function robo(s) {
-  const obst = s.objetos.filter(ehObstaculo);
-  const chega = (o) => o.z / (s.vel + (o.vz ?? 0));
-  const sai = (o) => (o.z + (o.comp ?? 0.4)) / (s.vel + (o.vz ?? 0));
-  const faixas = (o) => (!o.movel ? [Math.round(o.faixa)] : o.tipo === 'galho' ? [o.destino - 1, o.destino, o.destino + 1] : [o.destino]);
-  const jeito = (o) => (o.movel ? comoPassar(o) : JEITO[o.tipo]);
-  const perigo = (f, de, ate) => obst.filter((o) => faixas(o).includes(f) && sai(o) > de && chega(o) < ate);
-  if (s.y > 0 && s.vy < 0 && perigo(s.faixa, 0, 0.35).length) {
-    const livre = [s.faixa - 1, s.faixa + 1].find((f) => f >= 0 && f <= 2 && !perigo(f, -0.1, 0.45).length);
-    if (livre !== undefined) { corrida.comando(s, livre < s.faixa ? 'esquerda' : 'direita'); return; }
-  }
-  const fechada = (f, ate) => perigo(f, -0.08, ate).some((o) => jeito(o) === 'desviar');
-  if (fechada(s.faixa, 0.75)) {
-    // como uma criança atenta: se ainda dá tempo, espera passar o que está chegando na faixa vizinha
-    const urgente = fechada(s.faixa, 0.45);
-    const opcoes = [s.faixa - 1, s.faixa + 1, s.faixa - 2, s.faixa + 2].filter((f) => f >= 0 && f <= 2 && !fechada(f, 0.9) && (urgente || !perigo(f, -0.05, 0.3).length));
-    const passo = opcoes.find((f) => Math.abs(f - s.faixa) === 1 || !fechada(1, 0.5));
-    if (passo !== undefined) { corrida.comando(s, passo < s.faixa ? 'esquerda' : 'direita'); return; }
-  }
-  const prox = perigo(s.faixa, 0, 0.18).sort((a, b) => chega(a) - chega(b))[0];
-  if (!prox) return;
-  if (jeito(prox) === 'pular' && s.y === 0 && chega(prox) < 0.16) corrida.comando(s, 'pular');
-  if (jeito(prox) === 'deslizar' && s.deslizando < 0.15) corrida.comando(s, 'deslizar');
-}
+// O robô de teste fica em robo-corrida.js (o mesmo dos dois arquivos e do navegador).
 
 function correr(escolha, nivel, n, ate) {
   const r = semente(n * 31 + escolha.length * 5);
