@@ -41,10 +41,14 @@ export const PERSEGUIDOR = { perto: 0.9, longe: 14, largada: 3, tropeco: 4 }; //
 // Velocidade: começa em "base" e vai subindo com a distância, sem parar, mas cada vez mais devagar
 // (nunca passa de "topo"). Na metade do caminho até o topo ela chega depois de "meia" metros.
 const VELOCIDADE = {
-  facil: { base: 11, topo: 30, meia: 1500 },
-  medio: { base: 13, topo: 36, meia: 1300 },
-  dificil: { base: 15, topo: 42, meia: 1100 },
+  facil: { base: 11, topo: 32, meia: 1100 },
+  medio: { base: 13, topo: 38, meia: 950 },
+  dificil: { base: 15, topo: 44, meia: 800 },
 };
+// Dificuldade da pista, de 0 (começo) a 1: quanto mais longe, mais obstáculos por linha,
+// e linhas mais juntas. Chega ao máximo em ESCALA_DIFICULDADE metros.
+export const ESCALA_DIFICULDADE = 2500;
+export const dificuldadeEm = (dist) => Math.min(1, Math.max(0, dist / ESCALA_DIFICULDADE));
 export function velocidadeEm(nivel, dist) {
   const c = VELOCIDADE[nivel] ?? VELOCIDADE.medio;
   return c.base + (c.topo - c.base) * (dist / (dist + c.meia));
@@ -116,7 +120,8 @@ export function nova(nivel = 'medio', cfg = {}) {
 }
 
 // Distância mínima entre linhas: dá tempo de reagir mesmo em alta velocidade.
-export const intervalo = (vel) => Math.max(12, vel * 0.95);
+// Começa com quase 1 s entre as linhas e vai juntando até 0,8 s (o pulo dura 0,7 s).
+export const intervalo = (vel, dif = 0) => Math.max(12, vel * (0.95 - 0.15 * dif));
 
 // Altura máxima do pulo normal e quanto tempo ele dura no ar.
 export const APICE_PULO = (PULO * PULO) / (2 * GRAVIDADE);
@@ -148,7 +153,11 @@ export function gerarLinha(z, aleatorio = Math.random, dist = 0, voando = false,
   let faixas = [0, 1, 2].sort(() => r() - 0.5);
   let bloqueadas;
   if (dist < 60) bloqueadas = sorteio < 0.5 ? 0 : 1; // começo tranquilo
-  else bloqueadas = sorteio < 0.12 ? 0 : sorteio < 0.55 ? 1 : sorteio < 0.9 ? 2 : 3;
+  else {
+    // mais longe, mais faixas fechadas: no começo quase sempre 1, lá na frente muitas vezes 2 ou 3
+    const d = dificuldadeEm(dist);
+    bloqueadas = sorteio < 0.12 - 0.08 * d ? 0 : sorteio < 0.55 - 0.24 * d ? 1 : sorteio < 0.9 - 0.15 * d ? 2 : 3;
+  }
   if (evitar !== null && evitar !== undefined) {
     // a faixa reservada vai por último, sempre livre e sem moedas
     faixas = [...faixas.filter((f) => f !== evitar), evitar];
@@ -231,7 +240,7 @@ export function chanceMovel(nivel, dist) {
   if (dist < INICIO_MOVEIS) return 0;
   const c = VELOCIDADE[nivel] ?? VELOCIDADE.medio;
   const f = (velocidadeEm(nivel, dist) - c.base) / (c.topo - c.base);
-  return Math.min(0.32, 0.08 + 0.3 * f);
+  return Math.min(0.45, 0.08 + 0.3 * f + 0.15 * dificuldadeEm(dist)); // e mais ainda quanto mais longe
 }
 
 const suave = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
@@ -376,7 +385,7 @@ function soltarContramao(s, r, turbo) {
     s.eventos.push(`alerta:${tipo}`);
     s.reserva = null;
     // a próxima linha só chega depois que ele passou
-    s.ultimaLinha = Math.max(s.ultimaLinha, v * (sai + folga) - intervalo(v / turbo) + 0.45);
+    s.ultimaLinha = Math.max(s.ultimaLinha, v * (sai + folga) - intervalo(v / turbo, dificuldadeEm(s.dist)) + 0.45);
     return;
   }
 }
@@ -571,7 +580,7 @@ export function avancar(s, dt, aleatorio = Math.random) {
   s.objetos = s.objetos.filter((o) => o.z + (o.comp ?? 0) > -6 && !o.pego && !o.quebrado);
   s.ultimaLinha -= dz;
   // com o tênis de mola o pulo dura bem mais: as linhas vêm mais espaçadas, para ela pousar e ter tempo de pular de novo
-  if (s.ultimaLinha <= LONGE - intervalo(s.vel / turbo) * (s.superPulo > 0 ? 1.4 : 1)) {
+  if (s.ultimaLinha <= LONGE - intervalo(s.vel / turbo, dificuldadeEm(s.dist)) * (s.superPulo > 0 ? 1.4 : 1)) {
     const voando = s.voo > 1.5;
     const trecho = voando ? false : colocarTrecho(s, aleatorio, turbo);
     const movel = voando || trecho ? null : sortearMovel(s, aleatorio);
@@ -764,7 +773,7 @@ function colocarTrecho(s, r, turbo) {
   if (vindo) {
     s.eventos.push('alerta:vagao');
     const sai = (LONGE + vindo.comp + 0.45) / (v + vindo.vz);
-    s.ultimaLinha = Math.max(s.ultimaLinha, v * (sai + 0.6) - intervalo(v / turbo) + 0.45);
+    s.ultimaLinha = Math.max(s.ultimaLinha, v * (sai + 0.6) - intervalo(v / turbo, dificuldadeEm(s.dist)) + 0.45);
   }
   s.proximoTrecho = s.dist + comp + 40 + r() * 140;
   return true;

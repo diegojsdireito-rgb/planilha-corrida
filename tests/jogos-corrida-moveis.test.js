@@ -165,9 +165,10 @@ test('móveis: só depois do trecho inicial e cada vez mais frequentes', () => {
     for (let k = 1; k < c.length; k++) assert.ok(c[k] >= c[k - 1]);
     assert.ok(c[3] > c[0] * 1.5);
   }
-  // na corrida de verdade: nenhum antes do trecho inicial; mais por quilômetro lá na frente
+  // na corrida de verdade: nenhum antes do trecho inicial; mais por minuto lá na frente
+  // (por metro a pista fica um pouco mais espaçada, porque ela corre bem mais rápido)
   const contar = (de, ate) => {
-    let total = 0;
+    let total = 0; let tempo = 0;
     for (const n of [1, 2, 3]) {
       const s = corrida.nova('medio', { cenario: 'cidade' });
       s.dist = de; s.invencivel = 1e9;
@@ -176,12 +177,13 @@ test('móveis: só depois do trecho inicial e cada vez mais frequentes', () => {
         corrida.avancar(s, 1 / 30, r);
         for (const o of s.objetos) if (o.movel && !vistos.has(o)) { vistos.add(o); assert.ok(s.dist >= corrida.INICIO_MOVEIS); }
       }
-      total += vistos.size;
+      total += vistos.size; tempo += s.t;
     }
-    return total;
+    return total / tempo;
   };
   assert.equal(contar(0, corrida.INICIO_MOVEIS - 80), 0);
-  assert.ok(contar(6000, 8000) > contar(400, 2400));
+  const longe = contar(6000, 8000), perto = contar(400, 2400);
+  assert.ok(longe > perto, `${longe} > ${perto}`);
 });
 
 test('móveis: cada cenário tem os seus, e o Passeio troca junto com o cenário', () => {
