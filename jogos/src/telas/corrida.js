@@ -51,7 +51,7 @@ export function montar(area, ctl) {
   const sairEl = el('button', 'botao-icone sair-corrida', '‹');
   sairEl.setAttribute('aria-label', 'Sair da corrida');
   const somEl = el('button', 'botao-icone som-corrida');
-  const dicaGestos = el('div', 'dica-gestos', '<b>Deslize</b> ◀ ▶ troca de faixa<br>▲ pula · ▼ cambalhota<br><b>Toque duas vezes</b> para subir no skate 🛹<br><b>Botão 🛴</b> para subir no patinete');
+  const dicaGestos = el('div', 'dica-gestos', '<b>Deslize</b> ◀ ▶ troca de faixa<br>▲ pula · ▼ cambalhota<br>Suba nas <b>rampas</b> e corra em cima dos veículos!<br><b>Toque duas vezes</b> para subir no skate 🛹<br><b>Botão 🛴</b> para subir no patinete');
   dicaGestos.hidden = true;
   let dicasMostradas = 0;
   palco.append(tela3d, tela, hud, pausaEl, decolarEl, patineteEl, avisoManobra, sairEl, somEl, dicaGestos, camada);
@@ -382,6 +382,7 @@ export function montar(area, ctl) {
     if (o.tipo === 'moeda') return moeda(x, y - (o.h ?? 0.5) * u, u * 0.17, t * 5 + o.z * 0.4);
     if (ICONE[o.tipo]) return bolha(x, y - (o.h ?? 0.7) * u, u * 0.24, o.tipo, t);
     if (o.movel) return desenharMovel(o, t);
+    if (o.tipo === 'vagao') return desenharVagao2D(o, t);
     const ob = OBST_2D[cenarioDaCorrida(prefs.cenario ?? 'passeio', s?.dist ?? 0)] ?? OBST_2D.cidade;
     if (o.tipo === 'cerca') {
       const w = lf * 0.86; const h = u * 0.5;
@@ -447,6 +448,44 @@ export function montar(area, ctl) {
     ctx.fillText(ob.emoji, x, y - h1 * 0.3);
     ctx.fillStyle = '#333';
     for (const dx of [-0.32, 0.32]) { ctx.beginPath(); ctx.arc(x + dx * w1, y - h1 * 0.05, h1 * 0.1, 0, Math.PI * 2); ctx.fill(); }
+  }
+
+  // Veículo comprido no 2D: rampa inclinada, teto em perspectiva e a frente; o que vem de frente
+  // traz a faixa de aviso no chão e o ⚠️.
+  const COR_VAGAO_2D = { cidade: ['#2f8fff', '#f4f6fb'], praia: ['#ff5a5a', '#3fb6a8'], floresta: ['#9a6b3e', '#6e4426'], neve: ['#c8352a', '#2f7d46'], doces: ['#d89a5b', '#ff9fcf'], parque: ['#e5233a', '#2b2b3a'], deserto: ['#8a5a34', '#f2e3c4'], lua: ['#d8dce6', '#5ae6ff'] };
+  function desenharVagao2D(o, t) {
+    const [corpo, teto] = COR_VAGAO_2D[cenarioDaCorrida(prefs.cenario ?? 'passeio', s?.dist ?? 0)] ?? COR_VAGAO_2D.cidade;
+    const z0 = Math.max(o.z, -C * 0.55); const zb = Math.max(o.z + o.rampa, -C * 0.55); const z2 = Math.max(o.z + o.comp, -C * 0.55);
+    const meia = (z) => faixaL() * p(z) * 0.43;
+    const alto = (z) => U(z) * o.altura;
+    if (o.vz && o.z > 1.5) {
+      const pulso = 0.5 + 0.5 * Math.sin(t * 10);
+      noChao(o.faixa, 1, o.z, 0.4, `rgba(255,140,20,${0.35 + 0.35 * pulso})`);
+    }
+    // teto
+    ctx.fillStyle = teto;
+    ctx.beginPath();
+    ctx.moveTo(X(o.faixa, zb) - meia(zb), Y(zb) - alto(zb)); ctx.lineTo(X(o.faixa, zb) + meia(zb), Y(zb) - alto(zb));
+    ctx.lineTo(X(o.faixa, z2) + meia(z2), Y(z2) - alto(z2)); ctx.lineTo(X(o.faixa, z2) - meia(z2), Y(z2) - alto(z2));
+    ctx.fill();
+    if (o.rampa) {
+      // rampa listrada subindo até o teto
+      ctx.fillStyle = '#ffd21f';
+      ctx.beginPath();
+      ctx.moveTo(X(o.faixa, z0) - meia(z0), Y(z0)); ctx.lineTo(X(o.faixa, z0) + meia(z0), Y(z0));
+      ctx.lineTo(X(o.faixa, zb) + meia(zb), Y(zb) - alto(zb)); ctx.lineTo(X(o.faixa, zb) - meia(zb), Y(zb) - alto(zb));
+      ctx.fill();
+      ctx.strokeStyle = '#2b2b30'; ctx.lineWidth = Math.max(1, U(z0) * 0.05);
+      for (let k = 1; k < 4; k++) { const z = z0 + ((zb - z0) * k) / 4; const yy = Y(z) - (alto(zb) * k) / 4 * (U(z) / U(zb)); ctx.beginPath(); ctx.moveTo(X(o.faixa, z) - meia(z), yy); ctx.lineTo(X(o.faixa, z) + meia(z), yy); ctx.stroke(); }
+    } else {
+      // frente
+      const x = X(o.faixa, z0); const w = meia(z0) * 2; const h = alto(z0);
+      ctx.fillStyle = corpo; ctx.fillRect(x - w / 2, Y(z0) - h, w, h);
+      ctx.fillStyle = '#8fd3ff'; ctx.fillRect(x - w * 0.4, Y(z0) - h * 0.85, w * 0.8, h * 0.35);
+      ctx.fillStyle = Math.floor(t * 4) % 2 && o.vz ? '#ff7a1f' : '#fff3a0';
+      for (const dx of [-0.32, 0.32]) { ctx.beginPath(); ctx.arc(x + dx * w, Y(z0) - h * 0.2, w * 0.07, 0, Math.PI * 2); ctx.fill(); }
+      if (o.vz && o.z > 1.5) emoji('⚠️', x, Y(z0) - h - U(z0) * 0.2, U(z0) * 0.55);
+    }
   }
 
   // Os obstáculos parados de cada cenário no 2D: cores da cerca, da faixa e do carrinho.
@@ -628,6 +667,7 @@ export function montar(area, ctl) {
       mundo.desenhar(s ?? parado, t, visualAtual(), tema, prefs.perseguidorFloresta, rodando ? null : vitrinePose, capturada);
       ctx.clearRect(0, 0, W, H);
       if (s?.supercarga > 0 || s?.turboPatinete > 0) linhasDeVelocidade(t);
+      else if (s && rodando && s.vivo) ventoLateral(t);
       return;
     }
     const dist = s?.dist ?? 0;
@@ -696,6 +736,24 @@ export function montar(area, ctl) {
       ctx.textBaseline = 'alphabetic';
     }
     ctx.restore();
+  }
+
+  // Risquinhos de vento nos dois lados da tela quando ela está bem rápida (sem eles com "reduzir movimento").
+  const reduzMovimento = window.matchMedia?.('(prefers-reduced-motion: reduce)');
+  function ventoLateral(t) {
+    const k = Math.min(1, ((s?.vel ?? 0) - 22) / 14);
+    if (k <= 0 || reduzMovimento?.matches) return;
+    ctx.lineCap = 'round';
+    for (let j = 0; j < 12; j++) {
+      const lado = j % 2 ? 1 : -1;
+      const fase = (t * (1.6 + (j % 3) * 0.35) + j * 0.37) % 1; // de cima para baixo, saindo para a beirada
+      const x0 = W / 2 + lado * W * (0.36 + ((j * 7) % 5) * 0.025 + fase * 0.12);
+      const y0 = H * (0.25 + ((j * 13) % 9) * 0.06) + fase * H * 0.18;
+      const comp = H * (0.05 + 0.05 * k);
+      ctx.strokeStyle = `rgba(255,255,255,${(0.12 + 0.22 * k) * Math.sin(Math.PI * fase)})`;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath(); ctx.moveTo(x0, y0); ctx.lineTo(x0 + lado * comp * 0.35, y0 + comp); ctx.stroke();
+    }
   }
 
   function linhasDeVelocidade(t) {
@@ -865,7 +923,7 @@ export function montar(area, ctl) {
     if (!s) { hud.innerHTML = ''; decolarEl.hidden = true; patineteEl.hidden = true; return; }
     if (capturada !== null) { hud.innerHTML = ''; decolarEl.hidden = true; patineteEl.hidden = true; pausaEl.hidden = true; dicaGestos.hidden = true; return; } // a cena da captura fica limpa
     const tempo = (v, icone) => (v > 0 ? `<span class="poder">${icone} ${Math.ceil(v)}s</span>` : '');
-    hud.innerHTML = `<span class="pts">${cor.pontos(s).toLocaleString('pt-BR')}</span><span class="est">${MOEDA} ${s.moedas}</span>${
+    hud.innerHTML = `<span class="pts">${cor.pontos(s).toLocaleString('pt-BR')}<i class="mult">×${s.multiplicador}</i></span><span class="est">${MOEDA} ${s.moedas}</span>${
       s.dobro > 0 ? `<span class="poder dobro">✖2 ${Math.ceil(s.dobro)}s</span>` : ''}${
       tempo(s.ima, '🧲')}${tempo(s.superPulo, '👟')}${tempo(s.voo, { mochila: '🎒', capa: '🦸‍♀️', nave: '🛸' }[s.vooTipo] ?? '🎒')}${tempo(s.supercarga, '⚡')}${tempo(s.skate, '🛹')}${tempo(s.patinete, s.turboPatinete > 0 ? '🛴⚡' : '🛴')}${s.escudo ? '<span class="poder">🛡️</span>' : ''}`;
     const podeDecolar = emCorrida && s.arrancadas > 0 && s.t <= cor.JANELA_ARRANCADA && s.voo <= 0;
@@ -899,6 +957,7 @@ export function montar(area, ctl) {
   }
 
   const SOM = {
+    continuar: 'decolar',
     pulo: 'passo', superpulo: 'superpulo', troca: 'clique', moeda: 'moeda', raio: 'acerto', 'carga-cheia': 'premio', poder: 'item',
     escudo: 'captura', desliza: 'vupt', batida: 'erro', decolar: 'decolar', 'pouso-jato': 'pouso-jato', heroi: 'heroi', 'pouso-heroi': 'pouso-heroi', teletransporte: 'teletransporte', supercarga: 'turbo', skate: 'skate',
     'skate-quebrou': 'quebra', quebra: 'quebra', patinete: 'patinete', 'patinete-quebrou': 'quebra', 'patinete-fim': 'poder-fim', manobra: 'manobra', 'turbo-patinete': 'turbo', dobro: 'dobro', bau: 'bau', 'poder-fim': 'poder-fim',
@@ -916,12 +975,17 @@ export function montar(area, ctl) {
   const JEITO_MOVEL = { pular: '⬆️ pule', deslizar: '⬇️ cambalhota', desviar: '↔️ desvie' };
   let alertaVisto = null;
   function desenharAlerta() {
-    const o = s && rodando && capturada === null ? s.objetos.filter((x) => x.movel && x.z > 1.5 && !x.quebrado).sort((a, b) => a.z - b.z)[0] : null;
+    const o = s && rodando && capturada === null ? s.objetos.filter((x) => (x.movel || (x.tipo === 'vagao' && x.vz)) && x.z > 1.5 && !x.quebrado).sort((a, b) => a.z - b.z)[0] : null;
     if (!o) { alertaEl.hidden = true; alertaVisto = null; return; }
     if (alertaVisto !== o) {
       alertaVisto = o;
-      alertaEl.innerHTML = `<b>⚠️ ${FIG_MOVEL[o.tipo]}</b><span class="faixas">${[0, 1, 2].map((f) => `<i class="${f === o.destino ? 'vem' : ''}">${f === o.destino ? FIG_MOVEL[o.tipo] : ''}</i>`).join('')}</span><small>${JEITO_MOVEL[cor.comoPassar(o)]}</small>`;
-      alertaEl.setAttribute('aria-label', `${NOME_MOVEL[o.tipo]} chegando: ${JEITO_MOVEL[cor.comoPassar(o)].slice(3)}`);
+      // o veículo comprido vindo de frente usa a figurinha do cenário e sempre pede para desviar
+      const vagao = o.tipo === 'vagao' ? cor.VAGOES[cenarioDaCorrida(prefs.cenario ?? 'passeio', s.dist)] ?? cor.VAGOES.cidade : null;
+      const fig = vagao ? vagao.fig : FIG_MOVEL[o.tipo];
+      const destino = vagao ? o.faixa : o.destino;
+      const jeito = vagao ? 'desviar' : cor.comoPassar(o);
+      alertaEl.innerHTML = `<b>⚠️ ${fig}</b><span class="faixas">${[0, 1, 2].map((f) => `<i class="${f === destino ? 'vem' : ''}">${f === destino ? fig : ''}</i>`).join('')}</span><small>${JEITO_MOVEL[jeito]}</small>`;
+      alertaEl.setAttribute('aria-label', `${vagao ? vagao.nome : NOME_MOVEL[o.tipo]} chegando: ${JEITO_MOVEL[jeito].slice(3)}`);
     }
     alertaEl.hidden = false;
   }
@@ -943,6 +1007,20 @@ export function montar(area, ctl) {
       s.eventos.length = 0;
       if (quadro % 10 === 0) sonsContinuos();
       if (++quadro % 6 === 0) { desenharHud(); desenharAlerta(); }
+    }
+    if (!s.vivo && continuarEstado === null) {
+      // bateu: se der (moedas ou chave), pergunta se quer continuar antes de quem persegue alcançá-la
+      if (podeContinuar()) abrirContinuar(); else continuarEstado = 'nao';
+    }
+    if (!s.vivo && continuarEstado === 'aberto') {
+      tempoContinuar -= pausado || congelado ? 0 : Math.min(dt, 0.1);
+      const n = Math.max(0, Math.ceil(tempoContinuar));
+      const num = camada.querySelector('.relogio-continuar b');
+      if (num && num.textContent !== String(n)) num.textContent = String(n);
+      if (tempoContinuar <= 0) recusarContinuar();
+      desenhar(agora / 1000);
+      requestAnimationFrame(laco);
+      return;
     }
     if (!s.vivo) {
       // a batida: quem persegue alcança a menina antes da tela de fim
@@ -969,6 +1047,59 @@ export function montar(area, ctl) {
     requestAnimationFrame(laco);
   }
 
+  // ---------- Continuar depois da batida ----------
+  // Tela "Continuar?" com 5 segundos: gastando moedas (o preço dobra a cada vez nesta corrida) ou uma
+  // chave. Ela volta piscando, protegida, e os obstáculos de perto somem. Sem propaganda nenhuma.
+  let continuarEstado = null; // null: correndo; 'aberto': perguntando; 'nao': recusou (ou não dava)
+  let tempoContinuar = 0;
+  const moedasDaCorrida = () => s.moedas - (s.moedasGastas ?? 0);
+  function podeContinuar() {
+    const c = prefs.carteira;
+    return (c.chaves ?? 0) > 0 || c.moedas + moedasDaCorrida() >= cor.precoContinuar(s.continuacoes);
+  }
+  function abrirContinuar() {
+    continuarEstado = 'aberto';
+    tempoContinuar = cor.TEMPO_CONTINUAR;
+    const c = prefs.carteira;
+    const preco = cor.precoContinuar(s.continuacoes);
+    const temMoedas = c.moedas + moedasDaCorrida() >= preco;
+    calarTudo();
+    pausaEl.hidden = true;
+    camada.hidden = false;
+    camada.className = 'corrida-camada';
+    camada.innerHTML = `<div class="cartao-corrida continuar" role="dialog" aria-label="Continuar a corrida?">
+      <strong>Continuar?</strong>
+      <div class="relogio-continuar" style="--tempo:${cor.TEMPO_CONTINUAR}s"><b>${cor.TEMPO_CONTINUAR}</b></div>
+      <div class="opcoes-continuar">
+        <button class="botao" data-continuar="moedas" ${temMoedas ? '' : 'disabled'}>${MOEDA} ${fmt(preco)}<small>${temMoedas ? 'moedas' : 'faltam moedas'}</small></button>
+        <button class="botao" data-continuar="chave" ${(c.chaves ?? 0) > 0 ? '' : 'disabled'}>🔑 1 chave<small>você tem ${c.chaves ?? 0}</small></button>
+      </div>
+      <button class="botao secundario" data-continuar="nao">Terminar</button>
+    </div>`;
+    camada.querySelectorAll('[data-continuar]').forEach((b) => { b.onclick = () => escolherContinuar(b.dataset.continuar); });
+  }
+  function escolherContinuar(como) {
+    if (continuarEstado !== 'aberto') return;
+    if (como === 'nao') { recusarContinuar(); return; }
+    let r;
+    if (como === 'moedas') {
+      r = loja.pagarContinuacao(prefs.carteira, cor.precoContinuar(s.continuacoes), moedasDaCorrida());
+      if (!r.erro) s.moedasGastas = (s.moedasGastas ?? 0) + r.daCorrida;
+    } else r = loja.usarChave(prefs.carteira);
+    if (r.erro) { ctl.som('erro'); return; }
+    salvarCarteira(r.carteira);
+    cor.continuar(s);
+    continuarEstado = null;
+    camada.hidden = true; camada.innerHTML = '';
+    pegando = 0; anterior = 0;
+    ctl.som('premio');
+    desenharHud();
+  }
+  function recusarContinuar() {
+    continuarEstado = 'nao';
+    camada.hidden = true; camada.innerHTML = '';
+  }
+
   // Ronco da mochila enquanto voa e o som ambiente do cenário em que ela está.
   let ambiente = null;
   const perseguidorAgora = () => quemPersegue(cenarioDaCorrida(prefs.cenario ?? 'passeio', s?.dist ?? 0), prefs.perseguidorFloresta);
@@ -988,8 +1119,9 @@ export function montar(area, ctl) {
     ctl.som('clique');
     ativa = ctl.ativa();
     const c = prefs.carteira;
-    s = cor.nova(ctl.nivel(), { poderes: c.poderes, skate: c.skate, cargas: c.cargas, patinete: c.patinete, cargasPatinete: c.cargasPatinete, arrancadas: c.arrancadas, dom: personagemDe(c.personagem).dom, cenario: prefs.cenario ?? 'passeio' });
+    s = cor.nova(ctl.nivel(), { poderes: c.poderes, skate: c.skate, cargas: c.cargas, patinete: c.patinete, cargasPatinete: c.cargasPatinete, arrancadas: c.arrancadas, dom: personagemDe(c.personagem).dom, cenario: prefs.cenario ?? 'passeio', multiplicador: loja.multiplicador(c) });
     temaVisto = null;
+    continuarEstado = null;
     pegando = 0;
     capturada = null;
     camada.innerHTML = '';
@@ -1011,6 +1143,7 @@ export function montar(area, ctl) {
 
   function pausar(sim) {
     if (!rodando && sim) return;
+    if (continuarEstado === 'aberto') return; // a pergunta do continuar fica na tela
     pausado = sim;
     pausaEl.textContent = sim ? '▶' : 'Ⅱ';
     pausaEl.setAttribute('aria-label', sim ? 'Continuar' : 'Pausar');
@@ -1045,7 +1178,7 @@ export function montar(area, ctl) {
 
   function carteiraHtml() {
     const c = prefs.carteira;
-    return `<div class="carteira"><span>${MOEDA} <b>${fmt(c.moedas)}</b></span><span>🛹 <b>${c.cargas}</b></span><span>🛴 <b>${c.cargasPatinete}</b></span><span>🎒 <b>${c.arrancadas}</b></span></div>`;
+    return `<div class="carteira"><span>${MOEDA} <b>${fmt(c.moedas)}</b></span><span>🛹 <b>${c.cargas}</b></span><span>🛴 <b>${c.cargasPatinete}</b></span><span>🎒 <b>${c.arrancadas}</b></span><span>🔑 <b>${c.chaves ?? 0}</b></span></div>`;
   }
 
   function salvarCarteira(c) { prefs.carteira = c; guardar(); }
@@ -1067,7 +1200,7 @@ export function montar(area, ctl) {
     const eu = perfilAtual();
     const nome = eu.nome.replace(/[&<>"]/g, (x) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[x]);
     const quem = temVariosPerfis() ? `<span class="pilula jogador">${eu.avatar} <b>${nome}</b></span>` : '';
-    return `<div class="lobby-topo">${quem}<span class="pilula">${MOEDA} <b>${fmt(c.moedas)}</b></span><span class="pilula">🛹 <b>${c.cargas}</b></span><span class="pilula">🛴 <b>${c.cargasPatinete}</b></span><span class="pilula">🎒 <b>${c.arrancadas}</b></span></div>`;
+    return `<div class="lobby-topo">${quem}<span class="pilula">${MOEDA} <b>${fmt(c.moedas)}</b></span><span class="pilula">🛹 <b>${c.cargas}</b></span><span class="pilula">🛴 <b>${c.cargasPatinete}</b></span><span class="pilula">🎒 <b>${c.arrancadas}</b></span><span class="pilula">🔑 <b>${c.chaves ?? 0}</b></span></div>`;
   };
   // Sem 3D, o retrato desenhado ocupa o lugar da menina.
   // (o retrato fica escondido pelo CSS quando o 3D carrega, mesmo que carregue depois de a tela abrir)
@@ -1095,6 +1228,7 @@ export function montar(area, ctl) {
           <div class="lobby-placas">
             <div class="placa"><span>Recorde</span><b>${r ? fmt(r) : '—'}</b></div>
             <div class="placa"><span>Moedas</span><b>${MOEDA} ${fmt(c.moedas)}</b></div>
+            <div class="placa multiplicador"><span>Multiplicador</span><b>×${loja.multiplicador(c)}</b><small>${loja.faltamParaSubir(c) ? `Cumpra ${loja.faltamParaSubir(c)} ${loja.faltamParaSubir(c) === 1 ? 'missão' : 'missões'} para ×${loja.multiplicador(c) + 1}` : 'No máximo!'}</small></div>
             <div class="placa missoes"><span>Missões</span>${c.missoes.map((m) => `<small>🎯 ${m.texto} <em>+${fmt(m.premio)}</em></small>`).join('')}</div>
             ${presente ? '<button class="placa presente" data-presente>🎁 <b>Presente do dia</b><small>Toque para abrir</small></button>' : ''}
             ${aviso ? `<p class="aviso-loja">${aviso}</p>` : ''}
@@ -1157,6 +1291,9 @@ export function montar(area, ctl) {
         <h4>Cargas de patinete</h4>
         <div class="item-loja"><span class="icone-item">🛴</span><div><b>Você tem ${c.cargasPatinete}</b><small>São separadas das cargas de skate. Cada carga liga o patinete por ${cor.DURACAO_PATINETE} s: toque no botão 🛴 durante a corrida. O 🛴 que aparece na pista é de graça.</small></div>
           <span class="dupla"><button class="botao" data-cargas-patinete="1" ${c.moedas < loja.PRECO_CARGA_PATINETE ? 'disabled' : ''}>+1 · ${MOEDA} ${loja.PRECO_CARGA_PATINETE}</button><button class="botao" data-cargas-patinete="5" ${c.moedas < loja.PRECO_CARGA_PATINETE * 5 ? 'disabled' : ''}>+5 · ${MOEDA} ${fmt(loja.PRECO_CARGA_PATINETE * 5)}</button></span></div>
+        <h4>Chaves</h4>
+        <div class="item-loja"><span class="icone-item">🔑</span><div><b>Você tem ${c.chaves ?? 0}</b><small>Depois de uma batida, uma chave faz a corrida continuar de onde parou. Também dá para continuar com moedas (o preço dobra a cada vez na mesma corrida). Cada nível novo do multiplicador dá uma chave de presente.</small></div>
+          <span class="dupla"><button class="botao" data-chaves="1" ${c.moedas < loja.PRECO_CHAVE ? 'disabled' : ''}>+1 · ${MOEDA} ${loja.PRECO_CHAVE}</button><button class="botao" data-chaves="3" ${c.moedas < loja.PRECO_CHAVE * 3 ? 'disabled' : ''}>+3 · ${MOEDA} ${fmt(loja.PRECO_CHAVE * 3)}</button></span></div>
         <h4>Bônus de largada</h4>
         <div class="item-loja"><span class="icone-item">🎒</span><div><b>Mochila a jato · você tem ${c.arrancadas}</b><small>Toque em "Decolar" nos primeiros ${cor.JANELA_ARRANCADA} s da corrida e comece voando.</small></div>
           <span class="dupla"><button class="botao" data-arrancadas="1" ${c.moedas < loja.PRECO_ARRANCADA ? 'disabled' : ''}>+1 · ${MOEDA} ${loja.PRECO_ARRANCADA}</button><button class="botao" data-arrancadas="3" ${c.moedas < loja.PRECO_ARRANCADA * 3 ? 'disabled' : ''}>+3 · ${MOEDA} ${fmt(loja.PRECO_ARRANCADA * 3)}</button></span></div>
@@ -1173,6 +1310,8 @@ export function montar(area, ctl) {
         <h4>Missões</h4>
         ${c.missoes.map((m) => `<div class="item-loja missao"><span class="icone-item">🎯</span><div><b>${m.texto}</b><small>Vale numa corrida só</small></div><span class="premio">${MOEDA} ${fmt(m.premio)}</span></div>`).join('')}
         <small>Missão cumprida é paga no fim da corrida e troca por outra, um pouco mais difícil.</small>
+        <h4>Multiplicador de pontos: ×${loja.multiplicador(c)}</h4>
+        <small>Todos os pontos da corrida são multiplicados. A cada ${loja.MISSOES_POR_NIVEL} missões cumpridas ele sobe um (até ×${loja.MULTIPLICADOR_MAXIMO}) e você ganha uma chave 🔑. ${loja.faltamParaSubir(c) ? `Faltam ${loja.faltamParaSubir(c)} para ×${loja.multiplicador(c) + 1}.` : 'Você chegou no máximo!'}</small>
         <h4>Presente do dia</h4>
         <div class="dias">${loja.PRESENTES.map((v, k) => `<span class="${k < seg && !loja.presenteDisponivel(c, hoje()) ? 'ok' : ''}"><b>Dia ${k + 1}</b>${MOEDA} ${v}${k === loja.PRESENTES.length - 1 ? ' + 🛹' : ''}</span>`).join('')}</div>
         ${loja.presenteDisponivel(c, hoje()) ? '<button class="botao presente" data-presente>🎁 Abrir o presente de hoje</button>' : '<small>Volte amanhã para o próximo presente. Dias seguidos valem mais!</small>'}`;
@@ -1279,6 +1418,7 @@ export function montar(area, ctl) {
     q('[data-usar-patinete]').forEach((b) => { b.onclick = () => resultado(loja.escolherPatinete(prefs.carteira, b.dataset.usarPatinete), `Usando o ${cor.PATINETES[b.dataset.usarPatinete].nome}.`); });
     q('[data-cargas-patinete]').forEach((b) => { b.onclick = () => resultado(loja.comprarCargasPatinete(prefs.carteira, Number(b.dataset.cargasPatinete)), `+${b.dataset.cargasPatinete} ${b.dataset.cargasPatinete === '1' ? 'carga' : 'cargas'} de patinete.`); });
     q('[data-arrancadas]').forEach((b) => { b.onclick = () => resultado(loja.comprarArrancadas(prefs.carteira, Number(b.dataset.arrancadas)), `+${b.dataset.arrancadas} mochila${b.dataset.arrancadas === '1' ? '' : 's'} a jato de largada.`); });
+    q('[data-chaves]').forEach((b) => { b.onclick = () => resultado(loja.comprarChaves(prefs.carteira, Number(b.dataset.chaves)), `+${b.dataset.chaves} ${b.dataset.chaves === '1' ? 'chave' : 'chaves'}.`); });
     q('[data-poder]').forEach((b) => { b.onclick = () => resultado(loja.melhorar(prefs.carteira, b.dataset.poder), `${loja.PODERES[b.dataset.poder].nome} melhorou!`); });
     q('[data-presente]').forEach((b) => {
       b.onclick = () => {
@@ -1310,9 +1450,10 @@ export function montar(area, ctl) {
       <div class="lobby-meio">
         ${lugarDaMenina(novo ? 'uau' : 'feliz')}
         <div class="lobby-placas">
-          <div class="placa destaque">${novo ? '<i class="fita">Novo recorde! 🎉</i>' : ''}<span>Pontuação</span><b>${fmt(res.pontos)}</b><small>${res.metros} m · ${quem}</small></div>
-          <div class="placa"><span>Moedas</span><b>${MOEDA} +${fmt(res.moedas)}</b></div>
+          <div class="placa destaque">${novo ? '<i class="fita">Novo recorde! 🎉</i>' : ''}<span>Pontuação</span><b>${fmt(res.pontos)}</b><small>${res.metros} m${s.multiplicador > 1 ? ` · ×${s.multiplicador}` : ''} · ${quem}</small></div>
+          <div class="placa"><span>Moedas</span><b>${MOEDA} +${fmt(res.moedasCarteira)}</b>${res.moedasCarteira < res.moedas ? `<small>${fmt(res.moedas - res.moedasCarteira)} gastas para continuar</small>` : ''}</div>
           ${fechado.concluidas.length ? `<div class="placa missoes"><span>Missões cumpridas</span>${fechado.concluidas.map((m) => `<small>🎯 ${m.texto} <em>+${fmt(m.premio)}</em></small>`).join('')}</div>` : ''}
+          ${fechado.chavesGanhas ? `<div class="placa multiplicador"><span>Multiplicador novo!</span><b>×${fechado.multiplicador.depois}</b><small>+${fechado.chavesGanhas} 🔑 de presente</small></div>` : ''}
           <div class="placa progresso"><span>${novo ? 'Seu novo recorde!' : `Recorde: ${fmt(antes)}`}</span><div class="barra-recorde"><i style="width:${pct}%"></i><em>${fmt(res.pontos)} / ${fmt(Math.max(antes, res.pontos))}</em></div></div>
         </div>
       </div>
@@ -1362,7 +1503,7 @@ export function montar(area, ctl) {
   document.addEventListener('keydown', teclas);
 
   // Só para capturas de tela e testes: com ?demo no endereço, o estado da corrida fica acessível.
-  if (new URLSearchParams(location.search).has('demo')) window.corridaDemo = { estado: () => s, congelar: (sim = true) => { congelado = sim; desenharHud(); desenharAlerta(); } };
+  if (new URLSearchParams(location.search).has('demo')) window.corridaDemo = { estado: () => s, info: () => mundo?.info?.(), congelar: (sim = true) => { congelado = sim; desenharHud(); desenharAlerta(); } };
 
   telaInicial();
   return { reiniciar: () => telaInicial() };

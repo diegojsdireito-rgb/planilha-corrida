@@ -37,6 +37,13 @@ export const ESTILOS = [
 
 export const PRECO_CARGA = 250;
 export const PRECO_ARRANCADA = 400; // bônus de largada: decolar com a mochila a jato
+export const PRECO_CHAVE = 500; // chave para continuar a corrida depois de uma batida
+// Multiplicador de pontos: começa em ×1 e sobe um a cada tantas missões cumpridas (até o máximo).
+export const MISSOES_POR_NIVEL = 3;
+export const MULTIPLICADOR_MAXIMO = 10;
+export const multiplicador = (c) => Math.min(MULTIPLICADOR_MAXIMO, 1 + Math.floor((c?.feitas ?? 0) / MISSOES_POR_NIVEL));
+// Quantas missões faltam para o próximo (0 quando já está no máximo).
+export const faltamParaSubir = (c) => (multiplicador(c) >= MULTIPLICADOR_MAXIMO ? 0 : MISSOES_POR_NIVEL - ((c?.feitas ?? 0) % MISSOES_POR_NIVEL));
 
 export function carteiraNova() {
   return {
@@ -52,6 +59,7 @@ export function carteiraNova() {
     patinete: 'classico',
     cargasPatinete: 1,
     arrancadas: 1,
+    chaves: 1,
     poderes: { ima: 0, pulo: 0, maleta: 0, supercarga: 0 },
     missoes: [],
     feitas: 0,
@@ -72,6 +80,8 @@ export function normalizar(c) {
     patinetes: Array.from(new Set(['classico', ...(Array.isArray(c.patinetes) ? c.patinetes : [])])).filter((p) => PATINETES_LOJA.some((x) => x.id === p)),
     patinete: PATINETES_LOJA.some((x) => x.id === c.patinete) && (c.patinetes ?? []).includes(c.patinete) ? c.patinete : 'classico',
     cargasPatinete: Number.isFinite(c.cargasPatinete) && c.cargasPatinete >= 0 ? c.cargasPatinete : base.cargasPatinete,
+    // carteiras de antes das chaves ganham uma para experimentar
+    chaves: Number.isFinite(c.chaves) && c.chaves >= 0 ? Math.floor(c.chaves) : base.chaves,
     estilos: Array.from(new Set(['moletom', 'esportiva', 'corredor', ...(c.estilos ?? [])])).filter((e) => ESTILOS.some((x) => x.id === e)),
     // quem já jogava antes do moletom passa a vestir ele uma vez; depois, vale a escolha da pessoa
     estilo: !(c.estilos ?? []).includes('moletom') ? 'moletom' : (ESTILOS.some((x) => x.id === c.estilo) ? c.estilo : 'moletom'),
@@ -153,6 +163,24 @@ export function comprarArrancadas(c, n = 1) {
   return { carteira: { ...c, moedas: c.moedas - preco, arrancadas: c.arrancadas + n } };
 }
 
+export function comprarChaves(c, n = 1) {
+  const preco = PRECO_CHAVE * n;
+  if (c.moedas < preco) return erro(`Faltam ${preco - c.moedas} moedas.`);
+  return { carteira: { ...c, moedas: c.moedas - preco, chaves: (c.chaves ?? 0) + n } };
+}
+
+// Continuar a corrida depois da batida, pagando com moedas: primeiro as da carteira, depois as que
+// ela pegou nesta corrida. Devolve a carteira nova e quanto saiu das moedas da corrida.
+export function pagarContinuacao(c, preco, moedasDaCorrida = 0) {
+  if (c.moedas + moedasDaCorrida < preco) return erro(`Faltam ${preco - c.moedas - moedasDaCorrida} moedas.`);
+  const daCarteira = Math.min(c.moedas, preco);
+  return { carteira: { ...c, moedas: c.moedas - daCarteira }, daCorrida: preco - daCarteira };
+}
+export function usarChave(c) {
+  if ((c.chaves ?? 0) < 1) return erro('Você não tem chaves.');
+  return { carteira: { ...c, chaves: c.chaves - 1 } };
+}
+
 export function melhorar(c, poder) {
   if (!PODERES[poder]) return erro('Poder desconhecido.');
   const nivel = c.poderes[poder];
@@ -176,6 +204,7 @@ const MODELOS = [
   { tipo: 'supercargas', alvos: [1, 2], texto: (n) => (n === 1 ? 'Ative a supercarga' : `Ative a supercarga ${n} vezes`) },
   { tipo: 'superPulos', alvos: [5, 12], texto: (n) => `Dê ${n} super pulos` },
   { tipo: 'skates', alvos: [1], texto: () => 'Ande de skate numa corrida' },
+  { tipo: 'metrosEmCima', alvos: [60, 150, 300], texto: (n) => `Corra ${n} m em cima dos veículos` },
   { tipo: 'metrosPatinete', alvos: [200, 500, 1000], texto: (n) => `Ande ${n} m de patinete` },
   { tipo: 'manobras', alvos: [2, 5, 10], texto: (n) => `Faça ${n} manobras de patinete numa corrida` },
 ];
@@ -195,21 +224,26 @@ export function completarMissoes(c, aleatorio = Math.random) {
   return { ...c, missoes };
 }
 
-// Depois da corrida: soma as moedas pegas, paga as missões cumpridas e sorteia novas.
+// Depois da corrida: soma as moedas pegas (menos as gastas para continuar), paga as missões
+// cumpridas e sorteia novas. A cada nível novo do multiplicador ganha também uma chave.
 export function fecharCorrida(c, resultado, aleatorio = Math.random) {
   let carteira = completarMissoes(c, aleatorio);
   const concluidas = carteira.missoes.filter((m) => (resultado[m.tipo] ?? 0) >= m.alvo);
   const premio = concluidas.reduce((t, m) => t + m.premio, 0);
+  const antes = multiplicador(carteira);
+  const depois = multiplicador({ feitas: carteira.feitas + concluidas.length });
+  const chavesGanhas = depois - antes;
   carteira = {
     ...carteira,
-    moedas: carteira.moedas + resultado.moedas + premio,
+    moedas: carteira.moedas + (resultado.moedasCarteira ?? resultado.moedas) + premio,
+    chaves: (carteira.chaves ?? 0) + chavesGanhas,
     cargas: Math.max(0, carteira.cargas - (resultado.cargasUsadas ?? 0)),
     cargasPatinete: Math.max(0, carteira.cargasPatinete - (resultado.cargasPatineteUsadas ?? 0)),
     arrancadas: Math.max(0, carteira.arrancadas - (resultado.arrancadas ?? 0)),
     feitas: carteira.feitas + concluidas.length,
     missoes: carteira.missoes.filter((m) => !concluidas.includes(m)),
   };
-  return { carteira: completarMissoes(carteira, aleatorio), concluidas, premio };
+  return { carteira: completarMissoes(carteira, aleatorio), concluidas, premio, multiplicador: { antes, depois }, chavesGanhas };
 }
 
 // ---------- Presente do dia ----------
@@ -242,6 +276,7 @@ export function mesclarCarteiras(a, b) {
     cargas: Math.max(x.cargas, y.cargas),
     arrancadas: Math.max(x.arrancadas, y.arrancadas),
     cargasPatinete: Math.max(x.cargasPatinete, y.cargasPatinete),
+    chaves: Math.max(x.chaves, y.chaves),
     skates: [...x.skates, ...y.skates],
     patinetes: [...x.patinetes, ...y.patinetes],
     estilos: [...x.estilos, ...y.estilos],

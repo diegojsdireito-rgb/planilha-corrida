@@ -5,9 +5,18 @@ import { criarMenina, criarMochilaJato, criarNave } from './3d/menina.js';
 import { texBrilho } from './3d/base.js';
 import { montarCenario, criarObstaculo } from './3d/cenarios.js';
 import { criarPerseguidor, quemPersegue } from './3d/perseguidores.js';
-import { LONGE } from './corrida.js';
+import { LONGE, tunelPerto, dentroDoTunel, natalAtivo } from './corrida.js';
 import { criarItem, temItem3D, recursosDosItens } from './3d/itens.js';
 import { criarMovel, recursosDosMoveis } from './3d/moveis.js';
+import { criarVagao3D, recursosDosVagoes } from './3d/vagoes.js';
+import { criarTunel, ALTURA_TUNEL } from './3d/tuneis.js';
+import { recursosDoNatal } from './3d/natal.js';
+
+// Natal: de 1º de dezembro a 6 de janeiro (?natal=1 ou ?natal=0 no endereço força, para testar)
+function natalAgora() {
+  const forca = new URLSearchParams(globalThis.location?.search ?? '').get('natal');
+  return forca === '1' ? true : forca === '0' ? false : natalAtivo(new Date());
+}
 
 let GEO_MOEDA; let MAT_MOEDA;
 
@@ -31,17 +40,10 @@ function prepararComuns() {
 }
 
 const suave = (x) => x * x * (3 - 2 * x);
-const COMUNS = () => new Set([GEO_MOEDA, ...MAT_MOEDA, ...recursosDosItens(), ...recursosDosMoveis(), texBrilho()]);
+const COMUNS = () => new Set([GEO_MOEDA, ...MAT_MOEDA, ...recursosDosItens(), ...recursosDosMoveis(), ...recursosDosVagoes(), ...recursosDoNatal(), texBrilho()]);
 
-function criarObjeto(o, tema) {
-  if (o.tipo === 'moeda') {
-    const g = new THREE.Group();
-    const m = new THREE.Mesh(GEO_MOEDA, MAT_MOEDA);
-    m.rotation.x = Math.PI / 2; m.castShadow = true;
-    g.add(m);
-    g.userData.gira = true;
-    return g;
-  }
+function criarObjeto(o, tema, natal) {
+  if (o.tipo === 'vagao') return criarVagao3D(o, tema, natal);
   if (o.tipo === 'maleta') {
     // a mochila a jato aparece em 3D na pista, girando e brilhando
     const g = new THREE.Group();
@@ -90,16 +92,17 @@ export function criarMundo(canvas) {
   prepararComuns();
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.NeutralToneMapping; // mantém as cores vivas
-  renderer.toneMappingExposure = 1.1;
+  renderer.toneMappingExposure = 1.16;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
   const cena = new THREE.Scene();
   cena.fog = new THREE.Fog(0xcfe9ff, 38, LONGE + 18);
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 220);
-  const hemi = new THREE.HemisphereLight(0xdff1ff, 0x7a8a6a, 1.15);
+  let fovBase = 62;
+  const hemi = new THREE.HemisphereLight(0xdff1ff, 0x7a8a6a, 1.2);
   cena.add(hemi);
-  const sol = new THREE.DirectionalLight(0xffffff, 1.9);
+  const sol = new THREE.DirectionalLight(0xfff8ec, 2.0);
   sol.castShadow = true;
   sol.shadow.mapSize.set(1024, 1024);
   Object.assign(sol.shadow.camera, { left: -7, right: 7, top: 22, bottom: -6, near: 1, far: 40 });
@@ -115,18 +118,30 @@ export function criarMundo(canvas) {
 
   const menina = criarMenina();
   cena.add(menina.raiz);
+  const natal = natalAgora();
+  // moedas: todas numa malha de instâncias (três chamadas de desenho para todas, em vez de três por moeda)
+  const MAX_MOEDAS = 320;
+  const moedas = new THREE.InstancedMesh(GEO_MOEDA, MAT_MOEDA, MAX_MOEDAS);
+  moedas.castShadow = true; moedas.frustumCulled = false; moedas.count = 0;
+  cena.add(moedas);
+  const molde = new THREE.Object3D();
+  const deitar = new THREE.Quaternion().setFromEuler(new THREE.Euler(Math.PI / 2, 0, 0));
+  const girar = new THREE.Quaternion(); const eixoY = new THREE.Vector3(0, 1, 0);
+  const neblinaBase = new THREE.Color(); const neblinaTunel = new THREE.Color(0x1d2233);
 
   let cenario = null; let temaAtual = null;
   let perseguidor = null; let perseguidorId = null; let perX = 0;
   const objetos = new Map();
   // câmera da corrida: bem atrás e acima dela, mirando longe na pista. A menina fica pequena, embaixo
   // na tela, e os obstáculos (e o aviso deles) aparecem com bastante antecedência.
-  const CAM = { atras: 3.95, alto: 3.95, miraY: 0.6, miraZ: 6.6 };
+  // (um pouco mais baixa e mais perto que antes, para dar mais sensação de velocidade, mirando um
+  // pouco mais longe para continuar vendo os obstáculos com antecedência)
+  const CAM = { atras: 3.75, alto: 3.7, miraY: 0.6, miraZ: 7.2 };
   // Na pista, a menina tem tamanho de criança (cerca de 1,2 m) perto das faixas, cercas e prédios;
   // quem a persegue diminui na mesma proporção. No saguão e na tela de fim ela aparece inteira, no tamanho normal.
   const ESCALA_MENINA = 0.74;
   const ESCALA_PERSEGUIDOR = 0.8 * 0.82;
-  let camX = 0; let camY = CAM.alto; let ultimoT = 0; let afastar = 0; let altoVoo = 0;
+  let camX = 0; let camY = CAM.alto; let ultimoT = 0; let afastar = 0; let altoVoo = 0; let chaoCam = 0;
 
   function limparObjetos() {
     const manter = COMUNS();
@@ -140,7 +155,7 @@ export function criarMundo(canvas) {
   function montado(id) {
     let m = montados.get(id);
     if (!m) {
-      const c = montarCenario(id);
+      const c = montarCenario(id, { natal });
       m = { cenario: c, ceu: ceuTextura(c.ceu) };
       montados.set(id, m);
     }
@@ -177,7 +192,7 @@ export function criarMundo(canvas) {
     if (montados.size > 3) {
       for (const [k, m] of montados) {
         if (montados.size <= 3) break;
-        if (k !== temaAtual && k !== id) { descartar(m.cenario.grupo); m.ceu.dispose(); montados.delete(k); }
+        if (k !== temaAtual && k !== id) { descartar(m.cenario.grupo, COMUNS()); if (m.tunel) descartar(m.tunel.grupo, COMUNS()); m.ceu.dispose(); montados.delete(k); }
       }
     }
   }
@@ -192,6 +207,7 @@ export function criarMundo(canvas) {
     cena.add(cenario.grupo);
     cena.background = m.ceu;
     cena.fog.color.setHex(cenario.neblina);
+    neblinaBase.setHex(cenario.neblina);
     hemi.color.setHex(cenario.hemi[0]);
     hemi.groundColor.setHex(cenario.hemi[1]);
   }
@@ -200,7 +216,8 @@ export function criarMundo(canvas) {
     renderer.setPixelRatio(Math.min(2, dpr));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
-    camera.fov = w / h < 0.7 ? 66 : 58;
+    fovBase = w / h < 0.7 ? 66 : 58;
+    camera.fov = fovBase;
     camera.updateProjectionMatrix();
   }
 
@@ -225,9 +242,14 @@ export function criarMundo(canvas) {
     const kc = captura === null ? 0 : suave(Math.min(1, captura / 0.8)); // vira para a tela aos poucos
     // na Lua o pulo parece mais flutuante: só no desenho ela sobe um tiquinho mais e desce devagar
     // (a física e as batidas continuam as mesmas da corrida)
-    const sv = tema === 'lua' && s.y > 0.05 && s.voo <= 0 ? { ...s, y: s.y * 1.12 + Math.sin(Math.min(1, s.y / 1.9) * Math.PI) * 0.06 } : s;
+    // em cima de um veículo, a pose usa a altura acima do teto (correndo, pulando...) e o corpo sobe junto
+    const ch = vitrine ? 0 : (s.chao ?? 0);
+    const yRel = s.y - ch;
+    const s0 = ch ? { ...s, y: yRel } : s;
+    const sv = tema === 'lua' && yRel > 0.05 && s.voo <= 0 ? { ...s0, y: yRel * 1.12 + Math.sin(Math.min(1, yRel / 1.9) * Math.PI) * 0.06 } : s0;
     menina.raiz.scale.setScalar(vitrine ? 1 : ESCALA_MENINA);
     menina.posar(sv, t, vitrine ?? (captura !== null ? 'capturada' : null));
+    menina.raiz.position.y += ch;
     if (vitrine) menina.raiz.rotation.set(0, Math.PI + (visual.palco === 'galeria' ? 0.12 + Math.sin(t * 0.7) * 0.3 : 0.28 + Math.sin(t * 0.4) * 0.05), 0);
     else if (captura !== null) menina.raiz.rotation.set(0, Math.PI * kc - 0.12 * kc, 0);
 
@@ -240,7 +262,7 @@ export function criarMundo(canvas) {
       const quadrupede = ['leao', 'panda', 'urso', 'raposa'].includes(perseguidorId);
       const alvoX = xDe(s.x) + (quadrupede ? 0.45 : 0.5); const alvoZ = quadrupede ? 0.5 : 0.18;
       const de = { x: perX + 0.18, z: -dp };
-      perseguidor.raiz.position.set(de.x + (alvoX - de.x) * kc, 0, de.z + (alvoZ - de.z) * kc);
+      perseguidor.raiz.position.set(de.x + (alvoX - de.x) * kc, ch * kc, de.z + (alvoZ - de.z) * kc);
       perseguidor.raiz.rotation.y = Math.PI * kc;
       perseguidor.raiz.scale.setScalar(ESCALA_PERSEGUIDOR);
       if (kc < 1) perseguidor.animar(t * 9); else perseguidor.segurar(t);
@@ -255,20 +277,46 @@ export function criarMundo(canvas) {
 
     for (const { t: tex, escala } of cenario.rolar) tex.offset.y = (dist / escala) % 1;
     for (const it of cenario.itens) it.mesh.position.z = ((it.z0 - INICIO - dist) % COMP_CENA + COMP_CENA) % COMP_CENA + INICIO;
+    for (const { mesh, passo } of cenario.periodicos ?? []) mesh.position.z = -(((dist % passo) + passo) % passo);
     cenario.atualizar(t, dt, s.vel ?? 0);
 
+    // túnel: aparece quando está perto, e lá dentro a luz do dia diminui um pouco (as luzinhas acendem)
+    const tun = vitrine ? null : tunelPerto(dist);
+    const mont = montados.get(temaAtual);
+    if (tun && mont) {
+      mont.tunel ??= criarTunel(temaAtual, tun.comp);
+      if (!mont.tunel.grupo.parent) cena.add(mont.tunel.grupo);
+      mont.tunel.grupo.position.z = tun.z;
+    }
+    for (const m of montados.values()) if (m.tunel?.grupo.parent && (!tun || m !== mont)) cena.remove(m.tunel.grupo);
+    const escuro = vitrine ? 0 : dentroDoTunel(dist);
+    hemi.intensity = 1.2 * (1 - 0.35 * escuro);
+    sol.intensity = 2.0 * (1 - 0.55 * escuro);
+    cena.fog.color.copy(neblinaBase).lerp(neblinaTunel, 0.4 * escuro);
+
     const vistos = new Set();
+    let nm = 0;
     for (const o of s.objetos) {
       if (o.pego || o.quebrado || o.z > LONGE + 2) continue;
       if (captura !== null && kc > 0.5 && o.z < 4) continue; // na cena da captura, nada na frente deles
+      if (o.tipo === 'moeda') {
+        if (nm >= MAX_MOEDAS) continue;
+        molde.position.set(xDe(o.faixa), o.h ?? 0, o.z);
+        molde.quaternion.setFromAxisAngle(eixoY, t * 2 + o.z * 0.3).multiply(deitar);
+        molde.updateMatrix();
+        moedas.setMatrixAt(nm++, molde.matrix);
+        continue;
+      }
       let m = objetos.get(o);
-      if (!m) { m = criarObjeto(o, tema); objetos.set(o, m); cena.add(m); }
+      if (!m) { m = criarObjeto(o, tema, natal); objetos.set(o, m); cena.add(m); }
       vistos.add(o);
       m.position.set(xDe(o.faixa), o.movel ? 0 : o.h ?? 0, o.z);
       m.userData.animar?.(o, t);
       if (m.userData.gira) m.rotation.y = t * 2 + o.z * 0.3;
       if (m.userData.flutua) m.position.y = (o.h ?? 0.7) + Math.sin(t * 4 + o.z) * 0.08;
     }
+    moedas.count = nm;
+    moedas.instanceMatrix.needsUpdate = true;
     const manter = COMUNS();
     for (const [o, m] of objetos) {
       if (vistos.has(o)) continue;
@@ -281,11 +329,12 @@ export function criarMundo(canvas) {
     if (captura !== null && !vitrine) {
       // a câmera desce e chega perto, com os dois no meio da tela
       const cx = px + 0.22; const k2 = kc;
-      camera.position.set(camX + (cx - camX) * k2, camY + (1.2 - camY) * k2, -CAM.atras + (CAM.atras - 2.4) * k2);
-      camera.lookAt((px * 0.85) + (cx - px * 0.85) * k2, (CAM.miraY + s.y * 0.6) + (0.82 - CAM.miraY - s.y * 0.6) * k2, CAM.miraZ - CAM.miraZ * k2);
+      camera.position.set(camX + (cx - camX) * k2, camY + (1.2 + ch - camY) * k2, -CAM.atras + (CAM.atras - 2.4) * k2);
+      camera.lookAt((px * 0.85) + (cx - px * 0.85) * k2, (CAM.miraY + s.y * 0.6) + (0.82 + ch - CAM.miraY - s.y * 0.6) * k2, CAM.miraZ - CAM.miraZ * k2);
     } else if (vitrine) {
       // de frente para ela; olhando um pouco para a direita da tela (−x), ela fica à esquerda
       camX = px - 0.62; camY = 2.35;
+      if (camera.fov !== fovBase) { camera.fov = fovBase; camera.updateProjectionMatrix(); }
       if (visual.palco === 'galeria') {
         // galeria de personagens: de corpo inteiro, no meio, na metade de cima da tela
         camera.position.set(px, 1.1, -3.9);
@@ -301,10 +350,17 @@ export function criarMundo(canvas) {
       // voando de mochila ou de capa: a câmera sobe acima dela e se afasta, e mira longe na pista.
       // Assim a menina fica embaixo na tela, menor, e dá para ver as moedas que vêm pela frente.
       altoVoo += ((s.voo > 0 && s.vooTipo !== 'nave' ? 1 : 0) - altoVoo) * 0.06;
-      const alvoY = (CAM.alto + Math.max(0, s.y - 0.4) * 0.8) * (1 - altoVoo) + (s.y + 2.7) * altoVoo;
+      // em cima dos veículos a câmera sobe junto, devagar (chaoCam segue o chão dela, suavizado)
+      chaoCam += ((s.voo > 0 ? 0 : ch) - chaoCam) * 0.08;
+      const yAcima = s.y - chaoCam;
+      const alvoY = (CAM.alto + chaoCam * 0.85 + Math.max(0, yAcima - 0.4) * 0.8) * (1 - altoVoo) + (s.y + 2.7) * altoVoo;
       camY += (alvoY + afastar * 0.9 - camY) * 0.1;
+      if (escuro > 0) camY = Math.min(camY, ALTURA_TUNEL - 1.1); // não atravessa o teto do túnel
       camera.position.set(camX, camY, -CAM.atras - afastar * 1.6 - altoVoo * 1.2);
-      camera.lookAt(px * 0.85, (CAM.miraY + s.y * 0.6) * (1 - altoVoo) + (s.y - 0.35) * altoVoo, CAM.miraZ + altoVoo * 8);
+      camera.lookAt(px * 0.85, (CAM.miraY + chaoCam * 0.9 + yAcima * 0.6) * (1 - altoVoo) + (s.y - 0.35) * altoVoo, CAM.miraZ + altoVoo * 8);
+      // sensação de velocidade: o campo de visão abre um pouquinho quando ela está bem rápida
+      const fov = fovBase + Math.min(5, Math.max(0, ((s.vel ?? 0) - 16) * 0.2));
+      if (Math.abs(fov - camera.fov) > 0.05) { camera.fov += (fov - camera.fov) * 0.1; camera.updateProjectionMatrix(); }
     }
     sol.position.set(px - 4, 9, -2);
     sol.target.position.set(px, 0, 6);
@@ -318,14 +374,17 @@ export function criarMundo(canvas) {
 
   function destruir() {
     limparObjetos();
-    for (const m of montados.values()) { descartar(m.cenario.grupo); m.ceu.dispose(); }
+    for (const m of montados.values()) { descartar(m.cenario.grupo); if (m.tunel) descartar(m.tunel.grupo); m.ceu.dispose(); }
+    moedas.dispose();
     montados.clear();
     if (perseguidor) descartar(perseguidor.raiz);
     renderer.dispose();
     renderer.forceContextLoss?.();
   }
 
-  return { redimensionar, desenhar, destruir, preparar };
+  // só para medir o desempenho (?demo): chamadas de desenho e triângulos do último quadro
+  const info = () => ({ chamadas: renderer.info.render.calls, triangulos: renderer.info.render.triangles, geometrias: renderer.info.memory.geometries, texturas: renderer.info.memory.textures });
+  return { redimensionar, desenhar, destruir, preparar, info };
 }
 
 export { LISTA as CENARIOS } from './3d/cenarios.js';

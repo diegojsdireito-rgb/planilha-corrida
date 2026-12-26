@@ -4,6 +4,7 @@
 // (o de pular, o de deslizar por baixo e o comprido, de trocar de faixa).
 import { THREE, FAIXA, LARG_RUA, CALCADA, COMP_CENA, INICIO, textura, ruido, toonFixo as toon, sombrear } from './base.js';
 import { CHAO_NOVOS, enfeitarNovo, obstaculoNovo } from './cenarios-novos.js';
+import { enfeitarNatal } from './natal.js';
 
 export const LISTA = [
   { id: 'cidade', nome: 'Cidade', icone: '🏙️' },
@@ -232,11 +233,13 @@ export function montanha(x, z, alt, cor, topoNeve) {
 
 // ---------- Monta o cenário ----------
 // Devolve um grupo com tudo, a lista de enfeites que se repetem e as texturas que correm com a distância.
-export function montarCenario(id) {
+// opcoes.natal: põe a decoração de Natal (luzinhas, árvores, neve caindo...).
+export function montarCenario(id, opcoes = {}) {
   const c = CHAO[id] ?? CHAO_NOVOS[id] ?? CHAO.cidade;
   const grupo = new THREE.Group();
   const itens = [];
   const rolar = [];
+  const periodicos = []; // peças que se repetem a cada "passo" metros e andam com a distância
   const add = (mesh, z0) => { grupo.add(mesh); itens.push({ mesh, z0 }); };
   const chaoTex = (desenho, rx, ry, escala) => {
     const t = textura(256, 512, desenho, true); t.repeat.set(rx, ry); rolar.push({ t, escala }); return t;
@@ -329,7 +332,12 @@ export function montarCenario(id) {
       p.needsUpdate = true;
     };
   }
-  return { grupo, itens, rolar, atualizar, ceu: c.ceu, neblina: c.neblina, hemi: c.hemi };
+  if (opcoes.natal) {
+    const doCenario = atualizar;
+    const doNatal = enfeitarNatal(id, { grupo, add, periodicos });
+    atualizar = (t, dt, vel) => { doCenario(t, dt, vel); doNatal(t, dt, vel); };
+  }
+  return { grupo, itens, rolar, periodicos, atualizar, ceu: c.ceu, neblina: c.neblina, hemi: c.hemi };
 }
 
 // ---------- Obstáculos de cada cenário ----------

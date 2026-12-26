@@ -83,3 +83,49 @@ export function descartar(obj, manter = new Set()) {
     }
   });
 }
+
+// Junta várias peças numa geometria só, com a cor de cada peça nos vértices: o veículo, o túnel ou a
+// árvore de Natal inteiros viram uma única chamada de desenho (bom para o celular).
+// partes: [{ g: geometria, c: cor, p: [x, y, z], r: [x, y, z], s: [x, y, z] }]. As geometrias de
+// entrada são liberadas depois.
+export function fundir(partes) {
+  const pos = []; const nor = []; const cor = [];
+  const m = new THREE.Matrix4(); const q = new THREE.Quaternion(); const e = new THREE.Euler();
+  const v = new THREE.Vector3(); const sc = new THREE.Vector3(); const c = new THREE.Color();
+  for (const pt of partes) {
+    const base = pt.g.index ? pt.g.toNonIndexed() : pt.g.clone();
+    e.set(...(pt.r ?? [0, 0, 0])); q.setFromEuler(e);
+    m.compose(v.set(...(pt.p ?? [0, 0, 0])), q, sc.set(...(pt.s ?? [1, 1, 1])));
+    base.applyMatrix4(m);
+    if (!base.attributes.normal) base.computeVertexNormals();
+    const P = base.attributes.position; const N = base.attributes.normal;
+    c.setHex(pt.c);
+    for (let k = 0; k < P.count; k++) {
+      pos.push(P.getX(k), P.getY(k), P.getZ(k));
+      nor.push(N.getX(k), N.getY(k), N.getZ(k));
+      cor.push(c.r, c.g, c.b);
+    }
+    base.dispose(); pt.g.dispose();
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(cor, 3));
+  g.computeBoundingSphere();
+  return g;
+}
+
+// Atalhos para as peças de fundir().
+export const pBox = (w, h, d, c, p, r, s) => ({ g: new THREE.BoxGeometry(w, h, d), c, p, r, s });
+export const pCil = (r1, r2, h, c, p, r, seg = 12, s) => ({ g: new THREE.CylinderGeometry(r1, r2, h, seg), c, p, r, s });
+export const pBola = (raio, c, p, s, seg = 10) => ({ g: new THREE.SphereGeometry(raio, seg, Math.max(6, Math.round(seg * 0.7))), c, p, s });
+export const pCone = (raio, h, c, p, r, seg = 10, s) => ({ g: new THREE.ConeGeometry(raio, h, seg), c, p, r, s });
+export const pAnel = (raio, tubo, c, p, r, arco = Math.PI * 2, s) => ({ g: new THREE.TorusGeometry(raio, tubo, 6, 18, arco), c, p, r, s });
+// material de cores nos vértices: um só para todas as peças fundidas
+export const matVertices = () => toonFixo(0xffffff, { vertexColors: true });
+const BRILHA = new Map();
+export function matLuzes() {
+  let m = BRILHA.get('luzes');
+  if (!m) { m = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false }); m.userData.compartilhado = true; BRILHA.set('luzes', m); }
+  return m;
+}
