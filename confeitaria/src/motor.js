@@ -89,7 +89,8 @@ export function consumo(db, itens) {
   return r;
 }
 
-const aProduzir = (db) => db.pedidos.filter((p) => p.status === 'aberto');
+// Pedidos por fazer e a produção programada para vender (`planos`), que tem a mesma forma de um pedido, sem cliente nem entrega.
+export const aProduzir = (db) => [...db.pedidos.filter((p) => p.status === 'aberto'), ...(db.planos || [])];
 const soma = (alvo, mais) => { for (const k in mais) alvo[k] = limpa((alvo[k] || 0) + mais[k]); };
 
 // O que falta para produzir tudo até `ate`. Pedidos produzidos antes de `de` usam o estoque primeiro.
@@ -159,9 +160,117 @@ export function reabrir(db, id) {
   // Se parte do histórico já virou saldo, a devolução entra depois dele.
   for (const m of db.movs.filter((x) => x.pedido === id && saldoAte(db, x.insumo) >= x.data)) db.movs.push({ id: novoId(), data: saldoAte(db, m.insumo), insumo: m.insumo, qtd: -m.qtd, tipo: 'contagem' });
   db.movs = db.movs.filter((m) => m.pedido !== id);
+  devolverProntos(db, id);
   p.status = 'aberto';
+  delete p.pronto;
   delete p.produzidoEm; delete p.entregueEm;
   for (const it of [...p.itens, ...(p.extras || [])]) delete it.custo;
+}
+
+// ---------- Pronta entrega ----------
+// O que já está feito e ainda não tem dono. `prontos` guarda as entradas e saídas: feito, venda, perda, contagem e saldo (resumo do histórico apagado).
+// Devolve, por produto, a quantidade, o custo médio de cada um e o que resta de cada produção. Sai primeiro o que vence primeiro.
+const PARTES = ['ingredientes', 'tempo', 'fixos'];
+export function estoqueProntos(db) {
+  const r = {}, l = (db.prontos || []).map((m, n) => [m, n]).sort((a, b) => a[0].data.localeCompare(b[0].data) || a[1] - b[1]);
+  for (const [m] of l) {
+    const e = r[m.produto] ||= { qtd: 0, custo: null, lotes: [] };
+    if (m.tipo === 'saldo') Object.assign(e, { qtd: 0, custo: null, lotes: [] });
+    if (m.qtd > 0) {
+      if (m.custo) {
+        const q = Math.max(0, e.qtd), c = e.custo || m.custo;
+        e.custo = { ...Object.fromEntries(PARTES.map((k) => [k, (q * c[k] + m.qtd * m.custo[k]) / (q + m.qtd)])), ...(((q && c.falta) || m.custo.falta) && { falta: true }) };
+      }
+      e.lotes.push({ qtd: m.qtd, data: m.feitoEm || m.data, vence: m.vence || '' });
+    } else {
+      let sai = -m.qtd;
+      e.lotes.sort((a, b) => (a.vence || '9').localeCompare(b.vence || '9') || a.data.localeCompare(b.data));
+      for (const x of e.lotes) { const q = Math.min(x.qtd, sai); x.qtd = limpa(x.qtd - q); sai = limpa(sai - q); }
+      e.lotes = e.lotes.filter((x) => x.qtd > 1e-6);
+    }
+    e.qtd = limpa(e.qtd + m.qtd);
+  }
+  for (const e of Object.values(r)) { // venda anotada com data anterior à produção
+    let sobra = limpa(e.lotes.reduce((s, x) => s + x.qtd, 0) - Math.max(0, e.qtd));
+    for (const x of e.lotes) { const q = Math.min(x.qtd, Math.max(0, sobra)); x.qtd = limpa(x.qtd - q); sobra = limpa(sobra - q); }
+    e.lotes = e.lotes.filter((x) => x.qtd > 1e-6);
+  }
+  for (const e of Object.values(r)) e.lotes.sort((a, b) => (a.vence || '9').localeCompare(b.vence || '9') || a.data.localeCompare(b.data));
+  return r;
+}
+// Registra o que foi feito para vender: entra nos prontos e, se `tirar`, os ingredientes saem do estoque. Devolve o código da produção.
+export function fazerPronto(db, { itens, dia, vale, tirar = true, plano = null }) {
+  const id = novoId(), gasto = consumo(db, itens), est = estoque(db), novos = [];
+  for (const it of itens) {
+    const p = porId(db.produtos, it.produto), c = custoProduto(db, p, it.qtd + juntos(db, dia, it.produto, plano), est);
+    novos.push({ id: novoId(), fornada: id, data: dia, produto: it.produto, qtd: it.qtd, tipo: 'feito', ...(vale > 0 && { vence: somaDias(dia, vale) }),
+      custo: { ingredientes: c.ingredientes, tempo: c.tempo, fixos: c.fixos + c.forno, ...((c.semPreco.length || c.semForno.length || !p.receita.length) && { falta: true }) } });
+  }
+  db.prontos.push(...novos);
+  if (tirar) for (const k in gasto) db.movs.push({ id: novoId(), data: dia, insumo: k, qtd: -gasto[k], tipo: 'producao', fornada: id });
+  db.planos = db.planos.filter((p) => p.id !== plano);
+  return id;
+}
+// A produção programada na agenda foi feita.
+export function fazerPlano(db, id, dia) {
+  const p = porId(db.planos, id);
+  return p ? fazerPronto(db, { itens: p.itens, dia, vale: p.vale, plano: id }) : false;
+}
+const faltaPronto = (db, itens) => { const e = estoqueProntos(db), q = {}; for (const i of itens) q[i.produto] = (q[i.produto] || 0) + i.qtd; return Object.keys(q).filter((k) => q[k] > (e[k]?.qtd || 0) + 1e-6); };
+export const temPronto = (db, itens) => itens.length > 0 && !faltaPronto(db, itens).length;
+function sairPronto(db, p, dia) {
+  const e = estoqueProntos(db);
+  for (const it of p.itens) {
+    it.custo = { ...(e[it.produto].custo || { ingredientes: 0, tempo: 0, fixos: 0, falta: true }) };
+    db.prontos.push({ id: novoId(), data: dia, produto: it.produto, qtd: -it.qtd, tipo: 'venda', pedido: p.id });
+  }
+  p.pronto = true;
+}
+// Venda do dia a dia: já nasce entregue. Sem `forma`, fica a receber.
+export function venderPronto(db, { itens, dia, hora, cliente = null, forma = '' }) {
+  if (!temPronto(db, itens)) return null;
+  const p = { id: novoId(), balcao: true, feitoEm: dia, ...(cliente && { clienteId: cliente.id }), cliente: cliente?.nome || '', fone: cliente?.fone || '', entrega: `${dia}T${hora}`, produzir: dia, horaProduzir: '', itens, extras: [], obs: '', status: 'entregue', produzidoEm: dia, entregueEm: dia, pagamentos: [] };
+  if (forma) p.pagamentos.push({ data: dia, valor: totalPedido(p), forma });
+  sairPronto(db, p, dia);
+  db.pedidos.push(p);
+  return p.id;
+}
+// Encomenda atendida com o que já está pronto: só a embalagem própria do pedido sai do estoque.
+export function usarPronto(db, id, dia) {
+  const p = porId(db.pedidos, id);
+  if (!p || p.status !== 'aberto' || !temPronto(db, p.itens)) return false;
+  const est = estoque(db);
+  for (const x of p.extras || []) { x.custo = est[x.insumo]?.custo || 0; db.movs.push({ id: novoId(), data: dia, insumo: x.insumo, qtd: -x.qtd, tipo: 'producao', pedido: id }); }
+  sairPronto(db, p, dia);
+  p.status = 'produzido'; p.produzidoEm = dia;
+  return true;
+}
+const saldoPronto = (db, produto) => (db.prontos || []).filter((m) => m.tipo === 'saldo' && m.produto === produto).reduce((a, m) => (m.data > a ? m.data : a), '');
+function devolverProntos(db, id) {
+  const l = (db.prontos || []).filter((m) => m.pedido === id);
+  for (const m of l) { const d = saldoPronto(db, m.produto); if (d >= m.data) db.prontos.push({ id: novoId(), data: d, produto: m.produto, qtd: -m.qtd, tipo: 'contagem' }); }
+  if (l.length) db.prontos = db.prontos.filter((m) => m.pedido !== id);
+}
+// Último dia já resumido na limpeza: data igual ou anterior a ele não entraria na conta.
+export const cortePronto = (db, itens) => [...itens.map((i) => saldoPronto(db, i.produto)), ...Object.keys(consumo(db, itens)).map((k) => saldoAte(db, k))].reduce((a, d) => (d > a ? d : a), '');
+export function cancelarVenda(db, id) { devolverProntos(db, id); db.pedidos = db.pedidos.filter((p) => p.id !== id); }
+// Desfaz uma produção registrada por engano. Recusa se parte dela já saiu.
+export function desfazerPronto(db, fornada) {
+  const l = db.prontos.filter((m) => m.fornada === fornada), e = estoqueProntos(db), q = {};
+  for (const m of l) q[m.produto] = (q[m.produto] || 0) + m.qtd;
+  if (!l.length || Object.keys(q).some((k) => q[k] > e[k].qtd + 1e-6)) return false;
+  for (const m of db.movs.filter((x) => x.fornada === fornada && saldoAte(db, x.insumo) >= x.data)) db.movs.push({ id: novoId(), data: saldoAte(db, m.insumo), insumo: m.insumo, qtd: -m.qtd, tipo: 'contagem' });
+  db.movs = db.movs.filter((m) => m.fornada !== fornada);
+  db.prontos = db.prontos.filter((m) => m.fornada !== fornada);
+  return true;
+}
+// Perda ou contagem de um produto pronto.
+export function acertarPronto(db, produto, tipo, qtd, dia) {
+  const e = estoqueProntos(db)[produto] || { qtd: 0, custo: null };
+  if (tipo === 'perda' && qtd > e.qtd + 1e-6) return false;
+  const q = limpa(tipo === 'perda' ? -qtd : qtd - e.qtd);
+  if (q) db.prontos.push({ id: novoId(), data: dia, produto, qtd: q, tipo, ...(tipo === 'perda' && { valor: qtd * (e.custo?.ingredientes || 0) }) });
+  return true;
 }
 
 // ---------- Preço ----------
@@ -201,7 +310,7 @@ export function ligado(p, qtd) {
 }
 
 // Quanto desse produto será feito no mesmo dia, somando os pedidos: é o que divide o tempo das levas.
-export const juntos = (db, dia, produto, menos = null) => db.pedidos.filter((p) => p.produzir === dia && p.id !== menos).flatMap((p) => p.itens).filter((i) => i.produto === produto).reduce((s, i) => s + i.qtd, 0);
+export const juntos = (db, dia, produto, menos = null) => [...db.pedidos.filter((p) => !p.pronto), ...(db.planos || [])].filter((p) => p.produzir === dia && p.id !== menos).flatMap((p) => p.itens).filter((i) => i.produto === produto).reduce((s, i) => s + i.qtd, 0);
 
 // Custo de cada unidade quando se fazem `qtd` de uma vez. Sem dizer, vale uma receita.
 export function custoProduto(db, p, qtd = p.rende, est = estoque(db)) {
@@ -241,6 +350,9 @@ export function financeiro(db, mes) {
   r.produtos = Object.values(mapa).map((x) => ({ ...x, lucro: x.vendas - x.custo })).sort((a, b) => b.lucro - a.lucro);
   const movs = db.movs.filter((m) => no(m.data));
   r.perdas = movs.filter((m) => m.tipo === 'perda').reduce((s, m) => s - m.qtd * (m.custo || 0), 0);
+  r.perdas += (db.prontos || []).filter((m) => m.tipo === 'perda' && no(m.data)).reduce((s, m) => s + (m.valor || 0), 0); // o que estragou depois de pronto
+  r.balcao = entregues.filter((p) => p.balcao).length;
+  r.vendasBalcao = entregues.filter((p) => p.balcao).reduce((s, p) => s + totalPedido(p), 0);
   r.mensais = somaCustos(db, 'mensal', mes);
   r.avulsos = somaCustos(db, 'avulso', mes);
   r.sobra = r.vendas - r.ingredientes - r.perdas - r.mensais - r.avulsos;
@@ -271,8 +383,9 @@ const quemComprou = (p) => p.clienteId || (p.cliente?.trim() ? `n:${chave(p.clie
 export function relatorio(db, mes) {
   const f = financeiro(db, mes), no = (d) => (d || '').slice(0, 7) === mes;
   const entregues = db.pedidos.filter((p) => p.status === 'entregue' && no(p.entregueEm)).sort((a, b) => a.entregueEm.localeCompare(b.entregueEm) || a.entrega.localeCompare(b.entrega));
-  const produzidos = db.pedidos.filter((p) => p.status !== 'aberto' && no(p.produzidoEm)), prod = {};
+  const produzidos = db.pedidos.filter((p) => p.status !== 'aberto' && !p.pronto && no(p.produzidoEm)), prod = {};
   for (const i of produzidos.flatMap((p) => p.itens)) prod[i.produto] = limpa((prod[i.produto] || 0) + i.qtd);
+  for (const m of db.prontos || []) if (m.tipo === 'feito' && no(m.data)) prod[m.produto] = limpa((prod[m.produto] || 0) + m.qtd);
   const primeiro = {};
   for (const p of db.pedidos) { const k = quemComprou(p); if (p.status === 'entregue' && k && (!primeiro[k] || p.entregueEm < primeiro[k])) primeiro[k] = p.entregueEm; }
   const cli = [...new Set(entregues.map(quemComprou).filter(Boolean))];
@@ -283,8 +396,8 @@ export function relatorio(db, mes) {
 }
 // Linhas do relatório: nome, campo, se é dinheiro e se aumentar é bom (1) ou ruim (-1).
 export const LINHAS = [
-  ['Pedidos', [['Pedidos feitos', 'feitos', 0, 1], ['Pedidos produzidos', 'produzidos', 0, 1], ['Pedidos entregues', 'pedidos', 0, 1], ['Clientes atendidos', 'clientes', 0, 1], ['Clientes novos', 'novos', 0, 1]]],
-  ['Resultado das entregas', [['Faturou', 'vendas', 1, 1], ['Valor médio por pedido', 'medio', 1, 1], ['Ingredientes e embalagens usados', 'ingredientes', 1, -1], ['Perdas', 'perdas', 1, -1], ['Contas e gastos', 'contas', 1, -1], ['Sobrou para você', 'sobra', 1, 1], ['Valor do seu tempo', 'tempo', 1, 0], ['Lucro depois de pagar seu tempo', 'lucro', 1, 1]]],
+  ['Pedidos', [['Pedidos feitos', 'feitos', 0, 1], ['Pedidos produzidos', 'produzidos', 0, 1], ['Pedidos entregues', 'pedidos', 0, 1], ['Vendas de pronta entrega, entre eles', 'balcao', 0, 1], ['Clientes atendidos', 'clientes', 0, 1], ['Clientes novos', 'novos', 0, 1]]],
+  ['Resultado das entregas', [['Faturou', 'vendas', 1, 1], ['Só com pronta entrega', 'vendasBalcao', 1, 1], ['Valor médio por pedido', 'medio', 1, 1], ['Ingredientes e embalagens usados', 'ingredientes', 1, -1], ['Perdas', 'perdas', 1, -1], ['Contas e gastos', 'contas', 1, -1], ['Sobrou para você', 'sobra', 1, 1], ['Valor do seu tempo', 'tempo', 1, 0], ['Lucro depois de pagar seu tempo', 'lucro', 1, 1]]],
   ['Dinheiro no caixa', [['Recebeu dos clientes', 'entrou', 1, 1], ['Pagou em compras', 'compras', 1, -1], ['Pagou em contas e gastos', 'contas', 1, -1], ['Saldo do mês', 'caixa', 1, 1]]],
 ];
 // ---------- Números dos gráficos ----------
@@ -295,7 +408,7 @@ export function partesMes(db, mes, med) {
   const no = (d) => (d || '').slice(0, 7) === mes, m = {}, soma = (id, nome, v) => { (m[id] ||= { id, nome, v: 0 }).v += v; };
   if (med === 'custos') { const f = financeiro(db, mes); soma('ing', 'Ingredientes e embalagens', f.ingredientes); soma('contas', 'Contas e gastos', f.mensais + f.avulsos); soma('tempo', 'Seu tempo', f.tempo); soma('perdas', 'Perdas', f.perdas); }
   if (med === 'vendas' || med === 'lucro') for (const x of financeiro(db, mes).produtos) soma(x.produto, porId(db.produtos, x.produto)?.nome || 'Produto', x[med]);
-  if (med === 'clientes') for (const p of db.pedidos) if (p.status === 'entregue' && no(p.entregueEm)) soma(quemComprou(p) || 'sem', porId(db.clientes, p.clienteId)?.nome || p.cliente || 'Sem nome', totalPedido(p));
+  if (med === 'clientes') for (const p of db.pedidos) if (p.status === 'entregue' && no(p.entregueEm)) soma(quemComprou(p) || 'sem', porId(db.clientes, p.clienteId)?.nome || p.cliente || (p.balcao ? 'Pronta entrega' : 'Sem nome'), totalPedido(p));
   if (med === 'contas') for (const c of db.custos) if (valeNoMes(c, mes)) soma(chave(c.nome), c.nome, c.valor);
   if (med === 'formas') for (const x of db.pedidos.flatMap((p) => p.pagamentos)) if (no(x.data)) soma(x.forma || 'sem', FORMAS[x.forma] || 'Não informada', x.valor);
   if (med === 'compras') for (const x of db.movs) if (x.tipo === 'compra' && no(x.data)) soma(x.insumo, porId(db.insumos, x.insumo)?.nome || 'Item', x.qtd * x.preco);
@@ -337,7 +450,7 @@ export function evolucao(db, meses) {
 
 // Meses com algum movimento, do atual para trás.
 export function mesesComDados(db, hoje) {
-  const d = [...db.pedidos.flatMap((p) => [feitoEm(p), p.entregueEm, ...p.pagamentos.map((x) => x.data)]), ...db.movs.map((m) => m.data), ...db.custos.map((c) => c.desde || c.data)].filter(Boolean).map((x) => x.slice(0, 7)).sort()[0] || hoje.slice(0, 7), l = [];
+  const d = [...db.pedidos.flatMap((p) => [feitoEm(p), p.entregueEm, ...p.pagamentos.map((x) => x.data)]), ...db.movs.map((m) => m.data), ...(db.prontos || []).map((m) => m.data), ...db.custos.map((c) => c.desde || c.data)].filter(Boolean).map((x) => x.slice(0, 7)).sort()[0] || hoje.slice(0, 7), l = [];
   for (let [a, m] = hoje.split('-').map(Number), x; (x = `${a}-${pad(m)}`) >= d && l.length < 120;) { l.push(x); if (!--m) { m = 12; a--; } }
   return l.length ? l : [hoje.slice(0, 7)];
 }
@@ -372,9 +485,9 @@ export function agenda(db, de, ate) {
   const dentro = (d) => d >= de && d <= ate;
   for (const p of db.pedidos) {
     const e = p.entrega.slice(0, 10);
-    if (dentro(e)) dia(e).entregar.push(p);
-    if (p.status === 'aberto' && dentro(p.produzir)) { const x = dia(p.produzir); x.produzir.push(p); }
+    if (!p.balcao && dentro(e)) dia(e).entregar.push(p);
   }
+  for (const p of aProduzir(db)) if (dentro(p.produzir)) dia(p.produzir).produzir.push(p);
   for (const t of db.tarefas) if (dentro(t.data)) dia(t.data).tarefas.push(t);
   for (const d of Object.values(dias)) {
     d.minutos = minutosDe(db, d.produzir.flatMap((p) => p.itens)); // pedidos do mesmo dia dividem as levas
@@ -433,7 +546,7 @@ export const contatoDe = (db, p) => { const c = porId(db.clientes, p.clienteId);
 export function excluirCliente(db, id, tudo) {
   const pago = (p) => p.status === 'entregue' && recebido(p) >= totalPedido(p) - 0.005, saem = new Set(tudo ? db.pedidos.filter((p) => p.clienteId === id && pago(p)).map((p) => p.id) : []);
   db.pedidos = db.pedidos.filter((p) => !saem.has(p.id));
-  for (const m of db.movs) if (saem.has(m.pedido)) delete m.pedido; // o ingrediente foi gasto de verdade: o estoque não muda
+  for (const m of [...db.movs, ...(db.prontos || [])]) if (saem.has(m.pedido)) delete m.pedido; // o ingrediente foi gasto de verdade: o estoque não muda
   for (const p of db.pedidos) if (p.clienteId === id) { delete p.clienteId; p.semCadastro = true; if (p.status === 'entregue') p.fone = ''; }
   db.clientes = db.clientes.filter((c) => c.id !== id);
 }
@@ -456,7 +569,7 @@ export const copiaTexto = (db) => JSON.stringify({ app: APP_ID, criadoEm: new Da
 const letras = (x) => JSON.stringify(x ?? '').length;
 // Quanto cada parte ocupa, em caracteres.
 export function tamanhos(db) {
-  const fotos = db.produtos.reduce((s, p) => s + (p.foto || '').length, 0) + (db.marca.logo || '').length, pedidos = letras(db.pedidos), movs = letras(db.movs), total = letras(db);
+  const fotos = db.produtos.reduce((s, p) => s + (p.foto || '').length, 0) + (db.marca.logo || '').length, pedidos = letras(db.pedidos), movs = letras(db.movs) + letras(db.prontos || []), total = letras(db);
   return { total, fotos, pedidos, movs, resto: total - fotos - pedidos - movs };
 }
 // Até que dia o histórico deste item já virou saldo.
@@ -465,22 +578,25 @@ export const saldoAte = (db, insumo) => db.movs.filter((m) => m.tipo === 'saldo'
 export function aLimpar(db, de, ate, o) {
   const no = (d) => !!d && d.slice(0, 10) >= de && d.slice(0, 10) <= ate;
   const entregues = o.pedidos ? db.pedidos.filter((p) => p.status === 'entregue' && no(p.entregueEm)) : [], pedidos = entregues.filter((p) => recebido(p) >= totalPedido(p) - 0.005), saem = new Set(pedidos.map((p) => p.id)), ficam = new Set(db.pedidos.map((p) => p.id).filter((id) => !saem.has(id)));
-  const r = { pedidos, devendo: entregues.length - pedidos.length, movs: o.estoque ? db.movs.filter((m) => no(m.data) && !ficam.has(m.pedido)) : [], tarefas: o.tarefas ? db.tarefas.filter((t) => t.feita && no(t.data)) : [], custos: o.gastos ? db.custos.filter((c) => c.tipo === 'avulso' && no(c.data)) : [] };
-  return { ...r, letras: [...r.pedidos, ...r.movs, ...r.tarefas, ...r.custos].reduce((s, x) => s + letras(x) + 1, 0) };
+  const r = { pedidos, devendo: entregues.length - pedidos.length, movs: o.estoque ? db.movs.filter((m) => no(m.data) && !ficam.has(m.pedido)) : [], prontos: o.estoque ? (db.prontos || []).filter((m) => no(m.data) && !ficam.has(m.pedido)) : [], tarefas: o.tarefas ? db.tarefas.filter((t) => t.feita && no(t.data)) : [], custos: o.gastos ? db.custos.filter((c) => c.tipo === 'avulso' && no(c.data)) : [] };
+  return { ...r, letras: [...r.pedidos, ...r.movs, ...r.prontos, ...r.tarefas, ...r.custos].reduce((s, x) => s + letras(x) + 1, 0) };
 }
 // Apaga e deixa um saldo por item no último dia, para o estoque e o preço médio continuarem iguais.
 export function limpar(db, de, ate, o) {
-  const l = aLimpar(db, de, ate, o), fora = new Set([...l.pedidos, ...l.movs, ...l.tarefas, ...l.custos]), antes = db.movs.filter((m) => m.data <= ate), est = estoque({ insumos: db.insumos.map((i) => ({ id: i.id })), movs: antes });
+  const l = aLimpar(db, de, ate, o), fora = new Set([...l.pedidos, ...l.movs, ...l.prontos, ...l.tarefas, ...l.custos]), antes = db.movs.filter((m) => m.data <= ate), est = estoque({ insumos: db.insumos.map((i) => ({ id: i.id })), movs: antes });
   const itens = [...new Set(l.movs.map((m) => m.insumo))].filter((id) => est[id] && antes.some((m) => m.insumo === id && ['compra', 'contagem', 'saldo'].includes(m.tipo)));
-  for (const k of ['pedidos', 'movs', 'tarefas', 'custos']) db[k] = db[k].filter((x) => !fora.has(x));
+  const pr = estoqueProntos({ prontos: (db.prontos || []).filter((m) => m.data <= ate) }), feitos = [...new Set(l.prontos.map((m) => m.produto))];
+  for (const k of ['pedidos', 'movs', 'prontos', 'tarefas', 'custos']) if (db[k]) db[k] = db[k].filter((x) => !fora.has(x));
   for (const id of itens) db.movs.push({ id: novoId(), data: ate, insumo: id, qtd: est[id].qtd, preco: est[id].custo, tipo: 'saldo' });
+  // Um registro por sobra, para a validade de cada uma continuar valendo. O primeiro zera o que veio antes.
+  for (const id of feitos) { const e = pr[id]; db.prontos.push({ id: novoId(), data: ate, produto: id, qtd: 0, tipo: 'saldo' }, ...e.lotes.map((x) => ({ id: novoId(), data: ate, produto: id, qtd: x.qtd, tipo: 'sobra', feitoEm: x.data, ...(x.vence && { vence: x.vence }), ...(e.custo && { custo: e.custo }) }))); }
   return l;
 }
 export function lerCopia(texto) {
   let d;
   try { d = JSON.parse(texto); } catch { throw new Error('Não consegui ler este arquivo. Escolha a cópia salva por este app (.json).'); }
   const listas = ['insumos', 'produtos', 'pedidos', 'tarefas', 'movs', 'custos'];
-  if (d?.app !== APP_ID || !d.db || !listas.every((l) => Array.isArray(d.db[l])) || (d.db.clientes && !Array.isArray(d.db.clientes)) || !d.db.config) throw new Error('Este arquivo não é uma cópia deste app.');
+  if (d?.app !== APP_ID || !d.db || !listas.every((l) => Array.isArray(d.db[l])) || ['clientes', 'prontos', 'planos'].some((l) => d.db[l] && !Array.isArray(d.db[l])) || !d.db.config) throw new Error('Este arquivo não é uma cópia deste app.');
   // Fora dos textos livres, só passam códigos, datas e números. Isso barra arquivo adulterado.
   const LIVRES = ['nome', 'cliente', 'fone', 'obs', 'titulo', 'foto', 'contato', 'logo', 'pessoa', 'preparo'];
   const certo = (v, k) => (Array.isArray(v) ? v.every((x) => certo(x, k)) : v && typeof v === 'object' ? Object.entries(v).every(([n, x]) => certo(x, n)) : typeof v !== 'string' || LIVRES.includes(k) || /^[\p{L}\p{N} _:.@-]*$/u.test(v));

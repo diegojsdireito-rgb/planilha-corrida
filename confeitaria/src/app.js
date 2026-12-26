@@ -8,7 +8,7 @@ import * as C from './copias.js';
 import { montarPdf, intervalo, CORES, MOLDURAS } from './impressao.js';
 import { graficoMeses, pizza, maiores, corDe } from './graficos.js';
 
-const VERSAO = '2.4.3'; // a mesma de sw.js
+const VERSAO = '2.5'; // a mesma de sw.js
 const $ = (s) => document.querySelector(s);
 const h = (v) => String(v ?? '').replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const hoje = () => M.iso(new Date());
@@ -85,7 +85,7 @@ const TIPO = { mercado: 'Mercado', producao: 'Cozinha', outro: 'Tarefa' };
 const plano = (v) => String(v ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const combina = (texto, b) => { const t = plano(texto); return plano(b).split(/\s+/).every((x) => t.includes(x)); };
 const textoCli = (c) => `${c.nome} ${c.fone} ${c.fone.replace(/\D/g, '')} @${c.insta}`;
-const textoPed = (p) => `${p.cliente} ${nomes(p)} ${p.obs} ${M.contatoDe(db, p)}`;
+const textoPed = (p) => `${p.cliente} ${p.balcao ? 'pronta entrega' : ''} ${nomes(p)} ${p.obs} ${M.contatoDe(db, p)}`;
 const campoBusca = (rot, dica = '') => `<label>${rot}<input id="busca" type="search" data-ui="busca" value="${h(ui.busca)}" placeholder="${dica}" autocomplete="off" enterkeyhint="search"></label>`;
 const liCliente = ({ c, f }) => `<div class="desl"><button type="button" class="tras" data-a="excluircliente" data-id="${c.id}" tabindex="-1" aria-hidden="true">Excluir</button><div class="item cli"><button type="button" class="abrir" data-a="vercliente" data-id="${c.id}"><b>${h(c.nome)}</b><small>${f.entregues ? `${f.entregues === 1 ? '1 entregue' : `${f.entregues} entregues`}, ${R(f.total)}. Último em ${curta(f.ultimo)}/${f.ultimo.slice(2, 4)}` : f.abertos ? `${f.abertos === 1 ? '1 pedido' : `${f.abertos} pedidos`} por entregar` : 'Sem pedidos'}</small>${f.entregues || f.abertos ? '<span class="ver">Ver compras e pagamentos</span>' : ''}</button>${seloCli(f)}</div></div>`;
 const comValor = (p) => comData(p, M.dataPedido(p)).replace(/<small>Entregar (.*?)<\/small>/, (_, x) => `<small>${x}. ${R(M.totalPedido(p))}</small>`);
@@ -102,8 +102,9 @@ function contatos(c) {
   const l = [i && a(`https://www.instagram.com/${i}/`, `@${h(i)}`, `Abrir o Instagram de ${h(c.nome)}`), w && a(`https://wa.me/${w}`, 'WhatsApp', `Conversar com ${h(c.nome)} no WhatsApp`), tel && `<a class="b s p" href="tel:${tel}" aria-label="Ligar para ${h(c.nome)}">Ligar</a>`].filter(Boolean);
   return l.length ? `<div><div class="contatos">${l.join('')}</div>${tel ? `<p class="mute">Telefone: ${h(c.fone)}</p>` : ''}</div>` : '';
 }
-const liPedido = (p) => `<div class="item"><time>${p.entrega.slice(11, 16)}</time><button type="button" class="abrir" data-a="pedido" data-id="${p.id}"><b>${h(p.cliente || 'Sem nome')}</b><small>Entregar ${h(nomes(p))}</small>${mini(p)}</button>${selo(p)}</div>`;
-const liProduzir = (p) => `<div class="item"><time>${p.horaProduzir || 'Fazer'}</time><button type="button" class="abrir" data-a="pedido" data-id="${p.id}"><b>${h(nomes(p))}</b><small>Para ${h(p.cliente || 'sem nome')}, ${quando(p.entrega.slice(0, 10))} às ${p.entrega.slice(11, 16)}. ${horas(M.minutosDe(db, p.itens))} de trabalho</small>${mini(p)}</button><button type="button" class="marcar" data-a="produzir" data-id="${p.id}" aria-label="Marcar ${h(nomes(p))} como produzido">${VISTO}</button></div>`;
+const quem = (p, vazio = 'Sem nome') => p.cliente || (p.balcao ? 'Pronta entrega' : vazio);
+const liPedido = (p) => `<div class="item"><time>${p.entrega.slice(11, 16)}</time><button type="button" class="abrir" data-a="pedido" data-id="${p.id}"><b>${h(quem(p))}</b><small>Entregar ${h(nomes(p))}</small>${mini(p)}</button>${selo(p)}</div>`;
+const liProduzir = (p) => (p.plano ? `<div class="item"><time>${p.horaProduzir || 'Fazer'}</time><button type="button" class="abrir" data-a="fornada" data-id="${p.id}"><b>${h(nomes(p))}</b><small>Para vender, sem encomenda. ${horas(M.minutosDe(db, p.itens))} de trabalho</small>${mini(p)}</button><button type="button" class="marcar" data-a="fazerplano" data-id="${p.id}" aria-label="Marcar ${h(nomes(p))} como produzido">${VISTO}</button></div>` : `<div class="item"><time>${p.horaProduzir || 'Fazer'}</time><button type="button" class="abrir" data-a="pedido" data-id="${p.id}"><b>${h(nomes(p))}</b><small>Para ${h(p.cliente || 'sem nome')}, ${quando(p.entrega.slice(0, 10))} às ${p.entrega.slice(11, 16)}. ${horas(M.minutosDe(db, p.itens))} de trabalho</small>${mini(p)}</button><button type="button" class="marcar" data-a="produzir" data-id="${p.id}" aria-label="Marcar ${h(nomes(p))} como produzido">${VISTO}</button></div>`);
 function liTarefa(t) {
   let extra = TIPO[t.tipo] || 'Tarefa';
   if (t.tipo === 'mercado' && t.cobrir && !t.feita) { const l = listaMercado(t); extra = l.length ? `${l.length} ${l.length > 1 ? 'itens' : 'item'} na lista, para os pedidos até ${curta(t.cobrir)}` : `Nada falta para os pedidos até ${curta(t.cobrir)}`; }
@@ -141,7 +142,7 @@ function levasDoDia(dia) {
 
 function atrasados() {
   const t = hoje();
-  return [...db.pedidos.filter((p) => p.status !== 'entregue' && (p.entrega.slice(0, 10) < t || (p.status === 'aberto' && p.produzir < t))).map((p) => (p.status === 'aberto' ? liProduzir(p) : liPedido(p))), ...db.tarefas.filter((x) => !x.feita && x.data < t).map(liTarefa)];
+  return [...db.pedidos.filter((p) => p.status !== 'entregue' && (p.entrega.slice(0, 10) < t || (p.status === 'aberto' && p.produzir < t))).map((p) => (p.status === 'aberto' ? liProduzir(p) : liPedido(p))), ...db.planos.filter((p) => p.produzir < t).map(liProduzir), ...db.tarefas.filter((x) => !x.feita && x.data < t).map(liTarefa)];
 }
 
 const SEMANA = ['seg', 'ter', 'qua', 'qui', 'sex', 'sáb', 'dom'].map((x) => `<small>${x}</small>`).join('');
@@ -214,11 +215,11 @@ function telaInicio() {
   const linha = (r, v, k = '') => `<li><span>${r}</span><b class="${k}">${v < -0.005 ? '−' : ''}${R(Math.abs(v))}</b></li>`;
   const busca = db.pedidos.length || db.clientes.length ? campoBusca('Procurar cliente, pedido ou produto', 'Nome, telefone ou @') : '';
   if (busca && ui.busca.trim()) return `${busca}${achados(ui.busca.trim())}`;
-  return `${busca}${comecar()}<div class="card"><h2>Hoje</h2><div class="tri">${n(d?.produzir.length || 0, 'pedido para fazer', 'pedidos para fazer', 'dia')}${n(d?.entregar.filter((p) => p.status !== 'entregue').length || 0, 'entrega', 'entregas', 'dia')}${n(d?.tarefas.filter((x) => !x.feita).length || 0, 'tarefa', 'tarefas', 'dia')}</div></div>
+  return `${busca}${comecar()}<div class="card"><h2>Hoje</h2><div class="tri">${n(d?.produzir.length || 0, 'produção', 'produções', 'dia')}${n(d?.entregar.filter((p) => p.status !== 'entregue').length || 0, 'entrega', 'entregas', 'dia')}${n(d?.tarefas.filter((x) => !x.feita).length || 0, 'tarefa', 'tarefas', 'dia')}</div></div>
   ${atr ? `<div class="nota ruim"><b>${atr > 1 ? `${atr} coisas ficaram para trás.` : 'Uma coisa ficou para trás.'}</b><br><button type="button" class="b" data-a="ir" data-v="lista">Ver o que ficou</button></div>` : ''}
   ${falta.length ? `<div class="nota gema"><b>${falta.length > 1 ? `Faltam ${falta.length} itens` : 'Falta 1 item'} para os próximos 7 dias.</b> O primeiro é ${h(falta[0].insumo.nome.toLowerCase())}, na produção de ${quando(falta[0].faltaEm)}.<br><button type="button" class="b" data-a="parte" data-v="comprar">Ver lista de compras</button></div>` : ''}
   ${avisoCopia()}${avisoGoogle()}
-  <div class="dois"><div class="card"><h2>Vendas em ${nm}</h2><p class="grande">${R(f.vendas)}</p><p class="mute">${f.pedidos === 1 ? '1 pedido entregue' : `${f.pedidos} pedidos entregues`}${f.mes === mesAtual ? ' até agora' : ''}.</p>
+  ${cartaoProntos()}<div class="dois"><div class="card"><h2>Vendas em ${nm}</h2><p class="grande">${R(f.vendas)}</p><p class="mute">${f.pedidos === 1 ? '1 pedido entregue' : `${f.pedidos} pedidos entregues`}${f.mes === mesAtual ? ' até agora' : ''}.</p>
   ${meses.length > 1 ? `${colunas(meses.map((x) => ({ v: x.vendas, rot: curto(x.vendas), pe: dt(`${x.mes}-15`, { month: 'short' }).replace('.', ''), nome: `${nomeMes(x.mes)}: ${R(x.vendas)}`, atr: `data-a="ui" data-k="pmes" data-v="${x.mes}" aria-pressed="${x === f}"`, on: x === f })), 'Vendas por mês, em reais')}<p class="mute">Em reais. Toque num mês para ver os números dele.</p>` : '<p class="mute">O gráfico por mês aparece a partir do segundo mês com vendas.</p>'}
   <ul class="lista conta">${linha('Sobrou para você', f.sobra, `t ${f.sobra < 0 ? 'neg' : 'pos'}`)}${linha('Lucro depois de pagar seu tempo', f.lucro, `t ${f.lucro < 0 ? 'neg' : 'pos'}`)}</ul></div>
   <div class="card"><h2>Cozinha nos próximos 7 dias</h2>${min ? `<p class="mute">${horas(min)} de trabalho no total. Toque num dia para abrir.</p>${colunas(dias.map((x) => ({ v: ag[x] || 0, rot: ag[x] ? horas(ag[x]) : '', pe: x === t ? 'hoje' : dt(x, { weekday: 'short' }).replace('.', ''), nome: `${dt(x)}: ${ag[x] ? horas(ag[x]) : 'nada para produzir'}`, atr: `data-a="ir" data-v="dia" data-dia="${x}"`, on: true })), 'Horas de cozinha por dia')}` : '<p class="mute">Nada para produzir.</p>'}</div>
@@ -231,18 +232,19 @@ function telaComprar() {
   const [de0, ate] = faixa(), de = de0 <= hoje() ? '0' : de0, l = M.necessidade(db, de, ate);
   const c = l.filter((x) => x.comprar > 0), ok = l.filter((x) => !x.comprar && (x.usar || x.antes));
   const total = c.reduce((s, x) => s + (x.valor || 0), 0), sem = c.filter((x) => x.valor === null).length;
-  const n = db.pedidos.filter((p) => p.status === 'aberto' && p.produzir <= ate).length;
+  const l0 = M.aProduzir(db).filter((p) => p.produzir <= ate), pl = l0.filter((p) => p.plano).length, n = l0.length - pl;
   const det = (x) => `Vai usar ${Q(x.usar, x.insumo.un)}${x.antes ? `, mais ${Q(x.antes, x.insumo.un)} em pedidos anteriores` : ''}. Tem ${Q(x.tem, x.insumo.un)}`;
   return `${periodo()}
-  <div class="card"><p>Para produzir ${n === 1 ? '1 pedido' : `${n} pedidos`} até ${dt(ate, { weekday: 'long', day: 'numeric', month: 'long' })}, ${c.length ? (total ? 'ainda falta comprar cerca de' : 'ainda falta comprar o que está abaixo.') : 'não falta comprar nada.'}</p>${c.length ? `${total ? `<p class="grande">${R(total)}</p>` : ''}<p class="mute">Pelos preços que você já registrou.${sem ? ` ${sem} sem preço, fora da soma.` : ''}</p><div class="linha" style="justify-content:start"><button type="button" class="b" data-a="marcarmercado">Marcar ida ao mercado</button><button type="button" class="b s" data-a="copiar">Copiar lista</button></div>` : ''}${avisoReceita(abertosEntre('0', ate))}</div>
+  <div class="card"><p>Para produzir ${[(n || !pl) && (n === 1 ? '1 pedido' : `${n} pedidos`), pl && (pl === 1 ? '1 produção para vender' : `${pl} produções para vender`)].filter(Boolean).join(' e ')} até ${dt(ate, { weekday: 'long', day: 'numeric', month: 'long' })}, ${c.length ? (total ? 'ainda falta comprar cerca de' : 'ainda falta comprar o que está abaixo.') : 'não falta comprar nada.'}</p>${c.length ? `${total ? `<p class="grande">${R(total)}</p>` : ''}<p class="mute">Pelos preços que você já registrou.${sem ? ` ${sem} sem preço, fora da soma.` : ''}</p><div class="linha" style="justify-content:start"><button type="button" class="b" data-a="marcarmercado">Marcar ida ao mercado</button><button type="button" class="b s" data-a="copiar">Copiar lista</button></div>` : ''}${avisoReceita(abertosEntre('0', ate))}</div>
   <div class="dois">${c.length ? `<div class="card"><h2>Comprar</h2><ul class="lista">${c.map((x) => `<li><div><b>${h(x.insumo.nome)}: ${Q(x.comprar, x.insumo.un)}</b><small>${det(x)}. Falta a partir de ${quando(x.faltaEm)}</small></div><button type="button" class="b s p" data-a="compra" data-id="${x.id}" data-q="${x.comprar}">Comprei</button></li>`).join('')}</ul></div>` : ''}
   ${ok.length ? `<div class="card"><h2>Já tem o bastante</h2><ul class="lista">${ok.map((x) => `<li><div><b>${h(x.insumo.nome)}</b><small>${det(x)}</small></div></li>`).join('')}</ul></div>` : ''}</div>`;
 }
 
 // ---------- Estoque ----------
 function telaEstoque() {
-  const lados = `<div class="seg" role="group" aria-label="Parte do estoque">${escolha('lado', [['comprar', 'O que comprar'], ['tenho', 'O que tenho']], ui.lado)}</div>`;
+  const lados = `<div class="seg" role="group" aria-label="Parte do estoque">${escolha('lado', [['comprar', 'O que comprar'], ['tenho', 'O que tenho'], ['prontos', 'Prontos']], ui.lado)}</div>`;
   if (ui.lado === 'comprar') return `${lados}${telaComprar()}`;
+  if (ui.lado === 'prontos') return `${lados}${telaProntos()}`;
   const est = M.estoque(db), res = M.reservado(db);
   let l = vivos('insumos').map((i) => ({ i, ...est[i.id], res: res[i.id] || 0 })).map((x) => ({ ...x, livre: x.qtd - x.res, baixo: x.qtd < 0 || x.qtd < i0(x.i.min) }));
   const valor = l.reduce((s, x) => s + Math.max(0, x.qtd) * (x.custo || 0), 0), falta = l.filter((x) => x.livre < -1e-6 || x.baixo);
@@ -255,6 +257,28 @@ function telaEstoque() {
   <div class="linha" style="justify-content:start"><button type="button" class="b s p" data-a="compra" data-id="${x.i.id}">Comprei</button><button type="button" class="b s p" data-a="acerto" data-id="${x.i.id}">Perda ou contagem</button><button type="button" class="b v" data-a="insumo" data-id="${x.i.id}">Abrir</button></div></div>`).join('') || `<p class="mute">${vivos('insumos').length ? 'Nada por aqui.' : 'Os ingredientes das suas receitas aparecem aqui sozinhos. Depois é só registrar o que você já tem ou o que comprar.'}</p>`}</div>`;
 }
 const i0 = (v) => v || 0;
+
+// ---------- Prontos para vender ----------
+const prontos = () => { const e = M.estoqueProntos(db); return Object.entries(e).filter(([id, x]) => x.qtd > 0 && acha('produtos', id)).map(([id, x]) => ({ p: prod(id), ...x })).sort((a, b) => a.p.nome.localeCompare(b.p.nome, 'pt-BR')); };
+const venceLogo = (x) => x.lotes.filter((l) => l.vence && l.vence <= M.somaDias(hoje(), 1));
+const textoVence = (d) => (d < hoje() ? `venceu ${quando(d)}` : `vence ${quando(d)}`);
+function avisoVence(l) {
+  const v = l.flatMap((x) => venceLogo(x).map((y) => `${N(y.qtd)} ${h(unv(x.p, y.qtd))} (${textoVence(y.vence)})`));
+  return v.length ? `<div class="nota gema"><b>Venda primeiro:</b> ${v.join(', ')}.</div>` : '';
+}
+const botoesProntos = (l) => `<div class="linha" style="justify-content:start">${l.length ? '<button type="button" class="b" data-a="venda">Registrar venda</button>' : ''}<button type="button" class="b ${l.length ? 's' : ''}" data-a="fornada" data-v="feito">Já produzi</button><button type="button" class="b s" data-a="fornada" data-v="plano">Programar produção</button></div>`;
+function cartaoProntos() {
+  const l = prontos(); if (!l.length && !db.prontos.length) return '';
+  return `${avisoVence(l)}<div class="card"><h2>Pronta entrega</h2>${l.length ? `<ul class="lista conta">${l.map((x) => `<li><span>${h(x.p.nome)}</span><b>${N(x.qtd)}</b></li>`).join('')}</ul>` : '<p class="mute">Nada pronto para vender agora.</p>'}${botoesProntos(l)}</div>`;
+}
+function telaProntos() {
+  const l = prontos(), planos = [...db.planos].sort((a, b) => a.produzir.localeCompare(b.produzir)), dia = db.pedidos.filter((p) => p.balcao && p.entregueEm === hoje());
+  const valor = l.reduce((s, x) => s + x.qtd * x.p.preco, 0);
+  return `<div class="card"><p>Pronto para vender</p><p class="grande">${R(valor)}</p><p class="mute">Pelo preço de venda. Entra aqui o que você faz sem encomenda, como bolo de pote. Os ingredientes saem do estoque quando você registra a produção.</p>${dia.length ? `<p>Hoje: ${dia.length === 1 ? '1 venda' : `${dia.length} vendas`}, ${R(dia.reduce((s, p) => s + M.totalPedido(p), 0))}.</p>` : ''}${botoesProntos(l)}</div>
+  ${avisoVence(l)}<div class="dois">${l.map((x) => `<div class="card"><div class="linha"><h3>${h(x.p.nome)}</h3>${venceLogo(x).length ? '<span class="selo gema">Vence logo</span>' : ''}</div><div class="tri"><div><small>Prontos</small><b>${N(x.qtd)}</b></div><div><small>Preço</small><b>${x.p.preco ? R(x.p.preco) : '–'}</b></div><div><small>Custo de cada</small><b>${x.custo && !x.custo.falta ? R(x.custo.ingredientes + x.custo.tempo + x.custo.fixos) : '–'}</b></div></div>
+  ${x.lotes[0]?.vence ? `<p class="mute">O mais antigo ${textoVence(x.lotes[0].vence)}.</p>` : ''}<div class="linha" style="justify-content:start"><button type="button" class="b s p" data-a="venda" data-id="${x.p.id}">Vendi</button><button type="button" class="b s p" data-a="pronto" data-id="${x.p.id}">Perda, contagem e histórico</button></div></div>`).join('') || '<p class="mute">Nada pronto no momento.</p>'}</div>
+  ${planos.length ? `<section class="dia"><h2>Produção programada</h2>${planos.map((p) => liProduzir(p).replace(/<time>.*?<\/time>/, `<time>${curta(p.produzir)}</time>`)).join('')}</section>` : ''}`;
+}
 
 // ---------- Produtos ----------
 // Com etapas em lote, fazer mais de uma vez barateia cada unidade: mostra a comparação.
@@ -337,7 +361,7 @@ const formasOps = () => [['', 'Escolha'], ...Object.entries(M.FORMAS)];
 // Um pedido inteiro no histórico do cliente: datas, produtos, valores e como foi pago.
 function fichaPedido(p) {
   const falta = M.totalPedido(p) - M.recebido(p);
-  return `<div class="ficha"><div class="linha"><h4>${p.status === 'entregue' ? `Entregue em ${diaTodo(p.entregueEm)}` : `Entrega em ${diaTodo(p.entrega.slice(0, 10))}, ${p.entrega.slice(11, 16)}`}</h4>${selo(p)}</div><p class="mute">Pedido feito em ${diaTodo(M.feitoEm(p))}</p>
+  return `<div class="ficha"><div class="linha"><h4>${p.status === 'entregue' ? `${p.balcao ? 'Pronta entrega em' : 'Entregue em'} ${diaTodo(p.entregueEm)}` : `Entrega em ${diaTodo(p.entrega.slice(0, 10))}, ${p.entrega.slice(11, 16)}`}</h4>${selo(p)}</div>${p.balcao ? '' : `<p class="mute">Pedido feito em ${diaTodo(M.feitoEm(p))}</p>`}
   <ul>${p.itens.map((i) => `<li><span>${N(i.qtd)} ${h(unv(prod(i.produto), i.qtd))}<small>${R(i.preco)} cada</small></span><b>${R(i.qtd * i.preco)}</b></li>`).join('')}<li class="tot"><span>Total</span><b>${R(M.totalPedido(p))}</b></li>${p.pagamentos.map((x) => `<li><span>${formaDe(x)}<small>Pago em ${diaTodo(x.data)}</small></span><b class="pos">${R(x.valor)}</b></li>`).join('')}${falta > 0.005 ? `<li><span>Falta pagar</span><b class="neg">${R(falta)}</b></li>` : ''}</ul>${p.obs ? `<p class="mute">${h(p.obs)}</p>` : ''}<button type="button" class="b v" data-a="pedido" data-id="${p.id}">Abrir pedido</button></div>`;
 }
 const PARTE = {
@@ -382,7 +406,7 @@ function telaFinanceiro() {
   <div class="dois"><div class="card"><h2>Encontro de contas</h2><p class="mute">${f.pedidos === 1 ? '1 pedido entregue' : `${f.pedidos} pedidos entregues`} no mês.</p><ul class="lista conta">${li('Vendas entregues', f.vendas, '')}${li('Ingredientes e embalagens usados', f.ingredientes)}${f.perdas ? li('Perdas', f.perdas) : ''}${li('Contas do mês', f.mensais)}${f.avulsos ? li('Gastos avulsos', f.avulsos) : ''}${li('Sobrou para você', f.sobra, sinal(f.sobra), `t ${f.sobra < 0 ? 'neg' : 'pos'}`)}${li('Valor do seu tempo', f.tempo)}${li('Lucro depois de pagar seu tempo', f.lucro, sinal(f.lucro), `t ${f.lucro < 0 ? 'neg' : 'pos'}`)}</ul></div>
   <div class="card"><h2>Dinheiro no caixa</h2><p class="mute">O que entrou e saiu de fato, com sinais recebidos e compras que ainda estão na prateleira.</p><ul class="lista conta">${li('Recebido de clientes', f.entrou, '')}${li('Compras de ingredientes e embalagens', f.compras)}${li('Contas e gastos', f.mensais + f.avulsos)}${li('Saldo do mês', f.caixa, sinal(f.caixa), `t ${f.caixa < 0 ? 'neg' : 'pos'}`)}</ul></div>
   <div class="card"><h2>O que mais dá lucro</h2>${f.produtos.length ? `<ul class="lista">${f.produtos.map((x) => `<li><div><b>${h(prod(x.produto).nome)}</b><small>${N(x.qtd)} vendidos por ${R(x.vendas)}, custo de ${R(x.custo)}</small></div><b class="num ${x.lucro < 0 ? 'neg' : 'pos'}">${sinal(x.lucro)}${R(Math.abs(x.lucro))}</b></li>`).join('')}</ul><p class="mute">O custo já inclui ingredientes, tempo e a parte das contas.</p>` : '<p class="mute">Nenhuma entrega neste mês.</p>'}</div>
-  <div class="card"><h2>A receber: ${R(rec.reduce((s, x) => s + x.falta, 0))}</h2>${rec.length ? `<ul class="lista">${rec.map((x) => `<li><div><b>${h(x.p.cliente || 'Sem nome')}</b><small>${x.p.status === 'entregue' ? 'Já entregue' : 'Entrega'} ${quando(x.p.entrega.slice(0, 10))}</small></div><b class="num">${R(x.falta)}</b><button type="button" class="b s p" data-a="pedido" data-id="${x.p.id}">Abrir</button></li>`).join('')}</ul>` : '<p class="mute">Tudo recebido.</p>'}</div>
+  <div class="card"><h2>A receber: ${R(rec.reduce((s, x) => s + x.falta, 0))}</h2>${rec.length ? `<ul class="lista">${rec.map((x) => `<li><div><b>${h(quem(x.p))}</b><small>${x.p.status === 'entregue' ? 'Já entregue' : 'Entrega'} ${quando(x.p.entrega.slice(0, 10))}</small></div><b class="num">${R(x.falta)}</b><button type="button" class="b s p" data-a="pedido" data-id="${x.p.id}">Abrir</button></li>`).join('')}</ul>` : '<p class="mute">Tudo recebido.</p>'}</div>
   <div class="card"><h2>Contas e gastos</h2><p class="mute">O que não se compra para a receita: energia, gás, internet, consertos, entregas.</p><ul class="lista">${custos.map((c) => `<li><div><b>${h(c.nome)}</b><small>${c.tipo === 'mensal' ? 'Todo mês' : `Avulso, ${curta(c.data)}`}</small></div><b class="num">${R(c.valor)}</b><button type="button" class="b s p" data-a="custo" data-id="${c.id}">Editar</button></li>`).join('')}</ul><button type="button" class="b s" data-a="custo">Adicionar conta ou gasto</button></div>
   <div class="card"><h2>Forno e fogão</h2><p class="mute">Quanto custa cada hora ligado. Entra no custo dos produtos pelo tempo de cada etapa.</p><ul class="lista conta">${Object.entries(M.custoHora(db)).map(([k, v]) => `<li><span>${M.EQUIP[k]}</span><b>${v === null ? 'Falta preencher' : `${R(v)} por hora`}</b></li>`).join('')}</ul><button type="button" class="b s" data-a="forno">${db.forno?.botijao || db.forno?.potencia ? 'Alterar' : 'Preencher'}</button></div>
   <div class="card"><h2>Seu tempo e sua margem</h2><ul class="lista conta"><li><span>Sua hora de trabalho</span><b>${R(db.config.valorHora)}</b></li><li><span>Horas de cozinha por mês</span><b>${N(db.config.horasMes)}h</b></li><li><span>Contas por hora trabalhada</span><b>${R(M.fixoPorHora(db))}</b></li><li><span>Quanto quer que sobre da venda</span><b>${N(db.config.margem)}%</b></li></ul><button type="button" class="b s" data-a="config">Alterar</button></div></div>
@@ -403,7 +427,7 @@ const ehEmb = (i) => i?.tipo === 'emb';
 const listas = () => [['ing', false], ['emb', true]].map(([k, e]) => `<datalist id="lis-${k}">${vivos('insumos').filter((i) => ehEmb(i) === e).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR')).map((i) => `<option value="${h(i.nome)}"></option>`).join('')}</datalist>`).join('');
 const medOps = (nome, med) => { const i = M.achaItem(db, nome), l = Object.entries(M.MEDIDAS).filter(([, m]) => !i || m[0] === i.un || M.medidaLivre(db, i.id, ui.folha?.id)); return l.map(([k, m]) => `<option value="${k}" ${k === med ? 'selected' : ''}>${m[2]}</option>`).join(''); };
 const avisoReceita = (itens) => { const l = M.semReceita(db, itens); return l.length ? `<p class="nota gema"><b>${h(l.map((p) => p.nome).join(', '))}</b> ${l.length > 1 ? 'ainda estão' : 'ainda está'} sem receita, então os ingredientes não entram nesta conta.</p>` : ''; };
-const abertosEntre = (de, ate) => db.pedidos.filter((p) => p.status === 'aberto' && p.produzir >= de && p.produzir <= ate).flatMap((p) => p.itens);
+const abertosEntre = (de, ate) => M.aProduzir(db).filter((p) => p.produzir >= de && p.produzir <= ate).flatMap((p) => p.itens);
 const insOps = () => vivos('insumos').map((i) => [i.id, `${i.nome} (${M.UNIDADES[i.un]})`, ehEmb(i) ? 'Embalagens' : 'Ingredientes']).sort((a, b) => b[2].localeCompare(a[2]));
 const rodape = (t, apagar) => `<p class="erro" id="erro" role="alert"></p><div class="linha"><button type="button" class="b" data-a="gravar">${t}</button><span>${apagar ? `<button type="button" class="b v" data-a="apagar">${apagar}</button>` : ''}<button type="button" class="b v" data-a="fechar">Fechar</button></span></div>`;
 
@@ -423,7 +447,7 @@ function formEtapa(e, n, todas) {
 const lerReceita = (p, vezes = 1, custo = null) => M.etapasDe(p).map((e, n) => `<div class="passos"><div class="linha"><b>${h(e.nome || 'Receita')}</b>${custo && custo.etapas[n].valor ? `<b class="num">${R(custo.etapas[n].valor)}</b>` : ''}</div>${e.linhas.length ? `<dl class="rec">${e.linhas.map((x) => { const i = acha('insumos', x.insumo); return `<dt>${h(i.nome)}</dt><dd>${Q(x.qtd * vezes, i.un)}</dd>`; }).join('')}</dl>` : ''}${e.minutos || e.forno ? `<p class="mute">${[custo && e.minutos ? `Tempo: ${horas(e.minutos)}` : '', e.forno ? `${M.EQUIP[e.equip]}: ${horas(e.forno)}` : ''].filter(Boolean).join('. ')}${(custo && e.minutos) || e.forno ? (e.lote ? `, por leva de até ${N(e.lote)}` : ', por receita') : ''}</p>` : ''}${e.preparo && !custo ? `<p>${h(e.preparo)}</p>` : ''}</div>`).join('');
 
 const FORM = {
-  escolher: () => `<h2 id="ft">O que você quer registrar?</h2><button type="button" class="b" data-a="novopedido">Pedido de cliente</button><button type="button" class="b s" data-a="novatarefa" data-v="mercado">Ida ao mercado</button><button type="button" class="b s" data-a="novatarefa" data-v="producao">Tarefa da cozinha</button><button type="button" class="b s" data-a="novatarefa" data-v="outro">Outra tarefa</button><button type="button" class="b v" data-a="fechar">Fechar</button>`,
+  escolher: () => `<h2 id="ft">O que você quer registrar?</h2><button type="button" class="b" data-a="novopedido">Pedido de cliente</button><button type="button" class="b s" data-a="venda">Venda de pronta entrega</button><button type="button" class="b s" data-a="fornada" data-v="${ui.aba === 'agenda' ? 'plano' : 'feito'}">Produção para vender</button><button type="button" class="b s" data-a="novatarefa" data-v="mercado">Ida ao mercado</button><button type="button" class="b s" data-a="novatarefa" data-v="producao">Tarefa da cozinha</button><button type="button" class="b s" data-a="novatarefa" data-v="outro">Outra tarefa</button><button type="button" class="b v" data-a="fechar">Fechar</button>`,
   pedido: (f) => `<h2 id="ft">${f.id ? 'Editar pedido' : 'Novo pedido'}</h2><div class="g2">${F('cliente', 'Nome do cliente', 'autocomplete="off" list="lis-cli" maxlength="60"')}${F('fone', 'Telefone', 'type="tel" autocomplete="off" placeholder="(75) 90000-0000"')}</div>${F('insta', 'Instagram (opcional)', INSTA)}<div id="cli" aria-live="polite"></div><datalist id="lis-cli">${[...new Set(db.clientes.map((c) => c.nome))].sort((a, b) => a.localeCompare(b, 'pt-BR')).map((n) => `<option value="${h(n)}"></option>`).join('')}</datalist>
     <div class="g2">${F('dia', 'Entregar em', 'type="date"')}${F('hora', 'Horário da entrega', 'type="time"')}</div><div class="g2">${F('produzir', 'Produzir em', 'type="date"')}${F('horaProduzir', 'Começar às (opcional)', 'type="time"')}</div>
     <h3>Produtos</h3>${f.d.itens.map((i, n) => `<div class="li">${S(`itens.${n}.produto`, 'Produto', vivos('produtos').map((p) => [p.id, `${p.nome} (${p.un})`]), i.produto)}<label>Quantos<input id="f-q${n}" data-f="itens.${n}.qtd" value="${h(i.qtd)}" ${num}></label><label>Preço de cada<input id="f-p${n}" data-f="itens.${n}.preco" value="${h(i.preco)}" ${num}></label><button type="button" data-a="tirar" data-v="${n}" aria-label="Tirar produto">×</button></div>`).join('')}<div><button type="button" class="b s p" data-a="somar">Mais um produto</button></div>
@@ -448,14 +472,27 @@ const FORM = {
   },
   verpedido: (f) => {
     const p = acha('pedidos', f.id), falta = M.totalPedido(p) - M.recebido(p), custo = M.custoPedido(p);
-    return `<div class="linha"><h2 id="ft">${h(p.cliente || 'Sem nome')}</h2>${selo(p)}</div><p>Entregar ${quando(p.entrega.slice(0, 10))}, ${dt(p.entrega.slice(0, 10), { day: 'numeric', month: 'long' })}, às ${p.entrega.slice(11, 16)}. ${p.status === 'aberto' ? `Produzir ${quando(p.produzir)}${p.horaProduzir ? ` às ${p.horaProduzir}` : ''}.` : `Produzido ${quando(p.produzidoEm)}.`}</p>${contatos(acha('clientes', p.clienteId))}${p.clienteId ? `<div><button type="button" class="b v" data-a="vercliente" data-id="${p.clienteId}">Ver cadastro do cliente</button></div>` : ''}${p.obs ? `<p class="nota">${h(p.obs)}</p>` : ''}
+    return `<div class="linha"><h2 id="ft">${h(quem(p))}</h2>${selo(p)}</div><p>${p.balcao ? `Venda de pronta entrega, ${quando(p.entregueEm)}.</p><p hidden>` : ''}Entregar ${quando(p.entrega.slice(0, 10))}, ${dt(p.entrega.slice(0, 10), { day: 'numeric', month: 'long' })}, às ${p.entrega.slice(11, 16)}. ${p.status === 'aberto' ? `Produzir ${quando(p.produzir)}${p.horaProduzir ? ` às ${p.horaProduzir}` : ''}.` : `Produzido ${quando(p.produzidoEm)}.`}</p>${contatos(acha('clientes', p.clienteId))}${p.clienteId ? `<div><button type="button" class="b v" data-a="vercliente" data-id="${p.clienteId}">Ver cadastro do cliente</button></div>` : ''}${p.obs ? `<p class="nota">${h(p.obs)}</p>` : ''}
     ${p.itens.some((i) => prod(i.produto).foto) ? `<div class="fotos">${p.itens.filter((i) => prod(i.produto).foto).map((i) => `<figure><img src="${h(prod(i.produto).foto)}" alt=""><figcaption>${h(prod(i.produto).nome)}</figcaption></figure>`).join('')}</div>` : ''}
     <ul class="lista conta">${p.itens.map((i) => `<li><span>${N(i.qtd)} ${h(unv(prod(i.produto), i.qtd))}</span><b>${R(i.qtd * i.preco)}</b></li>`).join('')}${(p.extras || []).map((x) => { const i = acha('insumos', x.insumo); return `<li><span>Embalagem: ${h(i.nome.toLowerCase())}</span><b>${Q(x.qtd, i.un)}</b></li>`; }).join('')}<li><span>Total</span><b class="t">${R(M.totalPedido(p))}</b></li><li><span>Recebido</span><b>${R(M.recebido(p))}</b></li>${custo === null ? '' : `<li><span>Lucro deste pedido</span><b>${R(M.totalPedido(p) - custo)}</b></li>`}</ul>
     ${p.status === 'entregue' ? '' : `<details><summary>Receita deste pedido, por etapa</summary>${p.itens.map((i) => { const x = prod(i.produto); return `<h3>${N(i.qtd)} ${h(unv(x, i.qtd))}</h3>${lerReceita(x, i.qtd / x.rende)}`; }).join('')}</details>`}
-    ${p.status === 'aberto' ? avisoEstoque(p) : ''}<div class="linha" style="justify-content:start">${p.status === 'aberto' ? `<button type="button" class="b" data-a="produzir" data-id="${p.id}">Marcar como produzido</button>` : ''}${p.status === 'entregue' ? '' : `<button type="button" class="b ${p.status === 'aberto' ? 's' : ''}" data-a="entregar" data-id="${p.id}">Marcar como entregue</button>`}</div>
+    ${p.status === 'aberto' && M.temPronto(db, p.itens) ? `<div class="nota ok"><b>Você já tem isto pronto.</b> Dá para atender sem produzir de novo.<br><button type="button" class="b s" data-a="usarpronto" data-id="${p.id}">Usar os prontos</button></div>` : ''}${p.status === 'aberto' ? avisoEstoque(p) : ''}<div class="linha" style="justify-content:start">${p.status === 'aberto' ? `<button type="button" class="b" data-a="produzir" data-id="${p.id}">Marcar como produzido</button>` : ''}${p.status === 'entregue' ? '' : `<button type="button" class="b ${p.status === 'aberto' ? 's' : ''}" data-a="entregar" data-id="${p.id}">Marcar como entregue</button>`}</div>
     ${p.pagamentos.length ? `<div><h3>Pagamentos</h3><ul class="pags">${p.pagamentos.map((x, n) => `<li><span><b>${R(x.valor)}</b><small>${diaTodo(x.data)}</small></span><select data-forma="${n}" id="forma-${n}" aria-label="Forma do pagamento de ${R(x.valor)}">${[['', 'Não informada'], ...Object.entries(M.FORMAS)].map(([k, t]) => `<option value="${k}" ${k === (x.forma || '') ? 'selected' : ''}>${t}</option>`).join('')}</select><button type="button" class="b v" data-a="tirarpag" data-n="${n}" aria-label="Tirar o pagamento de ${R(x.valor)}">Tirar</button></li>`).join('')}</ul></div>` : ''}
     ${falta > 0.005 ? `<div><h3>Registrar pagamento</h3><div class="g2">${F('valor', 'Valor (R$)', num, f.d.valor ?? campoN(falta))}${S('forma', 'Forma de pagamento', formasOps(), f.d.forma || '')}${F('quando', 'Recebido em', 'type="date"', f.d.quando || hoje())}<button type="button" class="b s" data-a="pagar">Recebi</button></div></div>` : '<p class="nota ok">Pedido todo pago.</p>'}
-    ${p.status === 'entregue' ? '' : noGoogle(`entregar-${p.id}`, p.entrega.slice(0, 10))}<p class="erro" id="erro" role="alert"></p><div class="linha">${p.status === 'aberto' ? `<button type="button" class="b v" data-a="editarpedido" data-id="${p.id}">Editar pedido</button>` : `<button type="button" class="b v" data-a="reabrir" data-id="${p.id}">Voltar para “a produzir”</button>`}<button type="button" class="b v" data-a="fechar">Fechar</button></div>`;
+    ${p.status === 'entregue' ? '' : noGoogle(`entregar-${p.id}`, p.entrega.slice(0, 10))}<p class="erro" id="erro" role="alert"></p><div class="linha">${p.status === 'aberto' ? `<button type="button" class="b v" data-a="editarpedido" data-id="${p.id}">Editar pedido</button>` : p.balcao ? `<button type="button" class="b perigo" data-a="cancelarvenda" data-id="${p.id}">Cancelar venda</button>` : `<button type="button" class="b v" data-a="reabrir" data-id="${p.id}">Voltar para “a produzir”</button>`}<button type="button" class="b v" data-a="fechar">Fechar</button></div>`;
+  },
+  fornada: (f) => `<h2 id="ft">${f.id ? 'Produção programada' : 'Produção para vender'}</h2>${S('feito', 'Situação', [['plano', 'Vou produzir: marcar na agenda'], ['feito', 'Já produzi: pôr nos prontos']])}
+    <div class="g2">${F('dia', f.d.feito === 'plano' ? 'Produzir em' : 'Produzido em', 'type="date"')}${f.d.feito === 'plano' ? F('hora', 'Começar às (opcional)', 'type="time"') : ''}${F('vale', 'Vale por quantos dias (opcional)', num)}</div>
+    <h3>O que ${f.d.feito === 'plano' ? 'vai fazer' : 'fez'} e quantos</h3>${f.d.itens.map((i, n) => `<div class="li x">${S(`itens.${n}.produto`, 'Produto', vivos('produtos').map((p) => [p.id, `${p.nome} (${p.un})`]), i.produto)}<label>Quantos<input id="f-q${n}" data-f="itens.${n}.qtd" value="${h(i.qtd)}" ${num}></label><button type="button" data-a="tirar" data-v="${n}" aria-label="Tirar produto">×</button></div>`).join('')}<div><button type="button" class="b s p" data-a="somar">Mais um produto</button></div>
+    ${f.d.feito === 'plano' ? '' : `<div><label class="check"><input type="checkbox" id="f-tirar" data-f="tirar" ${f.d.tirar ? 'checked' : ''}>Tirar os ingredientes do estoque</label><p class="mute">Desmarque só para o que já estava pronto antes de você começar a usar esta parte.</p></div>`}<div id="calc" aria-live="polite"></div>${rodape(f.d.feito === 'plano' ? 'Salvar na agenda' : 'Pôr nos prontos', f.id && 'Excluir')}`,
+  venda: (f) => `<h2 id="ft">Venda de pronta entrega</h2><div class="vend">${f.d.itens.map((i, n) => `<div><b>${h(prod(i.produto).nome)}</b><small>${N(i.tem)} ${i.tem === 1 ? 'pronto' : 'prontos'}</small><label>Quantos<input id="f-q${n}" data-f="itens.${n}.qtd" value="${h(i.qtd)}" placeholder="0" ${num}></label><label>Preço de cada<input id="f-p${n}" data-f="itens.${n}.preco" value="${h(i.preco)}" ${num}></label></div>`).join('')}</div>
+    <div class="g2">${S('forma', 'Como pagou', [...formasOps(), ['depois', 'Vai pagar depois']])}${F('dia', 'Dia da venda', 'type="date"')}</div>${F('cliente', 'Cliente (opcional)', 'autocomplete="off" list="lis-cli" maxlength="60"')}<datalist id="lis-cli">${[...new Set(db.clientes.map((c) => c.nome))].map((n) => `<option value="${h(n)}"></option>`).join('')}</datalist><p class="mute">Com o nome, a venda entra no histórico do cliente.</p><div id="calc" aria-live="polite"></div>${rodape('Registrar venda')}`,
+  pronto: (f) => {
+    const p = prod(f.id), e = M.estoqueProntos(db)[f.id] || { qtd: 0, lotes: [] }, T = { feito: 'Produção', venda: 'Venda', perda: 'Perda', contagem: 'Contagem', sobra: 'Sobra do histórico apagado' };
+    const l = db.prontos.map((m, n) => [m, n]).filter(([m]) => m.produto === f.id && T[m.tipo]).sort((a, b) => b[0].data.localeCompare(a[0].data) || b[1] - a[1]).slice(0, 15);
+    return `<h2 id="ft">${h(p.nome)}</h2><p>${N(e.qtd)} ${e.qtd === 1 ? 'pronto' : 'prontos'} para vender.</p>${e.lotes.length ? `<ul class="lista conta">${e.lotes.map((x) => `<li><span>Feito ${quando(x.data)}${x.vence ? `, ${textoVence(x.vence)}` : ''}</span><b>${N(x.qtd)}</b></li>`).join('')}</ul>` : ''}
+    <div class="g2">${S('tipo', 'O que aconteceu', [['perda', 'Estragou, quebrou ou dei'], ['contagem', 'Contei e o número é outro']])}<label>${f.d.tipo === 'perda' ? 'Quantos' : 'Quantos há de verdade'}<input id="f-qtd" data-f="qtd" value="${h(f.d.qtd)}" ${num}></label></div>${rodape('Salvar acerto')}
+    <h3>Entradas e saídas</h3><ul class="lista conta">${l.map(([m]) => `<li><span>${T[m.tipo]}${m.pedido && acha('pedidos', m.pedido)?.cliente ? ` para ${h(acha('pedidos', m.pedido).cliente)}` : ''}<small>${curta(m.data)}${m.tipo === 'feito' ? ` <button type="button" class="b v" data-a="desfornada" data-id="${m.fornada}">Desfazer</button>` : m.pedido && acha('pedidos', m.pedido) ? ` <button type="button" class="b v" data-a="pedido" data-id="${m.pedido}">Abrir</button>` : ''}</small></span><b class="${m.qtd < 0 ? 'neg' : 'pos'}">${m.qtd < 0 ? '−' : '+'}${N(Math.abs(m.qtd))}</b></li>`).join('')}</ul>`;
   },
   tarefa: (f) => `<h2 id="ft">${f.id ? 'Tarefa' : f.d.tipo === 'mercado' ? 'Ida ao mercado' : 'Nova tarefa'}</h2>${F('titulo', 'O que fazer', 'autocomplete="off"')}<div class="g2">${F('data', 'Dia', 'type="date"')}${F('hora', 'Horário (opcional)', 'type="time"')}</div><div class="g2">${S('tipo', 'Tipo', [['mercado', 'Mercado e compras'], ['producao', 'Cozinha e produção'], ['outro', 'Outra coisa']])}${S('repetir', 'Repetir', [['', 'Não repete'], ['semanal', 'Toda semana'], ['mensal', 'Todo mês']])}</div>${f.d.tipo === 'mercado' ? F('cobrir', 'Comprar para os pedidos produzidos até', 'type="date"') : ''}<label>Observações<textarea id="f-obs" data-f="obs" rows="2">${h(f.d.obs)}</textarea></label><div id="calc" aria-live="polite"></div>${f.id ? noGoogle(`tarefa-${f.id}`, acha('tarefas', f.id)?.data) : ''}${rodape('Salvar tarefa', f.id && 'Excluir')}`,
   compra: () => `<h2 id="ft">Registrar compra</h2>${S('insumo', 'O que comprou', insOps())}<div class="g2"><label><span>Quantidade <span id="un"></span></span><input id="f-qtd" data-f="qtd" value="${h(ui.folha.d.qtd)}" ${num}></label>${F('data', 'Data', 'type="date"')}</div><div class="g2">${F('preco', 'Preço de cada (R$)', num)}${F('total', 'ou valor total pago (R$)', num)}</div><div id="calc" aria-live="polite"></div>${rodape('Salvar compra')}`,
@@ -504,13 +541,13 @@ const FORM = {
 function historico(id) {
   const i = acha('insumos', id), l = db.movs.filter((m) => m.insumo === id).map((m, n) => [m, n]).sort((a, b) => b[0].data.localeCompare(a[0].data) || b[1] - a[1]).slice(0, 15);
   const T = { compra: 'Compra', producao: 'Produção', perda: 'Perda', contagem: 'Contagem', saldo: 'Saldo do histórico apagado' };
-  return `<h3>Últimas entradas e saídas</h3><ul class="lista conta">${l.map(([m]) => `<li><span>${T[m.tipo]}${m.pedido ? ` para ${h(acha('pedidos', m.pedido)?.cliente || 'sem nome')}` : ''}<small>${curta(m.data)}${m.preco ? `, ${R(m.preco)} cada` : ''}</small></span><b class="${m.qtd < 0 ? 'neg' : 'pos'}">${m.qtd < 0 ? '−' : '+'}${Q(Math.abs(m.qtd), i.un)}</b></li>`).join('') || '<li>Nada ainda.</li>'}</ul>`;
+  return `<h3>Últimas entradas e saídas</h3><ul class="lista conta">${l.map(([m]) => `<li><span>${T[m.tipo]}${m.fornada ? ' para vender' : m.pedido ? ` para ${h(acha('pedidos', m.pedido)?.cliente || 'sem nome')}` : ''}<small>${curta(m.data)}${m.preco ? `, ${R(m.preco)} cada` : ''}</small></span><b class="${m.qtd < 0 ? 'neg' : 'pos'}">${m.qtd < 0 ? '−' : '+'}${Q(Math.abs(m.qtd), i.un)}</b></li>`).join('') || '<li>Nada ainda.</li>'}</ul>`;
 }
 function avisoEstoque(p, base = db) {
   if (!p.produzir || !p.itens.length) return '';
   const semR = avisoReceita(p.itens), seu = M.consumoPedido(base, p), l = M.necessidade(base, '0', p.produzir, p).filter((x) => x.comprar > 0 && seu[x.id]);
   if (!Object.keys(seu).length) return semR;
-  return semR + (l.length ? `<div class="nota ruim"><b>Falta comprar até ${quando(p.produzir)}:</b><dl class="rec">${l.map((x) => `<dt>${h(x.insumo.nome)}</dt><dd>${Q(x.comprar, x.insumo.un)}</dd>`).join('')}</dl><small>Já conta o que os pedidos anteriores vão usar.</small></div>` : '<p class="nota ok">O estoque dá para este pedido, já contando os anteriores.</p>');
+  return semR + (l.length ? `<div class="nota ruim"><b>Falta comprar até ${quando(p.produzir)}:</b><dl class="rec">${l.map((x) => `<dt>${h(x.insumo.nome)}</dt><dd>${Q(x.comprar, x.insumo.un)}</dd>`).join('')}</dl><small>Já conta o que os pedidos anteriores vão usar.</small></div>` : `<p class="nota ok">O estoque dá para ${p.plano ? 'esta produção' : 'este pedido'}, já contando os anteriores.</p>`);
 }
 
 const extrasDe = (d) => M.itensDigitados(db, d.extras.map((x) => ({ nome: x.nome, qtd: M.numero(x.qtd) || 0, emb: true })));
@@ -545,6 +582,12 @@ function calcular() {
     const falta = M.semReceita(db, itens).length || itens.some((i) => M.custoProduto(db, prod(i.produto)).semPreco.length) || extras.some((x) => est[x.insumo].custo === null);
     const junta = itens.find((i) => mais(i) && M.etapasDe(prod(i.produto)).some((e) => e.lote));
     c.innerHTML = itens.length ? `<ul class="lista conta"><li><span>Total do pedido</span><b class="t">${R(tot)}</b></li>${emb ? `<li><span>Embalagem do pedido</span><b>${R(emb)}</b></li>` : ''}${falta ? '' : `<li><span>${emb ? 'Custo previsto, com ela' : 'Custo previsto'}</span><b>${R(custo)}</b></li><li><span>${tot < custo ? 'Prejuízo previsto' : 'Lucro previsto'}</span><b class="${tot < custo ? 'neg' : 'pos'}">${R(Math.abs(tot - custo))}</b></li>`}</ul>${falta ? '<p class="mute">O custo e o lucro aparecem quando todos os produtos tiverem receita e os ingredientes tiverem preço.</p>' : ''}${junta && !falta ? `<p class="mute">Nesse dia já há mais ${N(mais(junta))} ${h(unv(prod(junta.produto), mais(junta)))}. O custo já conta as levas divididas.</p>` : ''}${avisoEstoque({ id: f.id || 'novo', status: 'aberto', produzir: f.d.produzir, itens, extras }, ex.db)}` : '';
+  } else if (f.tipo === 'fornada') {
+    const itens = itensDe(f.d).filter((i) => i.produto && i.qtd > 0); if (!itens.length) { c.innerHTML = ''; return; }
+    const plano = f.d.feito === 'plano', aviso = plano || f.d.tirar ? avisoEstoque({ id: f.id || 'novo', status: 'aberto', plano: true, produzir: plano ? f.d.dia : hoje(), itens, extras: [] }) : '';
+    c.innerHTML = `<ul class="lista conta"><li><span>Tempo de trabalho</span><b>${horas(M.minutosDe(db, itens))}</b></li>${itens.map((i) => { const x = M.custoProduto(db, prod(i.produto), i.qtd); return x.semPreco.length || !prod(i.produto).receita.length ? '' : `<li><span>Custo de cada ${h(prod(i.produto).nome.toLowerCase())}</span><b>${R(x.total)}</b></li>`; }).join('')}</ul>${avisoReceita(itens)}${aviso}`;
+  } else if (f.tipo === 'venda') {
+    const t = itensDe(f.d).reduce((s, i) => s + i.qtd * i.preco, 0); c.innerHTML = `<ul class="lista conta"><li><span>Total da venda</span><b class="t">${R(t)}</b></li></ul>`;
   } else if (f.tipo === 'forno') {
     const v = M.custoHora({ forno: Object.fromEntries(CAMPOS_FORNO.map((k) => [k, M.numero(f.d[k]) || 0])) });
     c.innerHTML = `<ul class="lista conta">${Object.entries(v).filter((x) => x[1]).map(([k, x]) => `<li><span>${M.EQUIP[k]}</span><b>${R(x)} por hora</b></li>`).join('')}</ul>`;
@@ -685,7 +728,7 @@ function espacoLivre() {
   return de;
 }
 const periodoLimpar = (d) => (d.quanto === 'livre' ? [d.de, d.ate] : ['0000-01-01', M.somaDias(`${outroMes(hoje().slice(0, 7), -d.quanto)}-01`, -1)]);
-const oQueSai = (l) => [[l.pedidos.length, 'pedido', 'pedidos'], [l.movs.length, 'entrada ou saída do estoque', 'entradas e saídas do estoque'], [l.tarefas.length, 'tarefa feita', 'tarefas feitas'], [l.custos.length, 'gasto avulso', 'gastos avulsos']].filter((x) => x[0]).map(([n, a, b]) => `${n} ${n === 1 ? a : b}`).join(', ');
+const oQueSai = (l) => [[l.pedidos.length, 'pedido', 'pedidos'], [l.movs.length, 'entrada ou saída do estoque', 'entradas e saídas do estoque'], [l.prontos.length, 'registro de prontos', 'registros de prontos'], [l.tarefas.length, 'tarefa feita', 'tarefas feitas'], [l.custos.length, 'gasto avulso', 'gastos avulsos']].filter((x) => x[0]).map(([n, a, b]) => `${n} ${n === 1 ? a : b}`).join(', ');
 function previaLimpar(d) {
   const [de, ate] = periodoLimpar(d); if (!de || !ate) return '<p class="mute">Escolha as duas datas.</p>';
   if (de > ate) return '<p class="erro">A primeira data precisa vir antes da segunda.</p>';
@@ -760,6 +803,36 @@ const GRAVAR = {
     if (id) { delete acha('pedidos', id).semCadastro; Object.assign(acha('pedidos', id), x); }
     else { const s = M.numero(d.sinal); db.pedidos.push({ id: M.novoId(), feitoEm: hoje(), ...x, status: 'aberto', pagamentos: s > 0 ? [{ data: hoje(), valor: s, forma: d.sinalforma }] : [] }); }
   },
+  fornada(d, id) {
+    const itens = itensDe(d).filter((i) => i.produto && i.qtd > 0).map(({ produto, qtd }) => ({ produto, qtd })), vale = M.numero(d.vale) || 0;
+    if (!itens.length) return 'Escolha ao menos um produto e a quantidade.';
+    if (!d.dia) return 'Diga o dia.';
+    if (d.vale.trim() && !(vale > 0 && Number.isInteger(vale))) return 'A validade é um número inteiro de dias.';
+    if (d.feito === 'plano') {
+      const x = { plano: true, status: 'aberto', cliente: '', produzir: d.dia, horaProduzir: d.hora, entrega: `${d.dia}T23:59`, itens, vale, obs: '' };
+      if (id) Object.assign(acha('planos', id), x); else db.planos.push({ id: M.novoId(), ...x });
+      return;
+    }
+    if (d.dia > hoje()) return 'Esse dia ainda não chegou. Para uma data futura, escolha “Vou produzir”.';
+    const corte = M.cortePronto(db, itens); if (corte && d.dia <= corte) return `O histórico até ${diaTodo(corte)} foi apagado. Use uma data depois desse dia.`;
+    M.fazerPronto(db, { itens, dia: d.dia, vale, tirar: d.tirar, plano: id });
+  },
+  venda(d) {
+    const itens = itensDe(d).filter((i) => i.qtd > 0), nome = d.cliente.trim();
+    if (!itens.length) return 'Diga quantos vendeu.';
+    const pouco = itens.find((i) => !M.temPronto(db, [i])); if (pouco) return `Só há ${N(M.estoqueProntos(db)[pouco.produto]?.qtd || 0)} de ${prod(pouco.produto).nome}. Se fez mais, registre a produção primeiro.`;
+    if (itens.some((i) => !(i.preco > 0))) return 'Confira o preço.';
+    if (!d.forma) return 'Diga como pagou.';
+    if (d.forma === 'depois' && !nome) return 'Para pagar depois, ponha o nome do cliente.';
+    if (!d.dia || d.dia > hoje()) return 'Confira o dia da venda.';
+    const corte = M.cortePronto(db, itens.map((i) => ({ produto: i.produto, qtd: 0 }))); if (corte && d.dia <= corte) return `O histórico até ${diaTodo(corte)} foi apagado. Use uma data depois desse dia.`;
+    let c = nome ? M.clientesDe(db, nome)[0] : null; if (nome && !c) db.clientes.push(c = { id: M.novoId(), nome, fone: '', insta: '' });
+    M.venderPronto(db, { itens, dia: d.dia, hora: new Date().toTimeString().slice(0, 5), cliente: c, forma: d.forma === 'depois' ? '' : d.forma });
+  },
+  pronto(d, id) {
+    const q = M.numero(d.qtd); if (q == null || q < 0 || (d.tipo === 'perda' && !q)) return 'Diga a quantidade.';
+    if (!M.acertarPronto(db, id, d.tipo, q, hoje())) return 'Não há tantos prontos assim.';
+  },
   tarefa(d, id) {
     if (!d.titulo.trim() || !d.data) return 'Diga o que fazer e em que dia.';
     const x = { ...d, titulo: d.titulo.trim(), cobrir: d.tipo === 'mercado' ? d.cobrir : '' };
@@ -827,7 +900,7 @@ const GRAVAR = {
   },
 };
 const CAMPOS_FORNO = ['botijao', 'quilos', 'gasForno', 'gasFogao', 'potencia', 'tarifa'];
-const FEITO = { cliente: 'Cliente salvo.', precos: 'Preços salvos.', forno: 'Forno e fogão atualizados.', pedido: 'Pedido salvo.', tarefa: 'Tarefa salva.', compra: 'Compra somada ao estoque.', insumo: 'Salvo no estoque.', acerto: 'Estoque acertado.', produto: 'Produto salvo.', custo: 'Gasto salvo.', config: 'Valores atualizados.', marca: 'Seu negócio foi atualizado.' };
+const FEITO = { fornada: 'Produção salva.', venda: 'Venda registrada.', pronto: 'Acerto salvo.', cliente: 'Cliente salvo.', precos: 'Preços salvos.', forno: 'Forno e fogão atualizados.', pedido: 'Pedido salvo.', tarefa: 'Tarefa salva.', compra: 'Compra somada ao estoque.', insumo: 'Salvo no estoque.', acerto: 'Estoque acertado.', produto: 'Produto salvo.', custo: 'Gasto salvo.', config: 'Valores atualizados.', marca: 'Seu negócio foi atualizado.' };
 
 function apagar({ tipo, id }) {
   if (tipo === 'insumo') {
@@ -837,8 +910,11 @@ function apagar({ tipo, id }) {
     acha('insumos', id).arquivado = true;
   } else if (tipo === 'produto') {
     if (db.pedidos.some((p) => p.status === 'aberto' && p.itens.some((i) => i.produto === id))) return 'Há pedido em aberto com este produto.';
+    if (db.planos.some((p) => p.itens.some((i) => i.produto === id))) return 'Há produção programada com este produto.';
+    if (M.estoqueProntos(db)[id]?.qtd > 0) return 'Ainda há deste produto pronto para vender. Acerte em Estoque, Prontos.';
     acha('produtos', id).arquivado = true;
   } else if (tipo === 'custo' && acha('custos', id).tipo === 'mensal' && acha('custos', id).desde < hoje().slice(0, 7)) acha('custos', id).ate = outroMes(hoje().slice(0, 7), -1);
+  else if (tipo === 'fornada') db.planos = db.planos.filter((x) => x.id !== id);
   else { const l = `${tipo}s`; db[l] = db[l].filter((x) => x.id !== id); }
 }
 
@@ -849,9 +925,9 @@ const ultimaLeva = () => vivos('produtos').flatMap((p) => M.etapasDe(p)).map((e)
 const novaEtapa = (nome = '') => ({ nome, minutos: '', preparo: '', equip: '', forno: '', ...(/^(massa|recheio|cobertura)$/i.test(nome) && ultimaLeva() ? { modo: 'lote', lote: campoN(ultimaLeva()) } : { modo: 'um', lote: '' }), receita: /montagem/i.test(nome) ? [] : [novaLinha(ehEntrega(nome))] });
 const novaLinha = (emb) => ({ nome: '', qtd: '', med: emb ? 'un' : 'g' });
 // Atalhos para uma parte de uma aba.
-const LUGAR = { pedidos: { aba: 'agenda', modo: 'busca' }, clientes: { aba: 'clientes' }, comprar: { aba: 'estoque', lado: 'comprar' }, tenho: { aba: 'estoque', lado: 'tenho' } };
+const LUGAR = { pedidos: { aba: 'agenda', modo: 'busca' }, clientes: { aba: 'clientes' }, comprar: { aba: 'estoque', lado: 'comprar' }, tenho: { aba: 'estoque', lado: 'tenho' }, prontos: { aba: 'estoque', lado: 'prontos' } };
 const ACAO = {
-  ui: (b) => { const k = b.dataset.k; ui[k] = b.dataset.v; ui.mais = 1; if (k === 'aba' || k === 'sub') ui.busca = ''; if (k === 'aba' || k === 'sub') scrollTo(0, 0); if (k === 'aba') { ui.sub = 'contas'; ui.lado = db.pedidos.some((p) => p.status === 'aberto') ? 'comprar' : 'tenho'; } pintar(); },
+  ui: (b) => { const k = b.dataset.k; ui[k] = b.dataset.v; ui.mais = 1; if (k === 'aba' || k === 'sub') ui.busca = ''; if (k === 'aba' || k === 'sub') scrollTo(0, 0); if (k === 'aba') { ui.sub = 'contas'; ui.lado = M.aProduzir(db).length ? 'comprar' : 'tenho'; } pintar(); },
   parte: (b) => { fechar(); Object.assign(ui, LUGAR[b.dataset.v], { busca: b.dataset.q || '', sit: 'todos', cli: 'todos', mais: 1 }); scrollTo(0, 0); pintar(); },
   novopreco: (b) => mudar(`Novo preço: ${R(+b.dataset.v)}. Os pedidos já anotados continuam com o preço combinado.`, () => { prod(b.dataset.id).preco = +b.dataset.v; }),
   maishist: () => { ui.mais++; pintar(); },
@@ -860,7 +936,7 @@ const ACAO = {
   andar: (b) => { const n = +b.dataset.v; ui.dia = n ? M.somaDias(ui.dia, n * (ui.modo === 'semana' ? 7 : 1)) : hoje(); ui.mes = ui.dia.slice(0, 7); pintar(); },
   verdia: (b) => { ui.dia = b.dataset.v; ui.mes = ui.dia.slice(0, 7); ui.modo = 'dia'; pintar(); },
   mes: (b) => { ui[b.dataset.k] = outroMes(ui[b.dataset.k], +b.dataset.v); if (b.dataset.k === 'mes') ui.dia = ui.mes === hoje().slice(0, 7) ? hoje() : `${ui.mes}-01`; pintar(); },
-  novo: () => ({ inicio: () => abrir('escolher'), agenda: () => abrir('escolher'), clientes: () => ACAO.cliente({ dataset: {} }), estoque: () => ACAO.compra({ dataset: {} }), produtos: () => ACAO.produto({ dataset: {} }), financeiro: () => ACAO.custo({ dataset: {} }) })[ui.aba](),
+  novo: () => ({ inicio: () => abrir('escolher'), agenda: () => abrir('escolher'), clientes: () => ACAO.cliente({ dataset: {} }), estoque: () => (ui.lado === 'prontos' ? ACAO.fornada({ dataset: { v: 'feito' } }) : ACAO.compra({ dataset: {} })), produtos: () => ACAO.produto({ dataset: {} }), financeiro: () => ACAO.custo({ dataset: {} }) })[ui.aba](),
   cliente: (b) => { const c = acha('clientes', b.dataset.id); abrir('cliente', c ? { nome: c.nome, fone: c.fone, insta: c.insta && `@${c.insta}` } : { nome: '', fone: '', insta: '' }, c?.id); },
   vercliente: (b) => abrir('vercliente', {}, b.dataset.id),
   escolhercliente: (b) => { const d = ui.folha.d; d.fone = d.insta = ''; usarCliente(acha('clientes', b.dataset.id)); calcular(); },
@@ -892,6 +968,21 @@ const ACAO = {
   excluirja: () => { const { id, d } = ui.folha, nome = acha('clientes', id).nome; fechar(); mudar(`${nome} saiu dos seus clientes.`, () => { M.excluirCliente(db, id, d.tudo); }); },
   compra: (b) => { if (!vivos('insumos').length) { ACAO.insumo({ dataset: {} }); return; } abrir('compra', { insumo: b.dataset.id || vivos('insumos')[0].id, qtd: b.dataset.q ? campoN(+b.dataset.q) : '', preco: '', total: '', data: hoje() }); },
   insumo: (b) => { const i = acha('insumos', b.dataset.id), emb = b.dataset.v === 'emb'; abrir('insumo', i ? { nome: i.nome, tipo: i.tipo || 'ing', min: campoN(i.min), preco: campoN(i.preco) } : { nome: '', tipo: emb ? 'emb' : 'ing', un: emb ? 'un' : 'kg', min: '', qtd: '', preco: '' }, i?.id); },
+  fornada: (b) => {
+    if (!vivos('produtos').length) { avisar('Cadastre primeiro o produto, na aba Produtos.'); return; }
+    const p = acha('planos', b.dataset.id); if (p) { abrir('fornada', { feito: 'plano', dia: p.produzir, hora: p.horaProduzir, vale: campoN(p.vale || null), tirar: true, itens: p.itens.map((i) => ({ produto: i.produto, qtd: campoN(i.qtd), preco: '' })) }, p.id); return; }
+    const plano = b.dataset.v === 'plano', ult = db.prontos.findLast((m) => m.tipo === 'feito'), dia = plano ? (ui.aba === 'agenda' && ['dia', 'mes'].includes(ui.modo) && ui.dia >= hoje() ? ui.dia : M.somaDias(hoje(), 1)) : hoje();
+    abrir('fornada', { feito: plano ? 'plano' : 'feito', dia, hora: '', vale: ult?.vence ? String(Math.round((M.dataDe(ult.vence) - M.dataDe(ult.data)) / 864e5)) : '', tirar: true, itens: [{ ...novoItem(), ...(acha('produtos', ult?.produto) && !prod(ult.produto).arquivado && { produto: ult.produto }), qtd: '' }] });
+  },
+  fazerplano: (b) => mudar('', () => { const id = M.fazerPlano(db, b.dataset.id, hoje()); return id && negativo(id, 'Produzido. Já está nos prontos, e os ingredientes saíram do estoque.'); }),
+  venda: (b) => {
+    const l = prontos(); if (!l.length) { avisar('Ainda não há nada pronto. Registre a produção primeiro.'); if (!ui.folha || ui.folha.tipo === 'escolher') ACAO.fornada({ dataset: { v: 'feito' } }); return; }
+    abrir('venda', { forma: '', dia: hoje(), cliente: '', itens: l.filter((x) => !b.dataset.id || x.p.id === b.dataset.id).map((x) => ({ produto: x.p.id, tem: x.qtd, qtd: b.dataset.id ? '1' : '', preco: campoN(x.p.preco || null) })) });
+  },
+  pronto: (b) => abrir('pronto', { tipo: 'perda', qtd: '' }, b.dataset.id),
+  desfornada: (b) => mudar('Produção desfeita, e os ingredientes voltaram ao estoque.', () => { if (!M.desfazerPronto(db, b.dataset.id)) { avisar('Parte dessa produção já saiu. Use a contagem para acertar.'); return false; } }),
+  usarpronto: (b) => mudar('Pronto. Saiu dos prontos, sem gastar ingredientes.', () => M.usarPronto(db, b.dataset.id, hoje())),
+  cancelarvenda: (b) => { const id = b.dataset.id; fechar(); mudar('Venda cancelada. Os produtos voltaram para os prontos.', () => { M.cancelarVenda(db, id); }); },
   acerto: (b) => abrir('acerto', { tipo: 'perda', qtd: '' }, b.dataset.id),
   produto: (b) => {
     if (ui.aba !== 'produtos') { ui.aba = 'produtos'; scrollTo(0, 0); pintar(); }
@@ -902,8 +993,8 @@ const ACAO = {
   forno: () => { const m = hoje().slice(0, 7); abrir('forno', { ...Object.fromEntries(CAMPOS_FORNO.map((k) => [k, campoN(db.forno[k])])), contas: db.custos.filter((c) => c.tipo === 'mensal' && !c.ate && c.desde <= m).map((c) => ({ id: c.id, nome: c.nome, forno: !!c.forno })) }); },
   precos: () => { const est = M.estoque(db), uso = new Set(vivos('produtos').flatMap((p) => p.receita.map((x) => x.insumo))); abrir('precos', { itens: vivos('insumos').filter((i) => est[i.id].custo === null).sort((a, b) => uso.has(b.id) - uso.has(a.id) || a.nome.localeCompare(b.nome, 'pt-BR')).map((i) => ({ id: i.id, preco: '' })) }); },
   config: () => abrir('config', Object.fromEntries(Object.entries(db.config).map(([k, v]) => [k, campoN(v)]))),
-  somar: (b) => { const f = ui.folha; if (f.tipo === 'pedido') f.d.itens.push(novoItem()); else { const e = f.d.etapas[+b.dataset.e]; e.receita.push(novaLinha(ehEntrega(e.nome))); } folha(); if (f.tipo === 'produto') $(`#f-etapas-${b.dataset.e}-receita-${f.d.etapas[+b.dataset.e].receita.length - 1}-nome`).focus(); },
-  tirar: (b) => { const f = ui.folha; (f.tipo === 'pedido' ? f.d.itens : f.d.etapas[+b.dataset.e].receita).splice(+b.dataset.v, 1); folha(); },
+  somar: (b) => { const f = ui.folha; if (f.tipo === 'pedido' || f.tipo === 'fornada') f.d.itens.push(f.tipo === 'fornada' ? { ...novoItem(), qtd: '' } : novoItem()); else { const e = f.d.etapas[+b.dataset.e]; e.receita.push(novaLinha(ehEntrega(e.nome))); } folha(); if (f.tipo === 'produto') $(`#f-etapas-${b.dataset.e}-receita-${f.d.etapas[+b.dataset.e].receita.length - 1}-nome`).focus(); },
+  tirar: (b) => { const f = ui.folha; (f.d.itens ? f.d.itens : f.d.etapas[+b.dataset.e].receita).splice(+b.dataset.v, 1); folha(); },
   etapa: (b) => {
     const l = ui.folha.d.etapas, nome = b.dataset.v, u = l[0];
     // Produto novo começa com uma etapa em branco: a primeira escolha dá nome a ela.
@@ -997,7 +1088,7 @@ const ACAO = {
 };
 const errosPapel = (d) => (!d.agenda && !d.ingredientes && !d.receitas ? 'Marque ao menos uma parte para imprimir.' : !d.ref || (d.tipo === 'livre' && !d.fim) ? 'Escolha a data.' : '');
 function negativo(id, ok) {
-  const e = M.estoque(db), n = db.movs.filter((m) => m.pedido === id && e[m.insumo].qtd < -1e-6).map((m) => acha('insumos', m.insumo).nome.toLowerCase());
+  const e = M.estoque(db), n = db.movs.filter((m) => (m.pedido === id || m.fornada === id) && e[m.insumo].qtd < -1e-6).map((m) => acha('insumos', m.insumo).nome.toLowerCase());
   return n.length ? `Baixa feita, mas o estoque ficou negativo em ${n.join(', ')}. Registre a compra que faltou.` : ok;
 }
 
@@ -1035,7 +1126,7 @@ document.addEventListener('input', (e) => {
     if (f === 'dia' && v && (d.produzir === M.somaDias(era || v, -1) || d.produzir > v)) { d.produzir = M.somaDias(v, -1); $('#f-produzir').value = d.produzir; }
     if (f === 'preco' && ui.folha.tipo === 'compra') { d.total = ''; $('#f-total').value = ''; }
     if (f === 'total') { d.preco = ''; $('#f-preco').value = ''; }
-    if (f === 'tipo') folha();
+    if (f === 'tipo' || (f === 'feito' && ui.folha.tipo === 'fornada')) folha();
   }
   if (ui.folha.tipo === 'memoria') { if (d.salvou) { d.salvou = false; folha(); } if (f === 'quanto') folha(); }
   calcular();
@@ -1067,7 +1158,7 @@ function comecar() {
   return `<div class="card"><h2>Por onde começar</h2><ol class="passo">${passo(1, rec, 'Cadastre o que você faz, com a receita', p.length && !rec ? 'Ainda há produto sem receita.' : 'Bolos, doces, salgados. Não precisa ter estoque.', `<button type="button" class="b p" data-a="${p.length ? 'ui' : 'produto'}" data-k="aba" data-v="produtos">${p.length ? 'Ver produtos' : 'Cadastrar produto'}</button>`)}${passo(2, ped, 'Registre os pedidos', 'O app soma as receitas e diz quanto vai de cada ingrediente.', p.length ? '<button type="button" class="b s p" data-a="novopedido">Registrar pedido</button>' : '')}${passo(3, est, 'Registre o estoque, se quiser', 'Com o que você já tem em casa, ele desconta e mostra só o que falta comprar.', vivos('insumos').length ? '<button type="button" class="b s p" data-a="parte" data-v="tenho">Ver estoque</button>' : '')}</ol></div>`;
 }
 const TELA = { inicio: telaInicio, agenda: telaAgenda, estoque: telaEstoque, clientes: () => PARTE.clientes(), produtos: telaProdutos, financeiro: telaFinanceiro };
-const SUB = { inicio: () => { const t = dt(hoje()); return t[0].toUpperCase() + t.slice(1); }, agenda: () => { const d = M.agenda(db, hoje(), hoje())[0], n = (q, s, p) => (q ? `${q} ${q > 1 ? p : s}` : ''); return `Hoje: ${[n(d?.produzir.length, 'pedido para fazer', 'pedidos para fazer'), n(d?.entregar.filter((p) => p.status !== 'entregue').length, 'entrega', 'entregas'), n(d?.tarefas.filter((t) => !t.feita).length, 'tarefa', 'tarefas')].filter(Boolean).join(', ') || 'nada pendente'}`; }, estoque: () => (ui.lado === 'comprar' ? 'O que falta para os pedidos' : 'O que tem e o que já está reservado'), clientes: () => 'Quem compra, quanto e com que frequência', produtos: () => 'Receitas, custo e preço de venda', financeiro: () => 'O que gastou e o que lucrou' };
+const SUB = { inicio: () => { const t = dt(hoje()); return t[0].toUpperCase() + t.slice(1); }, agenda: () => { const d = M.agenda(db, hoje(), hoje())[0], n = (q, s, p) => (q ? `${q} ${q > 1 ? p : s}` : ''); return `Hoje: ${[n(d?.produzir.length, 'produção', 'produções'), n(d?.entregar.filter((p) => p.status !== 'entregue').length, 'entrega', 'entregas'), n(d?.tarefas.filter((t) => !t.feita).length, 'tarefa', 'tarefas')].filter(Boolean).join(', ') || 'nada pendente'}`; }, estoque: () => (ui.lado === 'comprar' ? 'O que falta para os pedidos' : 'O que tem e o que já está reservado'), clientes: () => 'Quem compra, quanto e com que frequência', produtos: () => 'Receitas, custo e preço de venda', financeiro: () => 'O que gastou e o que lucrou' };
 const saudacao = () => { const n = new Date().getHours(); return `${n >= 5 && n < 12 ? 'Bom dia' : n >= 12 && n < 18 ? 'Boa tarde' : 'Boa noite'}${db.marca.pessoa ? `, ${db.marca.pessoa}` : ''}!`; };
 const titulo = (a) => (a[0] === 'inicio' ? saudacao() : a[1]);
 function pintar() {
@@ -1083,7 +1174,7 @@ function pintar() {
   document.querySelectorAll('#tela .chips').forEach((c, i) => { c.scrollLeft = x?.[i] || 0; });
   if (sel) $(sel)?.focus({ preventScroll: true });
   $('#abas').innerHTML = ABAS.map(([k, t, d]) => `<button type="button" data-a="ui" data-k="aba" data-v="${k}" ${k === ui.aba ? 'aria-current="page"' : ''}>${ico(d)}${t}</button>`).join('');
-  $('#mais span').textContent = a[3];
+  $('#mais span').textContent = ui.aba === 'estoque' && ui.lado === 'prontos' ? 'Produção' : a[3];
   if (ui.folha) folha();
 }
 
