@@ -1,5 +1,5 @@
 // Os personagens em GLB (jogos/modelos/*.glb, gerados por scripts/tripo/gerar.mjs):
-// o arquivo é um glTF 2.0 binário de verdade, com esqueleto humanoide, sete animações nomeadas,
+// o arquivo é um glTF 2.0 binário de verdade, com esqueleto humanoide, nove animações nomeadas,
 // a altura combinada, e recarrega no GLTFLoader do three com as animações tocando no AnimationMixer.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,7 +8,7 @@ import { PERSONAGENS } from '../jogos/src/personagens.js';
 
 const OSSOS = ['Hips', 'Spine', 'Chest', 'Neck', 'Head', 'LeftShoulder', 'LeftArm', 'LeftForeArm', 'LeftHand', 'RightShoulder', 'RightArm', 'RightForeArm', 'RightHand',
   'LeftUpLeg', 'LeftLeg', 'LeftFoot', 'LeftToes', 'RightUpLeg', 'RightLeg', 'RightFoot', 'RightToes'];
-const CLIPES = ['parada', 'correr', 'pular', 'cambalhota', 'cair', 'acenar', 'dancar'];
+const CLIPES = ['parada', 'correr', 'pular', 'cambalhota', 'cair', 'acenar', 'dancar', 'skate', 'patinete'];
 
 for (const { modelo } of PERSONAGENS.filter((p) => p.modelo)) {
   const nome = modelo.arquivo; const altura = modelo.altura;
@@ -56,14 +56,14 @@ for (const { modelo } of PERSONAGENS.filter((p) => p.modelo)) {
     assert.ok(tri <= 45000, `${tri} triângulos`);
   });
 
-  test(`${nome}: as sete animações, sem mover a raiz`, () => {
+  test(`${nome}: as nove animações, sem mover a raiz`, () => {
     const g = json();
     assert.deepEqual(g.animations.map((a) => a.name), CLIPES);
     const raizes = new Set(g.scenes[0].nodes);
     for (const a of g.animations) for (const c of a.channels) assert.ok(!raizes.has(c.target.node), `${a.name} mexe na raiz`);
   });
 
-  test(`${nome}: recarrega no GLTFLoader e as sete animações tocam no AnimationMixer`, async () => {
+  test(`${nome}: recarrega no GLTFLoader e as nove animações tocam no AnimationMixer`, async () => {
     globalThis.self ??= globalThis; // o GLTFLoader procura self.URL (no navegador, é a janela)
     const THREE = await import('../jogos/vendor/three.module.min.js');
     const { GLTFLoader } = await import('../jogos/vendor/GLTFLoader.js');
