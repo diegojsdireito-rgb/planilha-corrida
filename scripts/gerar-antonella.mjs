@@ -1,4 +1,5 @@
-// Gera jogos/modelos/antonella.glb: sobe o servidor local, abre scripts/gerar-antonella.html no
+// Gera a versão antiga da Antonella, montada só com código, em jogos/modelos/antonella-codigo.glb (o jogo
+// usa a de scripts/antonella-tripo/gerar.mjs): sobe o servidor local, abre scripts/gerar-antonella.html no
 // Chromium (Playwright), monta a menina com código e grava o GLB exportado pelo GLTFExporter.
 // Uso: node scripts/gerar-antonella.mjs   (precisa do Playwright com o Chromium instalado)
 import { createRequire } from 'node:module';
@@ -24,11 +25,11 @@ try {
   await pagina.waitForFunction(() => window.pronto, null, { timeout: 60000 });
   const { base64, triangulos, clipes } = await pagina.evaluate(() => window.gerarGLB());
   if (erros.length) throw new Error(erros.join('\n'));
-  const destino = new URL('../jogos/modelos/antonella.glb', import.meta.url);
+  const destino = new URL('../jogos/modelos/antonella-codigo.glb', import.meta.url);
   mkdirSync(new URL('.', destino), { recursive: true });
   const dados = Buffer.from(base64, 'base64');
   writeFileSync(destino, dados);
-  console.log(`antonella.glb: ${(dados.length / 1024).toFixed(0)} KB, ${triangulos} triângulos, clipes: ${clipes.join(', ')}`);
+  console.log(`antonella-codigo.glb: ${(dados.length / 1024).toFixed(0)} KB, ${triangulos} triângulos, clipes: ${clipes.join(', ')}`);
 } finally {
   await navegador.close();
   servidor.kill();

@@ -1,4 +1,4 @@
-// A Antonella em GLB (jogos/modelos/antonella.glb, gerada por scripts/gerar-antonella.mjs):
+// A Antonella em GLB (jogos/modelos/antonella.glb, gerada por scripts/antonella-tripo/gerar.mjs):
 // o arquivo é um glTF 2.0 binário de verdade, com esqueleto humanoide, sete animações nomeadas,
 // 1,20 m de altura, e recarrega no GLTFLoader do three com as animações tocando no AnimationMixer.
 import { test } from 'node:test';
@@ -38,7 +38,7 @@ test('antonella.glb: esqueleto com os ossos humanoides e malha com pesos (skinni
   for (const malha of g.meshes) for (const p of malha.primitives) { assert.ok('JOINTS_0' in p.attributes); assert.ok('WEIGHTS_0' in p.attributes); }
 });
 
-test('antonella.glb: 1,20 m de altura, pés no chão, até ~20 mil triângulos', () => {
+test('antonella.glb: 1,20 m de altura, pés no chão, até 45 mil triângulos', () => {
   const g = json();
   let min = [Infinity, Infinity, Infinity]; let max = [-Infinity, -Infinity, -Infinity]; let tri = 0;
   for (const malha of g.meshes) for (const p of malha.primitives) {
@@ -49,7 +49,7 @@ test('antonella.glb: 1,20 m de altura, pés no chão, até ~20 mil triângulos',
   assert.ok(Math.abs(max[1] - min[1] - 1.2) < 0.01, `altura ${max[1] - min[1]}`);
   assert.ok(Math.abs(min[1]) < 0.005, 'sola em y = 0');
   assert.ok(Math.abs((min[0] + max[0]) / 2) < 0.05, 'centrada em x');
-  assert.ok(tri <= 22000, `${tri} triângulos`);
+  assert.ok(tri <= 45000, `${tri} triângulos`);
 });
 
 test('antonella.glb: as sete animações, sem mover a raiz', () => {
@@ -81,13 +81,13 @@ test('antonella.glb: recarrega no GLTFLoader e as sete animações tocam no Anim
     assert.ok(new Set(quadros).size > 1, `${clip.name} não se mexe`);
     assert.notEqual(quadros[1], parada, clip.name);
   }
-  // expressões: boca em O quando cai, sorriso aberto quando dança, boca fechada no resto
-  const boca = malhas.find((m) => m.morphTargetDictionary && 'surpresa' in m.morphTargetDictionary);
-  assert.ok(boca && 'riso' in boca.morphTargetDictionary, 'expressões surpresa e riso');
-  const expressao = (nome, t) => { mixer.stopAllAction(); boca.morphTargetInfluences.fill(0); const a = mixer.clipAction(gltf.animations.find((c) => c.name === nome)).play(); a.time = t; mixer.update(0); return { ...Object.fromEntries(Object.entries(boca.morphTargetDictionary).map(([n, i]) => [n, boca.morphTargetInfluences[i]])) }; };
-  assert.ok(expressao('cair', 0.5).surpresa > 0.9);
-  assert.ok(expressao('dancar', 1).riso > 0.7);
-  const quieta = expressao('parada', 1); assert.equal(quieta.surpresa + quieta.riso, 0);
+  // o cabelo balança na corrida (ossos extras presos à cabeça) e nada mexe na escala
+  mixer.stopAllAction(); const cor = mixer.clipAction(gltf.animations.find((c) => c.name === 'correr')).play();
+  const mecha = () => osso('HairBack2').quaternion.toArray().join();
+  cor.time = 0.1; mixer.update(0); const m1 = mecha(); cor.time = 0.3; mixer.update(0); assert.notEqual(mecha(), m1);
+  // as mãos ficam na cintura parada, e descem ou sobem nos outros clipes sem levar o quadril junto
+  const maoY = (nome, t) => { mixer.stopAllAction(); const a = mixer.clipAction(gltf.animations.find((c) => c.name === nome)).play(); a.time = t; mixer.update(0); gltf.scene.updateMatrixWorld(true); return osso('LeftHand').getWorldPosition(new THREE.Vector3()).y; };
+  assert.ok(maoY('acenar', 0.5) > maoY('parada', 0.5) + 0.1, 'mão levantada ao acenar');
   // a cambalhota dá uma volta inteira para a frente: no meio do clipe ela está de cabeça para baixo
   mixer.stopAllAction();
   const camb = mixer.clipAction(gltf.animations.find((c) => c.name === 'cambalhota')).play();

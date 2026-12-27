@@ -340,8 +340,8 @@ export function criarMundo(canvas) {
         camera.position.set(px, 1.1, -3.9);
         camera.lookAt(px, -0.02, 0);
       } else {
-        camera.position.set(px - 0.62, 1.05, -2.75);
-        camera.lookAt(px - 0.62, 0.84, 0);
+        camera.position.set(px - 0.5, 1.05, -2.75);
+        camera.lookAt(px - 0.5, 0.84, 0);
       }
     } else {
       // na nave a câmera se afasta um pouco, para caber o disco voador inteiro

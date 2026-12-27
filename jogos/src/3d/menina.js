@@ -1439,14 +1439,26 @@ export function criarMenina() {
     new GLTFLoader().load(new URL('../../modelos/antonella.glb', import.meta.url).href, (gltf) => {
       const grupo = new THREE.Group(); grupo.rotation.y = Math.PI; // o arquivo olha para -Z; aqui ela olha para +Z
       grupo.scale.setScalar(ALTURA_PROCEDURAL / 1.2);
-      // no jogo, o mesmo material de desenho animado dos outros personagens (o GLB traz PBR para fora do jogo)
-      const toons = new Map();
-      const emDesenho = (m) => {
+      // no jogo, a textura do modelo com o material leve dos outros personagens. As luzes da pista são
+      // fortes e coloridas: a cor da textura perde um pouco de saturação antes de ser iluminada, senão o
+      // cabelo quase preto ficava avermelhado e o azul-marinho, roxo.
+      const materiais = new Map();
+      const doJogo = (m) => {
         if (!m.isMeshStandardMaterial || !m.map) return m;
-        if (!toons.has(m)) toons.set(m, desenho({ name: m.name, map: m.map, side: m.side }));
-        return toons.get(m);
+        if (!materiais.has(m)) {
+          const novo = desenho({ name: m.name, map: m.map, side: m.side });
+          m.map.anisotropy = 4;
+          const menos = m.name === 'Cabelo' ? '0.45' : '0.16';
+          // de longe, os texels claros vizinhos no atlas vazavam no cabelo como pontinhos: ele tem um teto de claridade
+          const teto = m.name === 'Cabelo' ? '\n  diffuseColor.rgb = min(diffuseColor.rgb, vec3(0.095, 0.066, 0.055));' : '';
+          novo.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), ${menos});${teto}`); };
+          novo.customProgramCacheKey = () => `antonella-${menos}`;
+          materiais.set(m, novo);
+        }
+        return materiais.get(m);
       };
-      gltf.scene.traverse((o) => { if (o.isMesh) { o.material = emDesenho(o.material); o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
+      // (o cabelo, de fios finos sobrepostos, não recebe sombra: no mapa de sombras da pista ela virava pontinhos)
+      gltf.scene.traverse((o) => { if (o.isMesh) { o.material = doJogo(o.material); o.castShadow = true; o.receiveShadow = o.material.name !== 'Cabelo'; o.frustumCulled = false; } });
       grupo.add(gltf.scene); grupo.visible = false; raiz.add(grupo);
       const mixer = new THREE.AnimationMixer(gltf.scene);
       const acoes = {};
@@ -1507,6 +1519,7 @@ export function criarMenina() {
     const g = modelo.grupo;
     if (['skate', 'skateAbaixa', 'heroi'].includes(estado)) g.rotation.set(corpo.rotation.x, Math.PI + corpo.rotation.y, 0); else g.rotation.set(0, Math.PI, 0);
     if (['heroi', 'nave', 'voo'].includes(estado)) g.position.copy(corpo.position); else g.position.set(0, 0, 0);
+    if (estado === 'nave') g.position.y -= 0.12; // o alto do cabelo cabe dentro da cúpula
   }
 
   return { raiz, vestir, posar };
