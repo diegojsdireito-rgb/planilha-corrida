@@ -48,8 +48,9 @@ const ARQUIVOS = [
   'icones/icone.svg',
   'index.html',
   'manifest.webmanifest',
-  // modelos/dj.glb fica de fora: só é baixado (e guardado) quando alguém escolhe o personagem
+  // modelos/dj.glb e o rosto dele ficam de fora: só são baixados (e guardados) quando alguém escolhe o personagem
   'modelos/antonella.glb',
+  'modelos/rosto-antonella.webp',
   'src/3d/anatomia.js',
   'src/3d/base.js',
   'src/3d/cenarios-novos.js',
@@ -61,6 +62,7 @@ const ARQUIVOS = [
   'src/3d/natal.js',
   'src/3d/perseguidores-novos.js',
   'src/3d/perseguidores.js',
+  'src/3d/rosto.js',
   'src/3d/tuneis.js',
   'src/3d/vagoes.js',
   'src/app.js',

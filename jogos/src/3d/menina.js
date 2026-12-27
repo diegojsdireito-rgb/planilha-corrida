@@ -1,6 +1,7 @@
 // A menina em 3D, mais realista: material que reage à luz como pele e tecido, braços e pernas
 // com formato de músculo (torneados), roupa com textura de tecido, tênis detalhado e cabelo
 // ondulado feito de várias mechas que balançam separadas.
+import { criarRosto } from './rosto.js';
 import { THREE, xDe, textura, ruido, sombrear, texBrilho, desenho } from './base.js';
 import { PELES, ROUPAS } from '../personagem.js';
 import { personagemDe, usa } from '../personagens.js';
@@ -1458,7 +1459,7 @@ export function criarMenina() {
       // no jogo, a textura do modelo com o material leve dos outros personagens. As luzes da pista são
       // fortes e coloridas: a cor da textura perde um pouco de saturação antes de ser iluminada, senão o
       // cabelo quase preto ficava avermelhado e o azul-marinho, roxo.
-      const materiais = new Map();
+      const materiais = new Map(); const rosto3d = criarRosto(def.arquivo);
       const doJogo = (m) => {
         if (!m.isMeshStandardMaterial || !m.map) return m;
         if (!materiais.has(m)) {
@@ -1467,8 +1468,9 @@ export function criarMenina() {
           const { menos, ganho, teto, piso } = AJUSTES[m.name] ?? { menos: 0.16 }; const n = (v) => v.toFixed(3);
           const conta = `\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), ${n(menos)});`
             + (ganho ? `\n  diffuseColor.rgb *= vec3(${ganho.map(n).join()});` : '') + (teto ? `\n  diffuseColor.rgb = min(diffuseColor.rgb, vec3(${teto.map(n).join()}));` : '') + (piso ? `\n  diffuseColor.rgb = max(diffuseColor.rgb, vec3(${piso.map(n).join()}));` : '');
-          novo.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>${conta}`); };
-          novo.customProgramCacheKey = () => `modelo${conta}`;
+          const temRosto = rosto3d && m.name === 'Corpo';
+          novo.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>${conta}`); if (temRosto) rosto3d.noShader(sh); };
+          novo.customProgramCacheKey = () => `modelo${conta}${temRosto ? def.arquivo : ''}`;
           materiais.set(m, novo);
         }
         return materiais.get(m);
@@ -1484,17 +1486,36 @@ export function criarMenina() {
         a.play(); a.setEffectiveWeight(0); acoes[clip.name] = { a, w: 0, dur: clip.duration };
       }
       const quadril = gltf.scene.getObjectByName('Hips');
-      Object.assign(m, { pronto: true, grupo, mixer, acoes, quadril, yQuadril: quadril.position.y, atual: null });
+      Object.assign(m, { pronto: true, rosto3d, grupo, mixer, acoes, quadril, yQuadril: quadril.position.y, atual: null });
     }, undefined, () => { m.falhou = true; }); // sem o arquivo: segue com o boneco feito em código
     return m;
   }
   const DOIS_PI = Math.PI * 2;
+  // a cara que o personagem faz em cada momento
+  function expressar(m, estado, t, dtp) {
+    if (!m.rosto3d) return;
+    if (m.estadoRosto !== estado) { m.estadoRosto = estado; m.desdeRosto = t; }
+    const ha = t - m.desdeRosto; let cara = [];
+    switch (estado) {
+      case 'vitrine': { const c = (t + 3) % 9; cara = c < 2.2 ? [c > 0.5 && c < 1.5 ? 'felizes' : 'normal', 'sorriso'] : c > 5 && c < 5.9 ? ['susto', 'normal'] : []; break; } // sorri ao acenar; às vezes se espanta com algo
+      case 'comemora': cara = [ha % 2.4 < 1.5 ? 'felizes' : 'normal', 'sorriso']; break;
+      case 'ar': case 'patineteAr': case 'voo': case 'heroi': case 'nave': cara = ['normal', 'sorriso']; break;
+      case 'cambalhota': cara = ['felizes', 'sorriso']; break;
+      case 'skate': case 'patinete': cara = ['normal', ha % 5 < 2.5 ? 'sorriso' : 'normal']; break;
+      case 'batida': cara = ha < 0.9 ? ['susto', 'susto'] : ['tristes', 'triste']; break;
+      case 'capturada': cara = ha < 0.7 ? ['susto', 'susto'] : ['tristes', 'triste']; break;
+      case 'triste': cara = ['tristes', 'triste']; break;
+      default:
+    }
+    m.rosto3d.expressao(...cara); m.rosto3d.passo(t, dtp >= 1 ? 0 : dtp);
+  }
   function animarModelo(estado, s, t, dtp, fase) {
     const modelo = quer?.pronto ? quer : null;
     esconderCorpo(Boolean(modelo) || Boolean(quer && !quer.falhou && performance.now() - quer.pedido < ESPERA_MODELO));
     for (const m of modelos.values()) if (m.pronto) m.grupo.visible = m === modelo && corpo.visible;
     const adulto = Boolean(modelo) && modelo.escala !== 1; aura.position.set(0, adulto ? 1.1 : 0.75, adulto ? 0.4 : 0); // o brilho fica atrás do corpo largo, sem tingir as pernas
     if (!modelo) return;
+    expressar(modelo, estado, t, dtp);
     // qual animação e, nas que acompanham o jogo, em que instante dela
     let clipe = 'parada'; let tempo = null;
     const dur = (n) => modelo.acoes[n].dur;
