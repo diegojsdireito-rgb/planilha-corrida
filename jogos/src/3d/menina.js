@@ -786,8 +786,9 @@ export function criarMenina() {
     const chave = `${p}-${r}-${estilo}-${quem}`;
     if (chave === visual) return;
     visual = chave;
-    querModelo = personagemDe(quem).id === 'antonella' && estilo === 'moletom'; // o modelo GLB veste o moletom 91
     const pers = personagemDe(quem);
+    // com modelo em GLB, ele é carregado só agora, na primeira vez que alguém escolhe o personagem
+    quer = pers.modelo && (!pers.modelo.estilo || pers.modelo.estilo === estilo) ? carregarModelo(pers.modelo) : null;
     if (pers.id !== quemAntes) {
       // cabelo, olhos e acessório de cada personagem da turma
       quemAntes = pers.id;
@@ -1417,12 +1418,13 @@ export function criarMenina() {
     animarModelo(estado, s, t, dtp, fase);
   }
 
-  // ---------- Antonella em GLB (jogos/modelos/antonella.glb) ----------
+  // ---------- personagens em GLB (jogos/modelos/*.glb) ----------
   // Malha com esqueleto e sete animações (parada, correr, pular, cambalhota, cair, acenar, dancar),
-  // tocadas pelo AnimationMixer. Enquanto o arquivo não chega, se ele não carregar ou para os outros
-  // personagens e estilos, fica a menina feita aqui em cima. Os acessórios da pista (skate, patinete,
-  // nave, mochila a jato e capa) continuam os de cima, em volta do modelo.
-  let querModelo = false; let modelo = null;
+  // tocadas pelo AnimationMixer. Se o arquivo não carregar, e para os outros personagens e estilos,
+  // fica o boneco feito aqui em cima. Os acessórios da pista (skate, patinete, nave, mochila a jato
+  // e capa) continuam os de cima, em volta do modelo.
+  const modelos = new Map(); let quer = null; // o que `vestir` pediu
+  const ESPERA_MODELO = 2500; // ms sem mostrar ninguém enquanto o arquivo chega; depois disso, o boneco
   // ?menina=codigo no endereço mostra sempre a menina feita em código (para comparar e testar)
   const soCodigo = typeof location !== 'undefined' && new URLSearchParams(location.search).get('menina') === 'codigo';
   const ALTURA_PROCEDURAL = 1.41; // altura da menina feita em código, para o modelo ocupar o mesmo lugar
@@ -1435,18 +1437,39 @@ export function criarMenina() {
     corpoEscondido = sim;
     for (const o of pecasDoCorpo) o.layers.set(sim ? 1 : 0); // a câmera e as sombras só desenham a camada 0
   }
-  if (typeof document !== 'undefined' && !soCodigo) {
-    new GLTFLoader().load(new URL('../../modelos/antonella.glb', import.meta.url).href, (gltf) => {
+  // Acerto de cor por material do GLB: `menos` saturação, `ganho` de luz e `teto` e `piso` de claridade (de
+  // longe, os texels vizinhos no atlas vazavam no cabelo e nas roupas como pontinhos e riscos).
+  const AJUSTES = {
+    Cabelo: { menos: 0.45, teto: [0.095, 0.066, 0.055] },
+    Escuro: { menos: 0.35, ganho: [2.1, 2, 2.1], teto: [0.07, 0.075, 0.085] }, // jaqueta e polo pretas: mais claras, para as dobras aparecerem na pista
+    Claro: { menos: 0.1, piso: [0.3, 0.29, 0.26] }, // calça clara: o contrário, sem riscos escuros nas costuras
+  };
+  function carregarModelo(def) {
+    if (typeof document === 'undefined' || soCodigo) return null;
+    if (modelos.has(def.arquivo)) return modelos.get(def.arquivo);
+    const m = { pronto: false, falhou: false, pedido: performance.now(), escala: def.escala, base: ALTURA_PROCEDURAL / def.altura }; modelos.set(def.arquivo, m);
+    new GLTFLoader().load(new URL(`../../modelos/${def.arquivo}`, import.meta.url).href, (gltf) => {
       const grupo = new THREE.Group(); grupo.rotation.y = Math.PI; // o arquivo olha para -Z; aqui ela olha para +Z
-      grupo.scale.setScalar(ALTURA_PROCEDURAL / 1.2);
-      // no jogo, o mesmo material de desenho animado dos outros personagens (o GLB traz PBR para fora do jogo)
-      const toons = new Map();
-      const emDesenho = (m) => {
+      // no jogo, a textura do modelo com o material leve dos outros personagens. As luzes da pista são
+      // fortes e coloridas: a cor da textura perde um pouco de saturação antes de ser iluminada, senão o
+      // cabelo quase preto ficava avermelhado e o azul-marinho, roxo.
+      const materiais = new Map();
+      const doJogo = (m) => {
         if (!m.isMeshStandardMaterial || !m.map) return m;
-        if (!toons.has(m)) toons.set(m, desenho({ name: m.name, map: m.map, side: m.side }));
-        return toons.get(m);
+        if (!materiais.has(m)) {
+          const novo = desenho({ name: m.name, map: m.map, side: m.side });
+          m.map.anisotropy = 4;
+          const { menos, ganho, teto, piso } = AJUSTES[m.name] ?? { menos: 0.16 }; const n = (v) => v.toFixed(3);
+          const conta = `\n  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11))), ${n(menos)});`
+            + (ganho ? `\n  diffuseColor.rgb *= vec3(${ganho.map(n).join()});` : '') + (teto ? `\n  diffuseColor.rgb = min(diffuseColor.rgb, vec3(${teto.map(n).join()}));` : '') + (piso ? `\n  diffuseColor.rgb = max(diffuseColor.rgb, vec3(${piso.map(n).join()}));` : '');
+          novo.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <map_fragment>', `#include <map_fragment>${conta}`); };
+          novo.customProgramCacheKey = () => `modelo${conta}`;
+          materiais.set(m, novo);
+        }
+        return materiais.get(m);
       };
-      gltf.scene.traverse((o) => { if (o.isMesh) { o.material = emDesenho(o.material); o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
+      // (o cabelo, de fios finos sobrepostos, não recebe sombra: no mapa de sombras da pista ela virava pontinhos)
+      gltf.scene.traverse((o) => { if (o.isMesh) { o.material = doJogo(o.material); o.castShadow = true; o.receiveShadow = o.material.name !== 'Cabelo'; o.frustumCulled = false; } });
       grupo.add(gltf.scene); grupo.visible = false; raiz.add(grupo);
       const mixer = new THREE.AnimationMixer(gltf.scene);
       const acoes = {};
@@ -1456,16 +1479,17 @@ export function criarMenina() {
         a.play(); a.setEffectiveWeight(0); acoes[clip.name] = { a, w: 0, dur: clip.duration };
       }
       const quadril = gltf.scene.getObjectByName('Hips');
-      modelo = { grupo, mixer, acoes, quadril, yQuadril: quadril.position.y, atual: null };
-    }, undefined, () => { modelo = null; }); // sem o arquivo: segue com a menina feita em código
+      Object.assign(m, { pronto: true, grupo, mixer, acoes, quadril, yQuadril: quadril.position.y, atual: null });
+    }, undefined, () => { m.falhou = true; }); // sem o arquivo: segue com o boneco feito em código
+    return m;
   }
   const DOIS_PI = Math.PI * 2;
   function animarModelo(estado, s, t, dtp, fase) {
-    const usar = Boolean(modelo) && querModelo;
-    esconderCorpo(usar);
+    const modelo = quer?.pronto ? quer : null;
+    esconderCorpo(Boolean(modelo) || Boolean(quer && !quer.falhou && performance.now() - quer.pedido < ESPERA_MODELO));
+    for (const m of modelos.values()) if (m.pronto) m.grupo.visible = m === modelo && corpo.visible;
+    const adulto = Boolean(modelo) && modelo.escala !== 1; aura.position.set(0, adulto ? 1.1 : 0.75, adulto ? 0.4 : 0); // o brilho fica atrás do corpo largo, sem tingir as pernas
     if (!modelo) return;
-    modelo.grupo.visible = usar && corpo.visible;
-    if (!usar) return;
     // qual animação e, nas que acompanham o jogo, em que instante dela
     let clipe = 'parada'; let tempo = null;
     const dur = (n) => modelo.acoes[n].dur;
@@ -1507,6 +1531,9 @@ export function criarMenina() {
     const g = modelo.grupo;
     if (['skate', 'skateAbaixa', 'heroi'].includes(estado)) g.rotation.set(corpo.rotation.x, Math.PI + corpo.rotation.y, 0); else g.rotation.set(0, Math.PI, 0);
     if (['heroi', 'nave', 'voo'].includes(estado)) g.position.copy(corpo.position); else g.position.set(0, 0, 0);
+    if (estado === 'nave') g.position.y -= 0.12; // o alto da cabeça cabe dentro da cúpula
+    g.scale.setScalar(modelo.base * (estado === 'nave' ? 1 : modelo.escala)); // (a nave é do tamanho da turma)
+    if (modelo.escala !== 1 && ['heroi', 'voo'].includes(estado)) { corpo.scale.multiplyScalar(modelo.escala); corpo.scale.z *= 1.35; } // a capa e a mochila a jato vão para as costas do adulto
   }
 
   return { raiz, vestir, posar };

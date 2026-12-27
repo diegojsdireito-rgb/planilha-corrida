@@ -69,7 +69,7 @@ export function montar(area, ctl) {
   // o que a menina 3D mostra: personagem, pele, cor e estilo de roupa
   const visualAtual = () => {
     const c = prefs.carteira;
-    if (previa && previa !== c.personagem) return { ...prefs.personagem, pele: personagemDe(previa).pele, estilo: c.estilo, personagem: previa, palco: 'galeria' };
+    if (previa && previa !== c.personagem) return { ...prefs.personagem, pele: personagemDe(previa).pele, estilo: personagemDe(previa).estilo ?? c.estilo, personagem: previa, palco: 'galeria' };
     return { ...prefs.personagem, estilo: c.estilo, personagem: c.personagem, palco: previa ? 'galeria' : undefined };
   };
   let capturada = null; // segundos desde que quem persegue a alcançou (cena da captura)

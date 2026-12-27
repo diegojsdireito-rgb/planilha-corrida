@@ -1,9 +1,11 @@
 // A turma da Corrida dos Cachinhos: personagens originais que dá para desbloquear com moedas.
 // Cada um tem penteado, cor de cabelo, olhos, tom de pele e acessório próprios; as roupas
-// (estilos da Loja) servem em todos. Sem DOM nem 3D: a loja e os testes usam só os dados.
+// (estilos da Loja) servem em todos, menos em quem tem `modelo` (um GLB de jogos/modelos, com a roupa
+// dele): `altura` é a do arquivo, `escala` é o tamanho no jogo em relação à Antonella e `estilo`, se
+// houver, é a única roupa com que o modelo aparece. Sem DOM nem 3D: a loja e os testes usam só os dados.
 
 export const PERSONAGENS = [
-  { id: 'antonella', nome: 'Antonella', titulo: 'Superpulo', dom: 'superpulo', iconeDom: '⏫', textoDom: 'Pula 15% mais alto.', preco: 0, cabelo: 'cachos', corCabelo: '#26160e', olhos: '#2e1a0e', pele: 1, corPele: '#dca377', menino: false, acessorios: ['mochila'], corMochila: '#c9417c', estilo: 'moletom', arte: 'arte/cachinhos.jpg', arteCorpo: 'arte/cachinhos-corpo.jpg' },
+  { id: 'antonella', nome: 'Antonella', titulo: 'Superpulo', dom: 'superpulo', iconeDom: '⏫', textoDom: 'Pula 15% mais alto.', preco: 0, modelo: { arquivo: 'antonella.glb', altura: 1.2, escala: 1, estilo: 'moletom' }, cabelo: 'cachos', corCabelo: '#26160e', olhos: '#2e1a0e', pele: 1, corPele: '#dca377', menino: false, acessorios: ['mochila'], corMochila: '#c9417c', estilo: 'moletom', arte: 'arte/cachinhos.jpg', arteCorpo: 'arte/cachinhos-corpo.jpg' },
   { id: 'nico', nome: 'Nico', titulo: 'Veloz e ágil', dom: 'agil', iconeDom: '⚡', textoDom: 'Troca de faixa mais rápido e pula um pouco mais alto.', preco: 0, cabelo: 'topete', corCabelo: '#5b3520', olhos: '#6a4222', pele: 1, menino: true, acessorios: ['fones', 'mochila', 'pulseiras'], corMochila: '#26262b', corFone: '#2a3fb0', estilo: 'corredor', arte: 'arte/tito.jpg', arteCorpo: 'arte/tito-corpo.jpg' },
   { id: 'luna', nome: 'Luna', titulo: 'Coleta extra', dom: 'coleta', iconeDom: '⭐', textoDom: 'Ganha uma moeda a mais a cada quatro que pega.', preco: 500, cabelo: 'rabo', corCabelo: '#3a2317', olhos: '#5a3a20', pele: 1, menino: false, acessorios: ['fones', 'mochila', 'pulseiras'], corMochila: '#e8b21f', corFone: '#8a4fd6', estilo: 'street', corRoupa: '#8a4fd6' },
   { id: 'kai', nome: 'Kai', titulo: 'Desvio rápido', dom: 'desvio', iconeDom: '⏩', textoDom: 'Troca de faixa muito mais rápido.', preco: 700, cabelo: 'curto', corCabelo: '#17130f', olhos: '#3a2a1c', pele: 1, menino: true, acessorios: ['mochila', 'pulseiras'], corMochila: '#26262b', estilo: 'skatista', corRoupa: '#2e9e4f' },
@@ -13,12 +15,17 @@ export const PERSONAGENS = [
   { id: 'enzo', nome: 'Enzo', titulo: 'Explosão de impulso', dom: 'explosao', iconeDom: '🔥', textoDom: 'Raios e moedas enchem a supercarga 40% mais rápido.', preco: 1500, cabelo: 'curto', corCabelo: '#4a2c1a', olhos: '#5a3a20', pele: 1, menino: true, acessorios: ['mochila', 'pulseiras'], corMochila: '#26262b', estilo: 'skatista', corRoupa: '#e23a34' },
   { id: 'sofia', nome: 'Sofia', titulo: 'Tempo extra', dom: 'tempo', iconeDom: '⏱️', textoDom: 'Os poderes da pista duram 25% mais.', preco: 1700, cabelo: 'trancas', corCabelo: '#4a2c1a', olhos: '#5a3a20', pele: 1, menino: false, acessorios: ['oculos', 'mochila'], corOculos: '#18b0b8', corMochila: '#d6457a', estilo: 'street', corRoupa: '#1fa3a8' },
   { id: 'theo', nome: 'Theo', titulo: 'Salto duplo', dom: 'saltoDuplo', iconeDom: '⏫', textoDom: 'Pode pular mais uma vez no ar.', preco: 2000, cabelo: 'curto', corCabelo: '#14100d', olhos: '#3a2415', pele: 3, menino: true, acessorios: ['mochila', 'pulseiras'], corMochila: '#2a3fb0', estilo: 'skatista', corRoupa: '#2748c4' },
+  // Adulto, em GLB (scripts/tripo). O resto (cabelo, roupa…) só aparece se o arquivo do modelo não carregar.
+  { id: 'dj', nome: 'DJ', titulo: 'Escudo de proteção', dom: 'escudo', iconeDom: '🛡️', textoDom: 'Larga com um escudo que aguenta uma batida.', preco: 0, modelo: { arquivo: 'dj.glb', altura: 1.8, escala: 1.3 }, cabelo: 'curto', corCabelo: '#1c1512', olhos: '#2e1a0e', pele: 1, menino: true, acessorios: ['oculos'], corOculos: '#15161a', estilo: 'corredor', corRoupa: '#1e2327', arte: 'arte/dj.jpg', arteCorpo: 'arte/dj-corpo.jpg' },
 ];
 
 // Acessórios de um personagem (os antigos têm um só, em "acessorio").
 export const usa = (p, item) => p.acessorio === item || Boolean(p.acessorios?.includes(item));
 
 export const personagemDe = (id) => PERSONAGENS.find((p) => p.id === id) ?? PERSONAGENS[0];
+
+// Tamanho em relação à Antonella (só muda em quem tem um modelo de outra altura).
+export const tamanhoDe = (id) => personagemDe(id).modelo?.escala ?? 1;
 
 const PELES = ['#f6d3b3', '#e8b48a', '#c68a5e', '#8d5a3b'];
 
