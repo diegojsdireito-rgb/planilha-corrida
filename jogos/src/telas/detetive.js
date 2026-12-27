@@ -284,6 +284,11 @@ function carimbo(c, horaTexto) {
 
 const retratoDetetive = (sorriso = 'feliz') => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(retrato({ ...(prefs.personagem ?? {}), estilo: prefs.carteira?.estilo, sorriso }))}`;
 
+// A detetive de corpo inteiro: quadros da Antonella 3D (scripts/tripo/poses), um por humor.
+const POSES = { feliz: 'parada', brava: 'parada', alegre: 'acenar', rindo: 'dancar', uau: 'surpresa', correndo: 'correr' };
+const calma = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
+const poseDetetive = (humor = 'feliz') => `arte/antonella-${POSES[humor] ?? 'parada'}${calma?.matches ? '-parado' : ''}.webp`;
+
 // ---------- Novelinha: personagens e objetos das cenas ----------
 
 // O trapalhão disfarçado (chapéu, gola levantada e capa): só se vê o vulto e os olhos,
@@ -629,7 +634,7 @@ export function montar(area, ctl) {
         <ellipse cx="54" cy="56" rx="40" ry="14" fill="none" stroke="#fff" stroke-opacity=".35" stroke-width="1.4"/>
         <g class="dt-capa-lupa"><circle cx="78" cy="76" r="20" fill="#fff" fill-opacity=".3" stroke="#6d4325" stroke-width="6"/><path d="M92 90 108 106" stroke="#6d4325" stroke-width="9" stroke-linecap="round"/><path d="M68 70a12 12 0 0 1 10-8" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>
       </svg>
-      <img class="dt-capa-menina" alt="" src="${retratoDetetive('uau')}">
+      <img class="dt-capa-menina" alt="" src="${poseDetetive('alegre')}">
       <div class="dt-capa-texto"><small>Agência Lupa Mirim</small><strong>Detetive pelo Mundo</strong><span>Um trapalhão do Bando da Bagunça roubou um tesouro! Para onde vamos?</span>${seloPosto()}</div>`);
     const modos = el('div', 'dt-modos');
     for (const m of Object.values(dt.MODOS)) {
@@ -704,7 +709,7 @@ export function montar(area, ctl) {
     return ativa();
   }
 
-  const menina = (sorriso, classe) => `<img class="dt-nv-menina ${classe}" alt="" src="${retratoDetetive(sorriso)}">`;
+  const menina = (sorriso, classe) => `<img class="dt-nv-menina ${classe}" alt="" src="${poseDetetive(sorriso)}">`;
   const oA = (s) => (s.pronome === 'ela' ? 'a' : 'o');
 
   function cenaPlantao() {
@@ -822,7 +827,7 @@ export function montar(area, ctl) {
       status: 'Pega, detetive!', classe: 'dt-nv-persegue', dur: 2700, sons: [[0, 'passos'], [700, 'sirene'], [1400, 'passos']],
       html: `<div class="dt-nv-rolagem">${cena(c)}${cena(c)}</div><i class="dt-nv-chao"></i><div class="dt-nv-velocidade"></div>
         <div class="dt-nv-corre dt-nv-corre-fixo">${vulto()}<i class="dt-nv-poeira">${PUF}</i></div>
-        <div class="dt-nv-cacadora">${menina('brava', '')}<i class="dt-nv-poeira">${PUF}</i></div>
+        <div class="dt-nv-cacadora">${menina('correndo', '')}<i class="dt-nv-poeira">${PUF}</i></div>
         <div class="dt-nv-grande dt-nv-pega">Pega!</div>`,
       legenda: '🏃‍♀️ Achou o esconderijo! Corre, detetive!',
     };
@@ -1176,7 +1181,7 @@ export function montar(area, ctl) {
     const ativa = ctl.ativa();
     const palco = el('div', 'dt-local-palco', `${cenarioLugar(id)}
       <div class="dt-local-placa"><span aria-hidden="true">${L.icone}</span> ${esc(L.nome)} <small>· ${esc(c.nome)}</small></div>
-      <img class="dt-local-eu" alt="" src="${retratoDetetive('feliz')}">
+      <img class="dt-local-eu" alt="" src="${poseDetetive('feliz')}">
       <div class="dt-local-testemunha"><span class="dt-local-rosto" aria-hidden="true">${L.rosto}</span><small>${esc(L.quem)}</small></div>`);
     const eu = palco.querySelector('.dt-local-eu');
     const testemunha = palco.querySelector('.dt-local-testemunha');
@@ -1200,7 +1205,7 @@ export function montar(area, ctl) {
       const t = setTimeout(() => { pressa = null; fim(); }, pulando ? 0 : reduzido() ? Math.min(ms, 250) : ms);
       pressa = () => { clearTimeout(t); pressa = null; fim(); };
     });
-    const rosto = (sorriso) => { eu.src = retratoDetetive(sorriso); };
+    const rosto = (sorriso) => { eu.src = poseDetetive(sorriso); };
     const rolar = () => { chat.scrollTop = chat.scrollHeight; };
     const vivo = () => ativa() && caixa.isConnected;
 
@@ -1487,8 +1492,8 @@ export function montar(area, ctl) {
     }
     const palco = el('div', `dt-fim ${venceu ? 'venceu' : 'perdeu'}`);
     const cenaFim = venceu
-      ? `<div class="dt-fim-cena">${cena(c)}<div class="dt-jaula">${bicho(s)}<div class="dt-grades"></div></div><img class="dt-fim-menina" alt="" src="${retratoDetetive('rindo')}"><div class="dt-confete">${Array.from({ length: 18 }, (_, k) => `<i style="--x:${(k * 37) % 100}%;--d:${(k % 6) * 0.15}s;--c:${['#ff5c8a', '#ffd21f', '#3e8bff', '#2fbf71', '#a35cff'][k % 5]}"></i>`).join('')}</div></div>`
-      : `<div class="dt-fim-cena">${cena(c)}<div class="dt-fuga">${bicho(s)}<span class="dt-poeira">💨</span></div><img class="dt-fim-menina" alt="" src="${retratoDetetive('feliz')}"></div>`;
+      ? `<div class="dt-fim-cena">${cena(c)}<div class="dt-jaula">${bicho(s)}<div class="dt-grades"></div></div><img class="dt-fim-menina" alt="" src="${poseDetetive('rindo')}"><div class="dt-confete">${Array.from({ length: 18 }, (_, k) => `<i style="--x:${(k * 37) % 100}%;--d:${(k % 6) * 0.15}s;--c:${['#ff5c8a', '#ffd21f', '#3e8bff', '#2fbf71', '#a35cff'][k % 5]}"></i>`).join('')}</div></div>`
+      : `<div class="dt-fim-cena">${cena(c)}<div class="dt-fuga">${bicho(s)}<span class="dt-poeira">💨</span></div><img class="dt-fim-menina" alt="" src="${poseDetetive('feliz')}"></div>`;
     const posto = venceu ? dt.posto(dt.casosResolvidos(prefs.historico) + 1) : null;
     palco.innerHTML = `${cenaFim}<div class="dt-fim-texto"><strong>${venceu ? '🎉 Caso resolvido!' : est.fim === 'tempo' ? '⏰ O prazo acabou' : '💨 Escapou!'}</strong><p>${esc(texto)}</p>${venceu ? `<span class="dt-ganho">+${moedas} ${MOEDA}</span><p class="dt-fim-posto">${posto.icone} ${esc(dt.medalha(caso.nivel).nome[0].toUpperCase() + dt.medalha(caso.nivel).nome.slice(1))} · <b>${esc(posto.nome)}</b></p>` : ''}</div>`;
     if (venceu) {

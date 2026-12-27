@@ -1,0 +1,11 @@
+<body style="margin:0;background:transparent"><script type="importmap">{"imports":{"three":"../../../jogos/vendor/three.module.min.js"}}</script>
+<script type="module">
+import * as T from 'three'; import { GLTFLoader } from '../../../jogos/vendor/GLTFLoader.js';
+const W=300,H=400; const r=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true}); r.setPixelRatio(2); r.setSize(W,H); r.setClearColor(0,0);
+const s=new T.Scene(); s.add(new T.HemisphereLight(0xffffff,0xccbbbb,2.3)); const d=new T.DirectionalLight(0xffffff,1.7); s.add(d);
+const g=await new GLTFLoader().loadAsync('../../../jogos/modelos/antonella.glb'); s.add(g.scene); g.scene.traverse(o=>{o.frustumCulled=false});
+const mx=new T.AnimationMixer(g.scene); const c=new T.PerspectiveCamera(20,W/H,.1,20);
+window.clips=g.animations.map(a=>[a.name,a.duration]);
+window.quadro=(nome,t,ang)=>{mx.stopAllAction();const a=mx.clipAction(T.AnimationClip.findByName(g.animations,nome));a.play();mx.setTime(t);const k=ang*Math.PI/180;const D=4.15;c.position.set(Math.sin(k)*D,.8,-Math.cos(k)*D);c.lookAt(0,.63,0);d.position.copy(c.position).add(new T.Vector3(.6,2,0));r.render(s,c);return r.domElement.toDataURL('image/png').split(',')[1];};
+document.title='ok';
+</script>
