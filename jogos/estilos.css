@@ -480,7 +480,7 @@ h2 { font-size: 20px; }
 .corrida-hud .poder { font-size: 13px; font-weight: 700; }
 .corrida .pausa { position: absolute; top: 8px; right: 8px; background: rgba(255, 255, 255, .85); }
 .corrida-camada { position: absolute; inset: 0; display: grid; place-items: center; background: rgba(20, 30, 50, .25); padding: 16px; }
-.corrida-camada[hidden] { display: none; }
+.corrida-camada[hidden] { display: none !important; } /* vence .modo-lobby, que deixava a camada invisível por cima do botão de pausa */
 .cartao-corrida {
   background: var(--cartao); border-radius: 22px; padding: 18px 20px; width: min(100%, 320px); text-align: center;
   display: flex; flex-direction: column; align-items: center; gap: 8px; box-shadow: 0 10px 30px rgba(0, 0, 0, .25);
