@@ -712,3 +712,12 @@ test('cenas extras: salvamento antigo (v:1, sem `cenas` nem `semente`) continua 
   dt.viajar(caso, volta, caso.rota[1]);
   assert.ok(!(volta.extras ?? []).some((e) => e.tipo === 'noite'), 'o que já foi visto continua guardado');
 });
+
+test('quem investiga: a Antonella ou a Ness, com todas as figuras no lugar', async () => {
+  const { existsSync } = await import('node:fs');
+  const { prefs } = await import('../jogos/src/dados.js');
+  assert.equal(prefs.detetive, 'antonella');
+  const arte = (n) => existsSync(new URL(`../jogos/arte/${n}.webp`, import.meta.url));
+  for (const quem of ['antonella', 'ness']) for (const p of ['parada', 'acenar', 'dancar', 'surpresa', 'correr']) assert.ok(arte(`${quem}-${p}`) && arte(`${quem}-${p}-parado`), `${quem} ${p}`);
+  for (const h of ['feliz', 'alegre', 'rindo', 'uau', 'brava']) assert.ok(arte(`ness-rosto-${h}`), h);
+});
