@@ -15,7 +15,7 @@ function arquivos(pasta) {
 }
 
 // grandes e pouco usados: baixados e guardados só na primeira vez que alguém usa (sem eles, há um substituto)
-const SOB_DEMANDA = ['modelos/dj.glb', 'modelos/rosto-dj.webp'];
+const SOB_DEMANDA = ['modelos/dj.glb', 'modelos/rosto-dj.webp', 'modelos/ness.glb', 'modelos/rosto-ness.webp'];
 
 test('sem internet: todo arquivo do app está na lista que fica guardada no aparelho', () => {
   const faltando = arquivos(raiz).filter((a) => a !== 'sw.js' && !/LICENSE|\.md$/.test(a) && !lista.includes(a) && !SOB_DEMANDA.includes(a));

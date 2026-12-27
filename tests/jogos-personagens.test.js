@@ -20,6 +20,14 @@ test('o DJ é de graça, tem o escudo e não muda quem já joga com a Antonella'
   assert.equal(tamanhoDe('antonella'), 1); assert.equal(tamanhoDe('nico'), 1); assert.ok(tamanhoDe('dj') > 1);
 });
 
+test('a Ness é de graça, larga com o ímã e usa o modelo dela', () => {
+  const ness = personagemDe('ness');
+  assert.equal(ness.nome, 'Ness'); assert.equal(ness.dom, 'ima'); assert.equal(ness.modelo.arquivo, 'ness.glb');
+  const r = loja.comprarPersonagem({ ...loja.carteiraNova(), moedas: 0 }, 'ness');
+  assert.equal(r.carteira.personagem, 'ness'); assert.equal(r.carteira.moedas, 0);
+  assert.ok(tamanhoDe('ness') > 1 && tamanhoDe('ness') < tamanhoDe('dj'));
+});
+
 test('carteira nova e carteira antiga começam com a Cachinhos', () => {
   assert.deepEqual(loja.carteiraNova().personagens, ['antonella']);
   const antiga = loja.normalizar({ moedas: 50, estilos: ['moletom'] });

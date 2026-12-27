@@ -6,7 +6,7 @@ import * as THREE from '../../vendor/three.module.min.js';
 export const OLHOS = { normal: -1, fechados: 1, felizes: 2, susto: 3, tristes: 4 };
 export const BOCAS = { normal: -1, sorriso: 5, susto: 6, triste: 7 };
 // altura do centro do rosto e até onde vai a frente da cabeça, na pose de ligação do arquivo
-const MEDIDAS = { 'antonella.glb': { cy: 1.02, frente: -0.03 }, 'dj.glb': { cy: 1.62, frente: -0.03 } };
+const MEDIDAS = { 'antonella.glb': { cy: 1.02, frente: -0.03 }, 'dj.glb': { cy: 1.62, frente: -0.03 }, 'ness.glb': { cy: 1.4756, frente: -0.03 } };
 const PISCADA = 0.2;
 
 export function criarRosto(arquivo) {
