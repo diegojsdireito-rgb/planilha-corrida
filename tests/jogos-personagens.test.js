@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import * as loja from '../jogos/src/loja.js';
-import { PERSONAGENS, personagemDe, miniatura } from '../jogos/src/personagens.js';
+import { PERSONAGENS, personagemDe, miniatura, tamanhoDe } from '../jogos/src/personagens.js';
 
 test('a turma tem personagens únicos e a primeira é de graça', () => {
   assert.ok(PERSONAGENS.length >= 6);
@@ -9,6 +9,15 @@ test('a turma tem personagens únicos e a primeira é de graça', () => {
   assert.equal(PERSONAGENS[0].preco, 0);
   for (const p of PERSONAGENS) assert.match(miniatura(p), /^<(svg|img)/);
   assert.equal(personagemDe('nao-existe').id, 'antonella');
+});
+
+test('o DJ é de graça, tem o escudo e não muda quem já joga com a Antonella', () => {
+  const dj = personagemDe('dj');
+  assert.equal(dj.nome, 'DJ'); assert.equal(dj.dom, 'escudo'); assert.equal(dj.modelo.arquivo, 'dj.glb');
+  const r = loja.comprarPersonagem({ ...loja.carteiraNova(), moedas: 0 }, 'dj');
+  assert.equal(r.carteira.personagem, 'dj'); assert.equal(r.carteira.moedas, 0);
+  assert.equal(loja.normalizar(r.carteira).personagem, 'dj');
+  assert.equal(tamanhoDe('antonella'), 1); assert.equal(tamanhoDe('nico'), 1); assert.ok(tamanhoDe('dj') > 1);
 });
 
 test('carteira nova e carteira antiga começam com a Cachinhos', () => {

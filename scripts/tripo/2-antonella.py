@@ -2,7 +2,7 @@
 
 Entrada (do passo 1): mP/mU/mN/mI.bin (malha média) e base.jpg.  Saída: sP/sU/sN/sI/sR.bin e atlas.png.
 Unidades do arquivo original: altura 1, pés em y = 0, frente para +Z; o lado esquerdo dela é +X.
-Uso: python3 2-separar.py <pasta de trabalho>
+Uso: python3 2-antonella.py <pasta de trabalho>
 """
 import sys
 import numpy as np

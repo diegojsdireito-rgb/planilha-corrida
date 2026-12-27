@@ -7,6 +7,8 @@ const ARQUIVOS = [
   './',
   'arte/cachinhos-corpo.jpg',
   'arte/cachinhos.jpg',
+  'arte/dj-corpo.jpg',
+  'arte/dj.jpg',
   'arte/tito-corpo.jpg',
   'arte/tito.jpg',
   'estilos-batalha.css',
@@ -36,6 +38,7 @@ const ARQUIVOS = [
   'icones/icone.svg',
   'index.html',
   'manifest.webmanifest',
+  // modelos/dj.glb fica de fora: só é baixado (e guardado) quando alguém escolhe o personagem
   'modelos/antonella.glb',
   'src/3d/anatomia.js',
   'src/3d/base.js',

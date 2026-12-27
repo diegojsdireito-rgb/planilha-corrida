@@ -1,5 +1,5 @@
 // Gera a versão antiga da Antonella, montada só com código, em jogos/modelos/antonella-codigo.glb (o jogo
-// usa a de scripts/antonella-tripo/gerar.mjs): sobe o servidor local, abre scripts/gerar-antonella.html no
+// usa a de scripts/tripo/gerar.mjs): sobe o servidor local, abre scripts/gerar-antonella.html no
 // Chromium (Playwright), monta a menina com código e grava o GLB exportado pelo GLTFExporter.
 // Uso: node scripts/gerar-antonella.mjs   (precisa do Playwright com o Chromium instalado)
 import { createRequire } from 'node:module';

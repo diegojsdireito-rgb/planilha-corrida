@@ -10,6 +10,7 @@ import { criarItem, temItem3D, recursosDosItens } from './3d/itens.js';
 import { criarMovel, recursosDosMoveis } from './3d/moveis.js';
 import { criarVagao3D, recursosDosVagoes } from './3d/vagoes.js';
 import { criarTunel, ALTURA_TUNEL } from './3d/tuneis.js';
+import { tamanhoDe } from './personagens.js';
 import { recursosDoNatal } from './3d/natal.js';
 
 // Natal: de 1º de dezembro a 6 de janeiro (?natal=1 ou ?natal=0 no endereço força, para testar)
@@ -333,15 +334,16 @@ export function criarMundo(canvas) {
       camera.lookAt((px * 0.85) + (cx - px * 0.85) * k2, (CAM.miraY + s.y * 0.6) + (0.82 + ch - CAM.miraY - s.y * 0.6) * k2, CAM.miraZ - CAM.miraZ * k2);
     } else if (vitrine) {
       // de frente para ela; olhando um pouco para a direita da tela (−x), ela fica à esquerda
+      const tam = tamanhoDe(visual.personagem); // quem é mais alto que a turma é visto de mais longe
       camX = px - 0.62; camY = 2.35;
       if (camera.fov !== fovBase) { camera.fov = fovBase; camera.updateProjectionMatrix(); }
       if (visual.palco === 'galeria') {
         // galeria de personagens: de corpo inteiro, no meio, na metade de cima da tela
-        camera.position.set(px, 1.1, -3.9);
-        camera.lookAt(px, -0.02, 0);
+        camera.position.set(px, 1.1 * tam, -3.9 * tam);
+        camera.lookAt(px, -0.02 * tam, 0);
       } else {
-        camera.position.set(px - 0.5, 1.05, -2.75);
-        camera.lookAt(px - 0.5, 0.84, 0);
+        camera.position.set(px - 0.5 * tam, 1.05 * tam, -2.75 * tam);
+        camera.lookAt(px - 0.5 * tam, 0.84 * tam, 0);
       }
     } else {
       // na nave a câmera se afasta um pouco, para caber o disco voador inteiro
