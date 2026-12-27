@@ -1447,7 +1447,7 @@ export function criarMenina() {
   // longe, os texels vizinhos no atlas vazavam no cabelo e nas roupas como pontinhos e riscos).
   const AJUSTES = {
     Cabelo: { menos: 0.45, teto: [0.095, 0.066, 0.055] },
-    Escuro: { menos: 0.35, ganho: [2.1, 2, 2.1], teto: [0.07, 0.075, 0.085] }, // jaqueta e polo pretas: mais claras, para as dobras aparecerem na pista
+    Escuro: { menos: 0.35, ganho: [2.1, 2, 2.1], teto: [0.095, 0.095, 0.1] }, // jaqueta e polo pretas: mais claras, para as dobras aparecerem na pista
     Claro: { menos: 0.1, piso: [0.3, 0.29, 0.26] }, // calça clara: o contrário, sem riscos escuros nas costuras
   };
   function carregarModelo(def) {

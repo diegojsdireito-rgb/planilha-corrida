@@ -87,22 +87,20 @@ if quem == 'antonella':
     C[6] = (boca(o(1), o(-1), dentes=False, larg=6), onde_boca)
     C[7] = (puxar(B, [(330, 722, 14, 26, 48, 34), (580, 696, -14, 34, 48, 34), (455, 738, 0, -12, 60, 34)]), onde_boca)
 else:
-    # DJ: os óculos escondem os olhos; muda a boca. O risco preto na bochecha some em todas.
-    lisca = np.zeros((H, W), np.uint8); cv2.polylines(lisca, [np.int32([(250, 467), (300, 462), (350, 452), (400, 443), (449, 435)])], False, 255, 9)
-    limpo = cv2.inpaint(B.astype(np.uint8), lisca, 4, cv2.INPAINT_TELEA).astype(np.float32)
-    onde = area(235, 400, 655, 600, 7)
+    # DJ: os óculos escondem os olhos; muda a boca
+    limpo = B; onde = area(235, 490, 640, 720, 9)
     def fala(gap, larg, cantos, dentes):
         """abre os lábios: tudo abaixo da linha da boca desce, e o vão mostra dentes e o fundo"""
-        cx, cy = 448, 459; u = np.clip(1 - ((X - cx) / larg) ** 2, 0, 1) ** .8; desce = gap * u * np.where(Y > cy, np.exp(-np.clip(Y - cy - gap, 0, 999) / 60), 0)
+        cx, cy = 436, 561; u = np.clip(1 - ((X - cx) / larg) ** 2, 0, 1) ** .8; desce = gap * u * np.where(Y > cy, np.exp(-np.clip(Y - cy - gap, 0, 999) / 60), 0)
         src = np.where(Y > cy + gap * u, Y - desce, np.minimum(Y, cy)); img = cv2.remap(limpo, X, src.astype(np.float32), cv2.INTER_CUBIC)
         vao = macia(((Y > cy) & (Y < cy + gap * u)).astype(np.float32), 1.3); den = np.zeros_like(B) + np.array([28, 22, 52], np.float32)
-        if dentes: den = mix(den, np.array([158, 176, 190], np.float32), macia(((Y - cy) < gap * .66 * np.sqrt(u)).astype(np.float32), 1.2)); den = mix(den, np.array([50, 45, 80], np.float32), np.exp(-np.clip(Y - cy, 0, 99) / 3) * .6)
+        if dentes: den = mix(den, np.array([192, 206, 216], np.float32), macia(((Y - cy) < gap * .66 * np.sqrt(u)).astype(np.float32), 1.2)); den = mix(den, np.array([50, 45, 80], np.float32), np.exp(-np.clip(Y - cy, 0, 99) / 3) * .6)
         return puxar(mix(img, den, vao), cantos)
     nada = (limpo, onde)
     for i in range(5): C[i] = nada
-    C[5] = (fala(17, 74, [(360, 455, -16, -17, 48, 40), (538, 455, 16, -17, 48, 40)], True), onde)
-    C[6] = (fala(32, 46, [(365, 460, 16, 0, 40, 45), (533, 460, -16, 0, 40, 45)], False), onde)
-    C[7] = (puxar(limpo, [(362, 455, 6, 15, 42, 36), (536, 455, -6, 15, 42, 36), (448, 455, 0, -6, 45, 30)]), onde)
+    C[5] = (fala(20, 88, [(338, 556, -14, -17, 50, 42), (534, 556, 14, -17, 50, 42)], True), onde)
+    C[6] = (fala(36, 50, [(345, 561, 18, 0, 42, 46), (527, 561, -18, 0, 42, 46)], False), onde)
+    C[7] = (puxar(limpo, [(340, 556, 6, 16, 44, 36), (532, 556, -6, 16, 44, 36), (436, 558, 0, -6, 45, 30)]), onde)
 L = 384; folha = np.zeros((L * 2, L * 4, 4), np.uint8)
 for i, (img, onde) in enumerate(C):
     al = muda(img, onde); rgba = np.dstack([img.clip(0, 255), al.clip(0, 1) * 255])[300:900, 150:750]
