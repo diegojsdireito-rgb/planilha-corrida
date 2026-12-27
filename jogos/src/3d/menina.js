@@ -1180,13 +1180,18 @@ export function criarMenina() {
     return min === Infinity ? raiz.position.y : min;
   }
 
+  let faseCorrida = 0; let distPose = null;
   function posar(s, t, poseForcada = null) {
     const dtp = ultimoTPose === null ? 1 : Math.min(0.05, Math.max(0, t - ultimoTPose));
     ultimoTPose = t;
     const parado = s.t === 0 && s.dist === 0; // tela inicial: ela espera, parada
     const naPrancha = s.skate > 0;
     const noPatinete = s.patinete > 0 && s.voo <= 0;
-    const fase = parado ? t * 2 : s.dist * 1.55;
+    // passada: perto de 2 ciclos por segundo e só um pouco mais rápida quando a corrida acelera (presa à distância, as pernas tremiam)
+    if (parado || distPose === null || s.dist < distPose || dtp >= 1) faseCorrida = s.dist * 1.55;
+    else if (dtp > 0) { const vel = (s.dist - distPose) / dtp; faseCorrida += vel > 0.5 ? DOIS_PI * Math.min(2.5, 1.45 + 0.03 * vel) * dtp : 0; }
+    distPose = s.dist;
+    const fase = parado ? t * 2 : faseCorrida;
     if (yAntes > 0.15 && s.y <= 0.001 && s.voo <= 0) pouso = 0.26; // acabou de pousar
     yAntes = s.y;
     pouso = Math.max(0, pouso - dtp);
@@ -1419,7 +1424,7 @@ export function criarMenina() {
   }
 
   // ---------- personagens em GLB (jogos/modelos/*.glb) ----------
-  // Malha com esqueleto e sete animações (parada, correr, pular, cambalhota, cair, acenar, dancar),
+  // Malha com esqueleto e nove animações (parada, correr, pular, cambalhota, cair, acenar, dancar, skate, patinete),
   // tocadas pelo AnimationMixer. Se o arquivo não carregar, e para os outros personagens e estilos,
   // fica o boneco feito aqui em cima. Os acessórios da pista (skate, patinete, nave, mochila a jato
   // e capa) continuam os de cima, em volta do modelo.
@@ -1507,7 +1512,8 @@ export function criarMenina() {
       case 'skateAbaixa': case 'patineteAbaixa': clipe = 'pular'; tempo = 0.14; break;
       case 'voo': clipe = 'pular'; tempo = 0.5; break;
       case 'heroi': clipe = 'pular'; tempo = 0.27; break;
-      case 'skate': case 'patinete': case 'nave': clipe = 'pular'; tempo = 0; break; // em pé com os braços soltos (a parada tem as mãos na cintura)
+      case 'skate': case 'patinete': clipe = modelo.acoes[estado] ? estado : 'pular'; if (clipe === 'pular') tempo = 0; break;
+      case 'nave': clipe = 'pular'; tempo = 0; break; // em pé com os braços soltos (a parada tem as mãos na cintura)
       case 'batida': clipe = 'cair'; break;
       case 'comemora': clipe = 'dancar'; break;
       case 'vitrine': clipe = (t + 3) % 9 < 2.1 ? 'acenar' : 'parada'; break; // acena de vez em quando, como antes
@@ -1518,7 +1524,7 @@ export function criarMenina() {
       if (clipe === 'cair' || clipe === 'acenar') a.reset().play();
       modelo.atual = clipe;
     }
-    const k = dtp >= 1 ? 1 : 1 - Math.exp(-dtp * 14);
+    const k = dtp >= 1 ? 1 : 1 - Math.exp(-dtp * (clipe === 'cambalhota' || clipe === 'cair' ? 16 : 10)); // um movimento passa para o outro sem estalo
     for (const [nome, x] of Object.entries(modelo.acoes)) {
       x.w += ((nome === clipe ? 1 : 0) - x.w) * k;
       x.a.setEffectiveWeight(x.w < 0.01 ? 0 : x.w);

@@ -74,13 +74,14 @@ function maisBaixo(M4) { // menor y da malha nesta pose
 const ALTURA = Q.altura; let y0 = Infinity; let y1 = -Infinity; for (let i = 0; i < nv; i++) { y0 = Math.min(y0, P[i * 3 + 1]); y1 = Math.max(y1, P[i * 3 + 1]); }
 const esc = ALTURA / (y1 - y0);
 const assados = Object.entries(CLIPES).map(([nome, c]) => {
-  const n = Math.round(c.dur * FPS); const tempos = []; const rot = JUNTAS.map(() => []); const quadril = [];
+  const n = Math.round(c.dur * (c.fps ?? FPS)); const tempos = []; const rot = JUNTAS.map(() => []); const quadril = [];
   for (let i = 0; i <= n; i++) {
     const t = i / n * c.dur; tempos.push(t); const pose = c.pose(c.ciclo && i === n ? 0 : t); const L = resolver(pose);
-    const h = V(0, 0, 0); const m = globais(L, h); h.y = (pose.alt ?? 0) - maisBaixo(m) + y0; h.z = J.Hips.z + (pose.z ?? 0);
+    const h = V(0, 0, 0); const m = globais(L, h); h.y = (pose.alt ?? 0) - maisBaixo(m) + y0; h.z = J.Hips.z + (pose.z ?? 0); h.x = pose.x ?? 0;
     quadril.push(-h.x * esc, (h.y - y0) * esc, -h.z * esc);
     L.forEach((q, k) => { const v = [-q.x, q.y, -q.z, q.w]; const a = rot[k]; if (a.length && a.at(-4) * v[0] + a.at(-3) * v[1] + a.at(-2) * v[2] + a.at(-1) * v[3] < 0) v.forEach((x, j) => { v[j] = -x; }); a.push(...v); });
   }
+  if (c.liso) for (let v = 0; v < 3; v++) { const y = Array.from({ length: n }, (_, i) => quadril[i * 3 + 1]); for (let i = 0; i <= n; i++) quadril[i * 3 + 1] = (y[(i + n - 1) % n] + 2 * y[i % n] + y[(i + 1) % n]) / 4; } // sem tranco quando muda o pé de apoio
   return { nome, tempos, rot, quadril };
 });
 
