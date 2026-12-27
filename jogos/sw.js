@@ -19,6 +19,8 @@ const ARQUIVOS = [
   'arte/cachinhos.jpg',
   'arte/dj-corpo.jpg',
   'arte/dj.jpg',
+  'arte/ness-corpo.jpg',
+  'arte/ness.jpg',
   'arte/tito-corpo.jpg',
   'arte/tito.jpg',
   'estilos-batalha.css',
@@ -48,7 +50,7 @@ const ARQUIVOS = [
   'icones/icone.svg',
   'index.html',
   'manifest.webmanifest',
-  // modelos/dj.glb e o rosto dele ficam de fora: só são baixados (e guardados) quando alguém escolhe o personagem
+  // modelos/dj.glb, modelos/ness.glb e os rostos deles ficam de fora: só são baixados (e guardados) quando alguém escolhe o personagem
   'modelos/antonella.glb',
   'modelos/rosto-antonella.webp',
   'src/3d/anatomia.js',
