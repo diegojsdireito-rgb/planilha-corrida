@@ -21,6 +21,12 @@
 .dt-capa-texto span { font-size: 14.5px; line-height: 1.3; }
 @keyframes dt-lupa { 0%, 100% { transform: translate(0, 0) rotate(0); } 30% { transform: translate(-14px, -10px) rotate(-8deg); } 65% { transform: translate(-30px, 4px) rotate(6deg); } }
 
+.dt-quem { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 10px; }
+.dt-quem strong { grid-column: 1 / -1; font-size: 15px; }
+.dt-quem-bt { display: flex; align-items: center; gap: 6px; position: relative; height: 78px; padding: 0 8px 0 0; overflow: hidden; font: inherit; font-weight: 800; font-size: 16px; color: inherit; background: var(--cartao, transparent); border: 2px solid var(--borda); border-radius: 16px; cursor: pointer; }
+.dt-quem-bt img { flex: none; width: 116px; margin: 0 -24px; align-self: flex-start; } /* da cintura para cima */
+.dt-quem-bt[aria-pressed="true"] { border-color: #2e9e4f; box-shadow: inset 0 0 0 1px #2e9e4f; }
+.dt-quem-bt[aria-pressed="true"]::after { content: "✓"; position: absolute; top: 4px; right: 9px; color: #2e9e4f; }
 .dt-modos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .dt-modo {
   display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px 8px 12px; border: 0; border-radius: 20px; color: #fff; text-align: center;

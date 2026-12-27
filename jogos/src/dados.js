@@ -164,6 +164,7 @@ function montarPrefs(dados) {
     perseguidorFloresta: inicial.perseguidorFloresta ?? 'leao',
     bonusDocinhos: inicial.bonusDocinhos ?? null, // quantos bônus do Docinhos o jogador tem (null = ainda não ganhou os iniciais)
     bonusPescaria: inicial.bonusPescaria ?? null, // bônus da Pescaria (isca dourada, rede e +15 s; null = ainda não ganhou os iniciais)
+    detetive: inicial.detetive === 'ness' ? 'ness' : 'antonella', // quem investiga no Detetive pelo Mundo
     quebraTamanho: inicial.quebraTamanho ?? null, // peças do próximo quebra-cabeça
     bichinho: inicial.bichinho ?? null, // o bichinho virtual (null = ainda não adotou)
     castelos: inicial.castelos ?? null, // Guerra dos Castelos: munições compradas, cenário, terreno e estrelas dos desafios

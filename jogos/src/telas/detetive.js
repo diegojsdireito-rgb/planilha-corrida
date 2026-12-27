@@ -282,12 +282,15 @@ function carimbo(c, horaTexto) {
   return `<svg class="dt-carimbo" viewBox="0 0 100 100" aria-hidden="true" style="--cor:${c.cor}"><circle cx="50" cy="50" r="44" fill="none" stroke="var(--cor)" stroke-width="4"/><circle cx="50" cy="50" r="36" fill="none" stroke="var(--cor)" stroke-width="1.6" stroke-dasharray="3 2"/><text x="50" y="38" text-anchor="middle" font-size="9" font-weight="800" fill="var(--cor)">CHEGADA</text><text x="50" y="56" text-anchor="middle" font-size="${c.nome.length > 11 ? 8.5 : 11}" font-weight="900" fill="var(--cor)">${esc(c.nome.toUpperCase())}</text><text x="50" y="70" text-anchor="middle" font-size="8" font-weight="700" fill="var(--cor)">${esc(horaTexto)}</text></svg>`;
 }
 
-const retratoDetetive = (sorriso = 'feliz') => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(retrato({ ...(prefs.personagem ?? {}), estilo: prefs.carteira?.estilo, sorriso }))}`;
+// Quem investiga: escolhida na tela inicial do jogo (a Antonella, se ninguém escolheu).
+const DETETIVES = { antonella: 'Antonella', ness: 'Ness' };
+const quemInvestiga = () => (Object.hasOwn(DETETIVES, prefs.detetive) ? prefs.detetive : 'antonella');
+const retratoDetetive = (sorriso = 'feliz') => (quemInvestiga() === 'ness' ? `arte/ness-rosto-${sorriso}.webp` : `data:image/svg+xml;charset=utf-8,${encodeURIComponent(retrato({ ...(prefs.personagem ?? {}), estilo: prefs.carteira?.estilo, sorriso }))}`);
 
-// A detetive de corpo inteiro: quadros da Antonella 3D (scripts/tripo/poses), um por humor.
+// A detetive de corpo inteiro: quadros do modelo 3D (scripts/tripo/poses), um por humor.
 const POSES = { feliz: 'parada', brava: 'parada', alegre: 'acenar', rindo: 'dancar', uau: 'surpresa', correndo: 'correr' };
 const calma = globalThis.matchMedia?.('(prefers-reduced-motion: reduce)');
-const poseDetetive = (humor = 'feliz') => `arte/antonella-${POSES[humor] ?? 'parada'}${calma?.matches ? '-parado' : ''}.webp`;
+const poseDetetive = (humor = 'feliz', quem = quemInvestiga()) => `arte/${quem}-${POSES[humor] ?? 'parada'}${calma?.matches ? '-parado' : ''}.webp`;
 
 // ---------- Novelinha: personagens e objetos das cenas ----------
 
@@ -636,6 +639,17 @@ export function montar(area, ctl) {
       </svg>
       <img class="dt-capa-menina" alt="" src="${poseDetetive('alegre')}">
       <div class="dt-capa-texto"><small>Agência Lupa Mirim</small><strong>Detetive pelo Mundo</strong><span>Um trapalhão do Bando da Bagunça roubou um tesouro! Para onde vamos?</span>${seloPosto()}</div>`);
+    const quem = el('div', 'dt-quem', '<strong>Quem vai investigar?</strong>');
+    for (const [id, nome] of Object.entries(DETETIVES)) {
+      const b = el('button', 'dt-quem-bt', `<img alt="" src="arte/${id}-parada-parado.webp"><span>${nome}</span>`);
+      b.setAttribute('aria-pressed', String(id === quemInvestiga()));
+      b.onclick = () => {
+        ctl.som('clique'); prefs.detetive = id; guardar();
+        for (const o of quem.querySelectorAll('.dt-quem-bt')) o.setAttribute('aria-pressed', String(o === b));
+        capa.querySelector('.dt-capa-menina').src = poseDetetive('alegre');
+      };
+      quem.append(b);
+    }
     const modos = el('div', 'dt-modos');
     for (const m of Object.values(dt.MODOS)) {
       const fig = a[m.id].size; const tot = dt.CIDADES[m.id].length;
@@ -649,7 +663,7 @@ export function montar(area, ctl) {
     const bBando = el('button', 'botao secundario dt-bt-album', '🕵️ O Bando da Bagunça');
     bBando.onclick = () => { ctl.som('clique'); telaBando(); };
     const linha = el('div', 'dt-linha-botoes'); linha.append(bAlbum, bBando);
-    trocar(capa, modos, info, linha);
+    trocar(capa, quem, modos, info, linha);
     ctl.status('Escolha a viagem: Brasil ou Mundo', 'voce');
   }
 
@@ -859,10 +873,10 @@ export function montar(area, ctl) {
     const venceu = est.fim === 'preso';
     const h = dt.horario(Math.min(est.tempo, caso.prazo));
     const tesouro = caso.tesouro[0].toUpperCase() + caso.tesouro.slice(1);
-    const manchete = venceu ? `Detetive mirim recupera ${esc(caso.tesouro)}!` : est.fim === 'tempo' ? 'Trapalhão escapa por pouco!' : `${esc(s.nome)} escapa rindo!`;
+    const manchete = venceu ? `Detetive ${DETETIVES[quemInvestiga()]} recupera ${esc(caso.tesouro)}!` : est.fim === 'tempo' ? 'Trapalhão escapa por pouco!' : `${esc(s.nome)} escapa rindo!`;
     const linha = venceu
       ? `${esc(tesouro)} volta para ${esc(C(caso.rota[0]).nome)}. ${oA(s).toUpperCase()} ${esc(s.nome)} foi pego em ${esc(c.nome)}.`
-      : `Mas a detetive mirim já avisou: “Na próxima eu pego!” A Agência Lupa Mirim confia nela.`;
+      : `Mas a detetive ${DETETIVES[quemInvestiga()]} já avisou: “Na próxima eu pego!” A Agência Lupa Mirim confia nela.`;
     const foto = venceu
       ? `${cena(c)}<div class="dt-jaula">${bicho(s)}<div class="dt-grades"></div></div>${menina('rindo', 'dt-nv-menina-foto')}`
       : `${cena(c)}<div class="dt-nv-ri dt-nv-ri-foto">${bicho(s)}</div>${menina('feliz', 'dt-nv-menina-foto')}`;
