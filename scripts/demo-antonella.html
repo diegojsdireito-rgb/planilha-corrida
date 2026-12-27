@@ -38,7 +38,7 @@ const chao = new THREE.Mesh(new THREE.CircleGeometry(1.4, 48), new THREE.MeshSta
 chao.rotation.x = -Math.PI / 2; chao.receiveShadow = true; cena.add(chao);
 const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 50);
 const suporte = new THREE.Group(); cena.add(suporte); // gira a menina (o arquivo não tem movimento da raiz)
-let mixer = null; const acoes = {}; let atual = null; let giro = 0; let alvoY = 0.62; let dist = 3.6;
+let mixer = null; const acoes = {}; let atual = null; let giro = 0; let alvoY = 0.62; let dist = 3.6; let alturaCam = 0.25;
 
 function redimensionar() {
   const w = innerWidth; const h = innerHeight;
@@ -81,18 +81,18 @@ renderer.setAnimationLoop(() => {
   const dt = Math.min(0.05, relogio.getDelta());
   mixer.update(dt);
   suporte.rotation.y = giro;
-  camera.position.set(0, alvoY + 0.25, dist); camera.lookAt(0, alvoY, 0);
+  camera.position.set(0, alvoY + alturaCam, dist); camera.lookAt(0, alvoY, 0);
   renderer.render(cena, camera);
 });
 
 // para os testes automáticos: põe um clipe num instante e a menina num ângulo
 window.demo = {
   gltf, mixer, acoes, tocar,
-  pose(nome, t, ang = 0, { alvo = 0.62, distancia = 3.6 } = {}) {
+  pose(nome, t, ang = 0, { alvo = 0.62, distancia = 3.6, altura = 0.25 } = {}) {
     for (const a of Object.values(acoes)) a.stop();
     const a = acoes[nome]; a.reset().play(); a.time = t; mixer.update(0); a.paused = true; // parada no instante pedido
-    giro = ang; alvoY = alvo; dist = distancia; suporte.rotation.y = giro;
-    camera.position.set(0, alvoY + 0.25, dist); camera.lookAt(0, alvoY, 0); renderer.render(cena, camera);
+    giro = ang; alvoY = alvo; dist = distancia; alturaCam = altura; suporte.rotation.y = giro;
+    camera.position.set(0, alvoY + alturaCam, dist); camera.lookAt(0, alvoY, 0); renderer.render(cena, camera);
   },
 };
 window.demoPronta = true;

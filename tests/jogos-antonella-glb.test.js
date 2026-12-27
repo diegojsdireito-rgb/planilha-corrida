@@ -81,6 +81,13 @@ test('antonella.glb: recarrega no GLTFLoader e as sete animações tocam no Anim
     assert.ok(new Set(quadros).size > 1, `${clip.name} não se mexe`);
     assert.notEqual(quadros[1], parada, clip.name);
   }
+  // expressões: boca em O quando cai, sorriso aberto quando dança, boca fechada no resto
+  const boca = malhas.find((m) => m.morphTargetDictionary && 'surpresa' in m.morphTargetDictionary);
+  assert.ok(boca && 'riso' in boca.morphTargetDictionary, 'expressões surpresa e riso');
+  const expressao = (nome, t) => { mixer.stopAllAction(); boca.morphTargetInfluences.fill(0); const a = mixer.clipAction(gltf.animations.find((c) => c.name === nome)).play(); a.time = t; mixer.update(0); return { ...Object.fromEntries(Object.entries(boca.morphTargetDictionary).map(([n, i]) => [n, boca.morphTargetInfluences[i]])) }; };
+  assert.ok(expressao('cair', 0.5).surpresa > 0.9);
+  assert.ok(expressao('dancar', 1).riso > 0.7);
+  const quieta = expressao('parada', 1); assert.equal(quieta.surpresa + quieta.riso, 0);
   // a cambalhota dá uma volta inteira para a frente: no meio do clipe ela está de cabeça para baixo
   mixer.stopAllAction();
   const camb = mixer.clipAction(gltf.animations.find((c) => c.name === 'cambalhota')).play();

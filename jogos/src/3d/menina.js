@@ -1439,7 +1439,14 @@ export function criarMenina() {
     new GLTFLoader().load(new URL('../../modelos/antonella.glb', import.meta.url).href, (gltf) => {
       const grupo = new THREE.Group(); grupo.rotation.y = Math.PI; // o arquivo olha para -Z; aqui ela olha para +Z
       grupo.scale.setScalar(ALTURA_PROCEDURAL / 1.2);
-      gltf.scene.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
+      // no jogo, o mesmo material de desenho animado dos outros personagens (o GLB traz PBR para fora do jogo)
+      const toons = new Map();
+      const emDesenho = (m) => {
+        if (!m.isMeshStandardMaterial || !m.map) return m;
+        if (!toons.has(m)) toons.set(m, desenho({ name: m.name, map: m.map, side: m.side }));
+        return toons.get(m);
+      };
+      gltf.scene.traverse((o) => { if (o.isMesh) { o.material = emDesenho(o.material); o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
       grupo.add(gltf.scene); grupo.visible = false; raiz.add(grupo);
       const mixer = new THREE.AnimationMixer(gltf.scene);
       const acoes = {};
@@ -1476,6 +1483,7 @@ export function criarMenina() {
       case 'skateAbaixa': case 'patineteAbaixa': clipe = 'pular'; tempo = 0.14; break;
       case 'voo': clipe = 'pular'; tempo = 0.5; break;
       case 'heroi': clipe = 'pular'; tempo = 0.27; break;
+      case 'skate': case 'patinete': case 'nave': clipe = 'pular'; tempo = 0; break; // em pé com os braços soltos (a parada tem as mãos na cintura)
       case 'batida': clipe = 'cair'; break;
       case 'comemora': clipe = 'dancar'; break;
       case 'vitrine': clipe = (t + 3) % 9 < 2.1 ? 'acenar' : 'parada'; break; // acena de vez em quando, como antes
