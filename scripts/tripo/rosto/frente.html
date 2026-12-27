@@ -1,0 +1,11 @@
+<body style="margin:0"><script type="importmap">{"imports":{"three":"../../../jogos/vendor/three.module.min.js"}}</script>
+<script type="module">
+import * as T from 'three'; import { GLTFLoader } from '../../../jogos/vendor/GLTFLoader.js';
+const q=new URLSearchParams(location.search);const N=900;const r=new T.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});r.setSize(N,N);document.body.append(r.domElement);
+const s=new T.Scene();s.background=new T.Color(0x8fa6d6);s.add(new T.AmbientLight(0xffffff,3.1));
+const g=await new GLTFLoader().loadAsync('../../../jogos/modelos/'+q.get('m')+'.glb');s.add(g.scene);g.scene.updateMatrixWorld(true);
+const cx=0,cy=+q.get('y'),R=+q.get('r');const c=new T.OrthographicCamera(-R,R,R,-R,.01,10);c.position.set(cx,cy,-3);c.lookAt(cx,cy,0);
+// a pose de ligação: mostra a malha sem esqueleto
+const pr=[];g.scene.traverse(o=>{if(o.isSkinnedMesh)pr.push(o)});for(const o of pr){const m=new T.Mesh(o.geometry,new T.MeshBasicMaterial({map:o.material.map,wireframe:false}));s.add(m);o.visible=false;m.visible=!/cabelo/.test(o.name)}
+r.render(s,c);document.title='ok';
+</script>

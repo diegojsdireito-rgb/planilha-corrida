@@ -1,0 +1,3 @@
+// Fotografa o rosto de frente, só a cor da textura: base das expressões de montar.py.
+// node frente.cjs "m=antonella&y=1.02&r=0.16" saida.png   (com PORT=4215 node scripts/servidor.mjs rodando)
+const {chromium}=require('playwright');(async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:900,height:900}});p.on('pageerror',e=>console.log(e.message));await p.goto('http://localhost:4215/scripts/tripo/rosto/frente.html?'+process.argv[2]);await p.waitForFunction(()=>document.title==='ok',null,{timeout:30000});await p.screenshot({path:process.argv[3]});await b.close()})()
