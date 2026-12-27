@@ -5,6 +5,7 @@ import { THREE, xDe, textura, ruido, sombrear, texBrilho, desenho } from './base
 import { PELES, ROUPAS } from '../personagem.js';
 import { personagemDe, usa } from '../personagens.js';
 import { montarPatinete } from './itens.js';
+import { GLTFLoader } from '../../vendor/GLTFLoader.js';
 import { geoCabeca, superficieDe, texRosto, texIris, criarOlho, PALPEBRA_FECHADA, tuboAfinado, geoCabelo, geoCabeleira, texCabeleira, geoCacho, geoCorpo, vPorTrechos, criarMao, criarTenis, fundirGeos } from './anatomia.js';
 
 const CABELO = ['#2c1a10', '#331e12', '#3b2316', '#46291a', '#52301f']; // castanho-escuro, com pontas um pouco mais claras
@@ -785,6 +786,7 @@ export function criarMenina() {
     const chave = `${p}-${r}-${estilo}-${quem}`;
     if (chave === visual) return;
     visual = chave;
+    querModelo = personagemDe(quem).id === 'antonella' && estilo === 'moletom'; // o modelo GLB veste o moletom 91
     const pers = personagemDe(quem);
     if (pers.id !== quemAntes) {
       // cabelo, olhos e acessório de cada personagem da turma
@@ -1174,7 +1176,7 @@ export function criarMenina() {
       esfera.copy(g.boundingSphere).applyMatrix4(o.matrixWorld);
       min = Math.min(min, Math.max(caixa.min.y, esfera.center.y - esfera.radius));
     });
-    return min;
+    return min === Infinity ? raiz.position.y : min;
   }
 
   function posar(s, t, poseForcada = null) {
@@ -1412,6 +1414,99 @@ export function criarMenina() {
       for (const f of fumaca) f.sp.visible = false;
       raiz.position.y = 0;
     }
+    animarModelo(estado, s, t, dtp, fase);
+  }
+
+  // ---------- Antonella em GLB (jogos/modelos/antonella.glb) ----------
+  // Malha com esqueleto e sete animações (parada, correr, pular, cambalhota, cair, acenar, dancar),
+  // tocadas pelo AnimationMixer. Enquanto o arquivo não chega, se ele não carregar ou para os outros
+  // personagens e estilos, fica a menina feita aqui em cima. Os acessórios da pista (skate, patinete,
+  // nave, mochila a jato e capa) continuam os de cima, em volta do modelo.
+  let querModelo = false; let modelo = null;
+  // ?menina=codigo no endereço mostra sempre a menina feita em código (para comparar e testar)
+  const soCodigo = typeof location !== 'undefined' && new URLSearchParams(location.search).get('menina') === 'codigo';
+  const ALTURA_PROCEDURAL = 1.41; // altura da menina feita em código, para o modelo ocupar o mesmo lugar
+  // peças do corpo feito em código que somem quando o modelo aparece (a mochila a jato e a capa ficam)
+  const ficam = new Set(); for (const g of [maleta, ...partesCapa]) g.traverse((o) => ficam.add(o));
+  const pecasDoCorpo = []; corpo.traverse((o) => { if (o.isMesh && !ficam.has(o)) pecasDoCorpo.push(o); });
+  let corpoEscondido = false;
+  function esconderCorpo(sim) {
+    if (sim === corpoEscondido) return;
+    corpoEscondido = sim;
+    for (const o of pecasDoCorpo) o.layers.set(sim ? 1 : 0); // a câmera e as sombras só desenham a camada 0
+  }
+  if (typeof document !== 'undefined' && !soCodigo) {
+    new GLTFLoader().load(new URL('../../modelos/antonella.glb', import.meta.url).href, (gltf) => {
+      const grupo = new THREE.Group(); grupo.rotation.y = Math.PI; // o arquivo olha para -Z; aqui ela olha para +Z
+      grupo.scale.setScalar(ALTURA_PROCEDURAL / 1.2);
+      // no jogo, o mesmo material de desenho animado dos outros personagens (o GLB traz PBR para fora do jogo)
+      const toons = new Map();
+      const emDesenho = (m) => {
+        if (!m.isMeshStandardMaterial || !m.map) return m;
+        if (!toons.has(m)) toons.set(m, desenho({ name: m.name, map: m.map, side: m.side }));
+        return toons.get(m);
+      };
+      gltf.scene.traverse((o) => { if (o.isMesh) { o.material = emDesenho(o.material); o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false; } });
+      grupo.add(gltf.scene); grupo.visible = false; raiz.add(grupo);
+      const mixer = new THREE.AnimationMixer(gltf.scene);
+      const acoes = {};
+      for (const clip of gltf.animations) {
+        const a = mixer.clipAction(clip);
+        if (clip.name === 'cair') { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
+        a.play(); a.setEffectiveWeight(0); acoes[clip.name] = { a, w: 0, dur: clip.duration };
+      }
+      const quadril = gltf.scene.getObjectByName('Hips');
+      modelo = { grupo, mixer, acoes, quadril, yQuadril: quadril.position.y, atual: null };
+    }, undefined, () => { modelo = null; }); // sem o arquivo: segue com a menina feita em código
+  }
+  const DOIS_PI = Math.PI * 2;
+  function animarModelo(estado, s, t, dtp, fase) {
+    const usar = Boolean(modelo) && querModelo;
+    esconderCorpo(usar);
+    if (!modelo) return;
+    modelo.grupo.visible = usar && corpo.visible;
+    if (!usar) return;
+    // qual animação e, nas que acompanham o jogo, em que instante dela
+    let clipe = 'parada'; let tempo = null;
+    const dur = (n) => modelo.acoes[n].dur;
+    switch (estado) {
+      case 'corrida': case 'saltitante':
+        clipe = 'correr'; tempo = ((((fase * (estado === 'saltitante' ? 0.74 : 1)) % DOIS_PI) + DOIS_PI) % DOIS_PI) / DOIS_PI * dur('correr'); break;
+      case 'ar': case 'patineteAr': clipe = 'pular'; tempo = 0.48 - 0.24 * Math.max(-1, Math.min(1, (s.vy ?? 0) / 9)); break;
+      case 'pouso': clipe = 'pular'; tempo = 0.78 + 0.18 * (1 - pouso / 0.26); break;
+      case 'cambalhota': {
+        // o clipe gira 2π·(1 − cos πu)/2 entre 0,1 s e 0,78 s: acha o instante com o mesmo ângulo do giro do jogo
+        clipe = 'cambalhota';
+        const fr = (((rola.ang % DOIS_PI) + DOIS_PI) % DOIS_PI) / DOIS_PI;
+        tempo = 0.1 + 0.68 * (Math.acos(1 - 2 * fr) / Math.PI); break;
+      }
+      case 'skateAbaixa': case 'patineteAbaixa': clipe = 'pular'; tempo = 0.14; break;
+      case 'voo': clipe = 'pular'; tempo = 0.5; break;
+      case 'heroi': clipe = 'pular'; tempo = 0.27; break;
+      case 'skate': case 'patinete': case 'nave': clipe = 'pular'; tempo = 0; break; // em pé com os braços soltos (a parada tem as mãos na cintura)
+      case 'batida': clipe = 'cair'; break;
+      case 'comemora': clipe = 'dancar'; break;
+      case 'vitrine': clipe = (t + 3) % 9 < 2.1 ? 'acenar' : 'parada'; break; // acena de vez em quando, como antes
+      default: clipe = 'parada';
+    }
+    if (clipe !== modelo.atual) {
+      const a = modelo.acoes[clipe].a;
+      if (clipe === 'cair' || clipe === 'acenar') a.reset().play();
+      modelo.atual = clipe;
+    }
+    const k = dtp >= 1 ? 1 : 1 - Math.exp(-dtp * 14);
+    for (const [nome, x] of Object.entries(modelo.acoes)) {
+      x.w += ((nome === clipe ? 1 : 0) - x.w) * k;
+      x.a.setEffectiveWeight(x.w < 0.01 ? 0 : x.w);
+      if (nome === clipe && tempo !== null) { x.a.timeScale = 0; x.a.time = tempo; } else x.a.timeScale = 1;
+    }
+    modelo.mixer.update(dtp >= 1 ? 0 : dtp);
+    // no jogo, a altura do pulo vem da física: o quadril só abaixa (agacha, amortece), nunca sobe
+    if (clipe === 'pular') modelo.quadril.position.y = Math.min(modelo.quadril.position.y, modelo.yQuadril);
+    // em cima de veículos (e voando) ela acompanha a inclinação e a altura da pose feita em código
+    const g = modelo.grupo;
+    if (['skate', 'skateAbaixa', 'heroi'].includes(estado)) g.rotation.set(corpo.rotation.x, Math.PI + corpo.rotation.y, 0); else g.rotation.set(0, Math.PI, 0);
+    if (['heroi', 'nave', 'voo'].includes(estado)) g.position.copy(corpo.position); else g.position.set(0, 0, 0);
   }
 
   return { raiz, vestir, posar };
