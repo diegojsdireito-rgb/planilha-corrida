@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>Gerar antonella.glb</title></head>
+<body>
+<p>Monta a Antonella em 3D e exporta o GLB. Use <code>node scripts/gerar-antonella.mjs</code> (ou o botão abaixo, com o servidor local rodando).</p>
+<button id="baixar">Baixar antonella.glb</button>
+<script type="module">
+import { construirAntonella } from './antonella/modelo.js';
+import { GLTFExporter } from './vendor/GLTFExporter.js';
+
+// devolve o GLB como base64 (o script em node grava o arquivo)
+window.gerarGLB = async () => {
+  const { raiz, clipes, triangulos } = construirAntonella();
+  const glb = await new GLTFExporter().parseAsync(raiz, { binary: true, animations: clipes, onlyVisible: false, maxTextureSize: 2048 });
+  const bytes = new Uint8Array(glb);
+  let bin = ''; for (let i = 0; i < bytes.length; i += 0x8000) bin += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  return { base64: btoa(bin), triangulos, clipes: clipes.map((c) => c.name) };
+};
+document.getElementById('baixar').onclick = async () => {
+  const { base64 } = await window.gerarGLB();
+  const a = document.createElement('a'); a.href = `data:model/gltf-binary;base64,${base64}`; a.download = 'antonella.glb'; a.click();
+};
+window.pronto = true;
+</script>
+</body></html>
