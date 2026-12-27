@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Antonella 3D: demonstração das animações</title>
+<style>
+  body { margin: 0; background: #5a6aa8; font: 15px system-ui, sans-serif; color: #fff; overflow: hidden; }
+  #painel { position: fixed; left: 0; right: 0; bottom: 0; display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; padding: 10px; background: rgba(20, 24, 50, .55); }
+  button { font: inherit; padding: 8px 14px; border: 0; border-radius: 999px; background: #fff; color: #1f2a52; cursor: pointer; }
+  button.ativo { background: #ffcf3f; }
+  #info { position: fixed; top: 8px; left: 10px; font-size: 13px; opacity: .85; }
+  canvas { display: block; }
+</style>
+</head>
+<body>
+<div id="info">Carregando jogos/modelos/antonella.glb…</div>
+<div id="painel"></div>
+<script type="module">
+// Carrega o GLB com o GLTFLoader e troca entre as sete animações com o AnimationMixer.
+// Arraste para girar a menina. Rode com o servidor local: node scripts/servidor.mjs e abra
+// http://localhost:4180/scripts/demo-antonella.html
+import * as THREE from '../jogos/vendor/three.module.min.js';
+import { GLTFLoader } from '../jogos/vendor/GLTFLoader.js';
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true });
+renderer.outputColorSpace = THREE.SRGBColorSpace;
+renderer.toneMapping = THREE.NeutralToneMapping;
+renderer.toneMappingExposure = 1.16;
+renderer.shadowMap.enabled = true;
+document.body.prepend(renderer.domElement);
+const cena = new THREE.Scene();
+cena.background = new THREE.Color(0x6d7fc0);
+cena.add(new THREE.HemisphereLight(0xdff1ff, 0x7a8a6a, 1.2));
+const sol = new THREE.DirectionalLight(0xfff8ec, 2.0); sol.position.set(2, 6, 3); sol.castShadow = true; sol.shadow.mapSize.set(1024, 1024); cena.add(sol);
+const recorte = new THREE.DirectionalLight(0xfff0e0, 0.7); recorte.position.set(-2, 3, -4); cena.add(recorte);
+const chao = new THREE.Mesh(new THREE.CircleGeometry(1.4, 48), new THREE.MeshStandardMaterial({ color: 0x8fa0d8 }));
+chao.rotation.x = -Math.PI / 2; chao.receiveShadow = true; cena.add(chao);
+const camera = new THREE.PerspectiveCamera(32, 1, 0.05, 50);
+const suporte = new THREE.Group(); cena.add(suporte); // gira a menina (o arquivo não tem movimento da raiz)
+let mixer = null; const acoes = {}; let atual = null; let giro = 0; let alvoY = 0.62; let dist = 3.6; let alturaCam = 0.25;
+
+function redimensionar() {
+  const w = innerWidth; const h = innerHeight;
+  renderer.setPixelRatio(Math.min(2, devicePixelRatio)); renderer.setSize(w, h);
+  camera.aspect = w / h; camera.updateProjectionMatrix();
+}
+addEventListener('resize', redimensionar); redimensionar();
+let arrasto = null;
+addEventListener('pointerdown', (e) => { arrasto = e.clientX; });
+addEventListener('pointerup', () => { arrasto = null; });
+addEventListener('pointermove', (e) => { if (arrasto !== null) { giro += (e.clientX - arrasto) * 0.01; arrasto = e.clientX; } });
+
+function tocar(nome) {
+  const a = acoes[nome]; if (!a) return;
+  if (atual && atual !== a) atual.fadeOut(0.2);
+  a.reset().setEffectiveWeight(1).fadeIn(atual ? 0.2 : 0).play();
+  atual = a;
+  document.querySelectorAll('#painel button').forEach((b) => b.classList.toggle('ativo', b.textContent === nome));
+}
+
+const gltf = await new GLTFLoader().loadAsync('../jogos/modelos/antonella.glb');
+const modelo = gltf.scene;
+modelo.traverse((o) => { if (o.isMesh) { o.castShadow = true; } });
+suporte.add(modelo);
+mixer = new THREE.AnimationMixer(modelo);
+for (const clip of gltf.animations) {
+  const a = mixer.clipAction(clip);
+  if (!['parada', 'correr', 'acenar', 'dancar'].includes(clip.name)) { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
+  acoes[clip.name] = a;
+  const b = document.createElement('button'); b.textContent = clip.name; b.onclick = () => tocar(clip.name);
+  document.getElementById('painel').append(b);
+}
+const caixa = new THREE.Box3().setFromObject(modelo);
+let tri = 0; modelo.traverse((o) => { if (o.isMesh) tri += o.geometry.index ? o.geometry.index.count / 3 : o.geometry.attributes.position.count / 3; });
+document.getElementById('info').textContent = `${gltf.animations.length} animações · ${tri} triângulos · altura ${(caixa.max.y - caixa.min.y).toFixed(2)} m · arraste para girar`;
+tocar('parada');
+
+const relogio = new THREE.Clock();
+renderer.setAnimationLoop(() => {
+  const dt = Math.min(0.05, relogio.getDelta());
+  mixer.update(dt);
+  suporte.rotation.y = giro;
+  camera.position.set(0, alvoY + alturaCam, dist); camera.lookAt(0, alvoY, 0);
+  renderer.render(cena, camera);
+});
+
+// para os testes automáticos: põe um clipe num instante e a menina num ângulo
+window.demo = {
+  gltf, mixer, acoes, tocar,
+  pose(nome, t, ang = 0, { alvo = 0.62, distancia = 3.6, altura = 0.25 } = {}) {
+    for (const a of Object.values(acoes)) a.stop();
+    const a = acoes[nome]; a.reset().play(); a.time = t; mixer.update(0); a.paused = true; // parada no instante pedido
+    giro = ang; alvoY = alvo; dist = distancia; alturaCam = altura; suporte.rotation.y = giro;
+    camera.position.set(0, alvoY + alturaCam, dist); camera.lookAt(0, alvoY, 0); renderer.render(cena, camera);
+  },
+};
+window.demoPronta = true;
+</script>
+</body>
+</html>
