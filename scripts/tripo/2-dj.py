@@ -9,7 +9,7 @@ from PIL import Image, ImageDraw, ImageFilter
 from scipy.ndimage import binary_dilation, distance_transform_edt
 
 pasta = sys.argv[1]
-PINTAR_PUNHO = True  # False: o punho esquerdo continua prateado, como no arquivo do Tripo
+PINTAR_PUNHO = False  # False: o punho esquerdo continua prateado, como no arquivo do Tripo
 le = lambda n, t, k: np.fromfile(f'{pasta}/{n}.bin', t).reshape(-1, k)
 P, N, U, I = le('mP', 'f4', 3), le('mN', 'f4', 3), le('mU', 'f4', 2), le('mI', 'u4', 3)
 P[:, 1] -= P[:, 1].min()
