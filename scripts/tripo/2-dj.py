@@ -47,6 +47,8 @@ luz = cor.mean(1); gola = C[:, 1] - (.8226 - .626 * C[:, 2])
 ehPele = (cor[:, 0] > cor[:, 2] * 1.35) & (luz > 62)
 preto = tecido | ((C[:, 1] > .44) & (X < .432) & ((gola < .012) | (X > .085)) & (luz < 70) & ~ehPele)
 calca = (C[:, 1] < .475) & (C[:, 1] > .06) & (luz > 115) & ~preto
+# no meio da perna só existe calça: as faces escuras ali são tinta da jaqueta vazada no atlas (viravam riscos pretos)
+meio = (C[:, 1] < .441) & (C[:, 1] > .1); calca |= meio; preto &= ~meio; print('calça escura', int((meio & (luz < 95)).sum()))
 
 # fora das ilhas de textura, a cor da ilha mais próxima. Nas bordas entre a calça clara e a roupa preta, cada
 # lado fica com a sua cor: de longe, uma vazava na outra como risquinhos
@@ -61,6 +63,10 @@ usado = area(np.ones(len(I), bool)); pinta(~usado, usado)
 ac, ap = area(calca), area(preto); lum = T.mean(-1)
 pinta(ac & (binary_dilation(lum < 95, iterations=2)), ac & ~binary_dilation(lum < 95, iterations=2) & ~ap)
 pinta(ap & ~ac & (binary_dilation(lum > 72, iterations=1)), ap & ~ac & ~binary_dilation(lum > 72, iterations=1))
+
+# a calça aparece mais que a jaqueta de costas: na borda das ilhas do meio da perna, a cor clara ganha
+am = binary_dilation(area(meio), iterations=2); lum = T.mean(-1); escuro = binary_dilation(lum < 95, iterations=1)
+pinta(am & escuro, ac & ~escuro)
 
 # regiões: 1 pele, cabelo e barba da cabeça; 2 o resto; 5 jaqueta e polo e 6 calça (malhas separadas, para o jogo acertar a luz de cada uma)
 R = np.full(len(I), 2, 'u1'); C = P[I].mean(1)
