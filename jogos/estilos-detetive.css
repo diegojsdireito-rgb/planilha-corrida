@@ -780,3 +780,18 @@
   .dt-nv-promovida { font-size: 25px; }
   .dt-nv-fita { font-size: 15px; }
 }
+
+/* A detetive 3D de corpo inteiro: sem moldura redonda. O corpo ocupa o meio da figura (340 × 406). */
+.dt-capa-menina, .dt-fim-menina, .dt-local-eu, .dt-nv-menina { aspect-ratio: 340 / 406; height: auto; border: 0; border-radius: 0; background: none; box-shadow: none; filter: drop-shadow(0 3px 4px rgba(0, 0, 0, .3)); }
+.dt-local-eu { width: 44%; left: -5%; bottom: 1%; }
+.dt-nv-menina { width: 40%; }
+.dt-nv-menina-canto { left: -5%; bottom: 1%; }
+.dt-nv-cacadora .dt-nv-menina { width: 160%; margin-left: -30%; }
+.dt-capa-menina { width: 82px; left: 62px; bottom: -4px; }
+.dt-local-eu { width: 37%; left: -3%; }
+.dt-fim-menina { width: 36%; left: -2%; bottom: 1%; }
+.dt-nv-menina-chefe { width: 34%; right: -3%; bottom: 2%; }
+.dt-nv-menina-janela { width: 34%; left: -4%; top: auto; bottom: 1%; }
+.dt-nv-chamada .dt-nv-menina-canto { width: 27%; left: -1%; }
+.dt-nv-menina-tv { width: 32%; right: -3%; bottom: 1%; }
+.dt-nv-mandado .dt-nv-menina-canto { width: 24%; left: 41%; bottom: 1%; }

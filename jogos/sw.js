@@ -5,6 +5,16 @@
 const VERSAO = 'jogos-v1';
 const ARQUIVOS = [
   './',
+  'arte/antonella-acenar-parado.webp',
+  'arte/antonella-acenar.webp',
+  'arte/antonella-correr-parado.webp',
+  'arte/antonella-correr.webp',
+  'arte/antonella-dancar-parado.webp',
+  'arte/antonella-dancar.webp',
+  'arte/antonella-parada-parado.webp',
+  'arte/antonella-parada.webp',
+  'arte/antonella-surpresa-parado.webp',
+  'arte/antonella-surpresa.webp',
   'arte/cachinhos-corpo.jpg',
   'arte/cachinhos.jpg',
   'arte/dj-corpo.jpg',
