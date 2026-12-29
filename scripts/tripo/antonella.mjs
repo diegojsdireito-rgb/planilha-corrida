@@ -105,3 +105,5 @@ export function calibrar(J) {
   }
   return CAL;
 }
+
+export const clipes = { fecha: 0.085 }; // no arquivo ela está de pernas abertas: na corrida, os pés ficam embaixo dos joelhos
