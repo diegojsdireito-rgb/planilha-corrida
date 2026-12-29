@@ -24,13 +24,14 @@ const volta = (pts) => (p) => {
   const mb = (c[1] - a[1]) / (c[0] - a[0]) * h; const mc = (d[1] - b[1]) / (d[0] - b[0]) * h;
   return (2 * u ** 3 - 3 * u ** 2 + 1) * b[1] + (u ** 3 - 2 * u ** 2 + u) * mb + (-2 * u ** 3 + 3 * u ** 2) * c[1] + (u ** 3 - u ** 2) * mc;
 };
-// uma passada, do toque do pé no chão (0) até o próximo toque do mesmo pé (1); a impulsão é em 0,34
-const COXA = volta([[0, 36], [0.1, 27], [0.22, 3], [0.34, -20], [0.44, -14], [0.56, 14], [0.7, 46], [0.8, 56], [0.9, 47]]);
-const JOELHO = volta([[0, 18], [0.11, 40], [0.22, 32], [0.34, 14], [0.45, 58], [0.58, 100], [0.7, 92], [0.82, 50], [0.93, 18]]);
-const PE = volta([[0, -4], [0.11, -18], [0.22, -8], [0.34, 30], [0.44, 24], [0.6, 6], [0.8, -6], [0.92, -9]]);
-const DEDOS = volta([[0, 0], [0.18, 0], [0.3, -28], [0.37, -8], [0.5, 0], [0.8, 0]]);
-const OMBRO = volta([[0, -46], [0.12, -34], [0.3, 6], [0.5, 40], [0.62, 30], [0.8, -12]]); // o braço vai com a perna do outro lado
-const COTOVELO = volta([[0, 78], [0.25, 74], [0.5, 104], [0.75, 66]]);
+// uma passada de arrancada, do toque do pé no chão (0) até o próximo toque do mesmo pé (1). A impulsão é em
+// 0,31 e, até o outro pé tocar (0,5), o corpo está no ar: é esse voo que separa correr de andar.
+const COXA = volta([[0, 38], [0.09, 26], [0.2, -6], [0.31, -36], [0.4, -28], [0.52, 10], [0.65, 62], [0.76, 84], [0.88, 62]]);
+const JOELHO = volta([[0, 20], [0.1, 44], [0.2, 32], [0.31, 12], [0.41, 74], [0.54, 126], [0.66, 116], [0.78, 74], [0.91, 24]]);
+const PE = volta([[0, -4], [0.1, -20], [0.2, -8], [0.31, 38], [0.42, 32], [0.58, 12], [0.8, -10], [0.92, -10]]);
+const DEDOS = volta([[0, 0], [0.16, 0], [0.27, -34], [0.34, -8], [0.48, 0], [0.8, 0]]);
+const OMBRO = volta([[0, -66], [0.12, -50], [0.3, 6], [0.5, 58], [0.62, 44], [0.8, -16]]); // o braço vai com a perna do outro lado
+const COTOVELO = volta([[0, 100], [0.25, 76], [0.5, 112], [0.75, 80]]);
 
 // `baixo`: da pose em A até o braço solto ao lado do corpo (a roupa e o quadril são largos);
 // `cintura`: a parada fica com as mãos na cintura do arquivo; `encolhe`: quanto as pernas
@@ -52,21 +53,22 @@ export function criarClipes({ baixo: BAIXO = 0.5, cintura = 1, encolhe = 1, coto
     } },
     correr: { dur: 0.64, ciclo: true, fps: 60, liso: true, pose: (t) => {
       const p = t / 0.64; const c = (d, k = 1) => Math.cos(PI2 * k * (p - d)); // p = 0: o pé esquerdo toca o chão
-      const meia = (p * 2) % 1; const voo = meia > 0.68 ? Math.sin(Math.PI * (meia - 0.68) / 0.32) : 0; // entre um pé e outro, os dois no ar
-      const r = { alt: 0.034 * voo, x: 0.012 * c(0.17),
+      const meia = (p * 2) % 1; const voo = meia > 0.62 ? Math.sin(Math.PI * (meia - 0.62) / 0.38) : 0; // entre um pé e outro, os dois no ar
+      const r = { alt: 0.1 * voo, x: 0.034 * c(0.15),
         // a bacia avança com a perna da frente e sobe do lado que apoia; o peito gira ao contrário e a cabeça fica firme
-        Hips: [0.08, -0.16 * c(0.95), 0.075 * c(0.17)], Spine: [0.07 + 0.025 * c(0.12, 2), 0.17 * c(0.97), -0.05 * c(0.17)], Chest: [0.05 + 0.03 * c(0.16, 2), 0.2 * c(0), -0.06 * c(0.2)],
-        Neck: [-0.06, -0.11 * c(0), 0.015 * c(0.2)], Head: [-0.09 - 0.045 * c(0.2, 2), -0.08 * c(0.03), 0.03 * c(0.25)],
-        HairBack1: [0.17 + 0.06 * c(0.3, 2), 0, 0.08 * c(0.3)], HairBack2: [0.12 + 0.1 * c(0.38, 2), 0, 0.1 * c(0.4)], HairBack3: [0.12 + 0.14 * c(0.46, 2), 0, 0.12 * c(0.5)],
-        HairFront1: [0.02 + 0.02 * c(0.3, 2), 0, 0.04 * c(0.3)], HairFront2: [-0.06 + 0.07 * c(0.36, 2), 0, 0.07 * c(0.38)] };
+        Hips: [0.14, -0.26 * c(0.95), 0.13 * c(0.15)], Spine: [0.11 + 0.04 * c(0.12, 2), 0.28 * c(0.97), -0.12 * c(0.15)], Chest: [0.08 + 0.05 * c(0.16, 2), 0.36 * c(0), -0.14 * c(0.18)],
+        Neck: [-0.1, -0.15 * c(0), 0.03 * c(0.2)], Head: [-0.15 - 0.06 * c(0.2, 2), -0.12 * c(0.03), 0.09 * c(0.25)],
+        HairBack1: [0.2 + 0.12 * c(0.3, 2), 0, 0.3 * c(0.3)], HairBack2: [0.16 + 0.18 * c(0.38, 2), 0, 0.34 * c(0.4)], HairBack3: [0.16 + 0.24 * c(0.46, 2), 0, 0.38 * c(0.5)],
+        HairFront1: [0.02 + 0.03 * c(0.3, 2), 0, 0.06 * c(0.3)], HairFront2: [-0.06 + 0.1 * c(0.36, 2), 0, 0.1 * c(0.38)] };
       for (const [n, d, l] of [['Left', 0, 1], ['Right', 0.5, -1]]) {
-        const q = p + d; const frente = OMBRO(q - 0.03);
-        r[`${n}UpLeg`] = [-COXA(q) * GRAU - 0.08, 0.14 * c(0.95), -l * 0.035 - 0.05 * c(0.17)]; // os pés caem perto da linha do meio
+        const q = p + d; const frente = OMBRO(q - 0.03); const atras = Math.max(0, -frente) / 66;
+        r[`${n}UpLeg`] = [-COXA(q) * GRAU - 0.14, 0.2 * c(0.95) - l * 0.3 * Math.max(0, JOELHO(q) - 40) / 86, l * 0.05 - 0.08 * c(0.15)]; // no chute, o calcanhar abre um pouco: de costas, aparece uma perna de cada vez
         r[`${n}Leg`] = [JOELHO(q) * GRAU, 0, 0]; r[`${n}Foot`] = [PE(q) * GRAU, 0, 0]; r[`${n}Toes`] = [DEDOS(q) * GRAU, 0, 0];
-        r[`${n}Shoulder`] = [0, -l * 0.12 * Math.sin(frente * GRAU), l * 0.03 * c(0.1, 2)];
-        r[`${n}Arm`] = [-frente * GRAU, -l * (0.28 + 0.2 * Math.max(0, frente) / 40), l * (-BAIXO + 0.16 + 0.1 * Math.max(0, -frente) / 46)];
-        r[`${n}ForeArm`] = flexao(l, COTOVELO(q - 0.06) * GRAU); r[`${n}Hand`] = [0, 0, -l * 0.1 + 0.1 * c(0.2 + d)];
-        r[`${n}Fingers`] = [0, 0, -l * 0.95]; r[`${n}Thumb`] = [0, 0, -l * 0.25];
+        r[`${n}Shoulder`] = [0, -l * 0.2 * Math.sin(frente * GRAU), l * 0.06 * c(0.1, 2)];
+        // o cotovelo abre e sobe quando vai para trás: visto de costas, é ele que mostra o balanço
+        r[`${n}Arm`] = [-frente * GRAU, -l * (0.28 + 0.25 * Math.max(0, frente) / 58), l * (-BAIXO + 0.42 + 0.26 * atras)];
+        r[`${n}ForeArm`] = flexao(l, COTOVELO(q - 0.05) * GRAU); r[`${n}Hand`] = [0, 0, -l * 0.1 + 0.12 * c(0.2 + d)];
+        r[`${n}Fingers`] = [0, 0, -l * 1.15]; r[`${n}Thumb`] = [0, 0, -l * 0.35];
       }
       return r;
     } },

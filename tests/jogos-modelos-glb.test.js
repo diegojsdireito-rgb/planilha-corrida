@@ -104,6 +104,7 @@ for (const { modelo } of PERSONAGENS.filter((p) => p.modelo)) {
     mixer.stopAllAction();
     const corr = mixer.clipAction(gltf.animations.find((c) => c.name === 'correr')).play();
     corr.time = 0; mixer.update(0); const ini = pose(); corr.time = corr.getClip().duration - 1e-6; mixer.update(0);
-    assert.equal(pose(), ini);
+    const nums = (x) => x.split(/[|,]/).map(Number); const a = nums(ini); // com folga: o mesmo ângulo pode cair dos dois lados de um arredondamento
+    nums(pose()).forEach((v, i) => assert.ok(Math.abs(v - a[i]) <= 0.002, `emenda da corrida: ${v} e ${a[i]}`));
   });
 }

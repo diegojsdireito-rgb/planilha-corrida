@@ -1188,9 +1188,9 @@ export function criarMenina() {
     const parado = s.t === 0 && s.dist === 0; // tela inicial: ela espera, parada
     const naPrancha = s.skate > 0;
     const noPatinete = s.patinete > 0 && s.voo <= 0;
-    // passada: perto de 2 ciclos por segundo e só um pouco mais rápida quando a corrida acelera (presa à distância, as pernas tremiam)
+    // passada: ritmo de arrancada, pouco mais de 2 ciclos por segundo, que sobe um pouco quando a corrida acelera (presa à distância, as pernas tremiam)
     if (parado || distPose === null || s.dist < distPose || dtp >= 1) faseCorrida = s.dist * 1.55;
-    else if (dtp > 0) { const vel = (s.dist - distPose) / dtp; faseCorrida += vel > 0.5 ? DOIS_PI * Math.min(2.5, 1.45 + 0.03 * vel) * dtp : 0; }
+    else if (dtp > 0) { const vel = (s.dist - distPose) / dtp; faseCorrida += vel > 0.5 ? DOIS_PI * Math.min(2.75, 1.75 + 0.032 * vel) * dtp : 0; }
     distPose = s.dist;
     const fase = parado ? t * 2 : faseCorrida;
     if (yAntes > 0.15 && s.y <= 0.001 && s.voo <= 0) pouso = 0.26; // acabou de pousar
