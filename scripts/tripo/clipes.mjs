@@ -14,6 +14,12 @@ const braco = (l, para, dobra) => {
   const e = new Euler().setFromRotationMatrix(base(para, dobra).multiply(base([l, -1, 0], [0, 0, 1]).transpose()), 'XYZ'); return [e.x, e.y, e.z];
 };
 const flexao = (l, a) => { const e = new Euler().setFromQuaternion(new Quaternion().setFromAxisAngle(new Vector3(-Math.SQRT1_2, -Math.SQRT1_2 * l, 0), a), 'XYZ'); return [e.x, e.y, e.z]; };
+// coxa que balança reta para a frente e para trás, seja qual for o giro da bacia (sem isso os joelhos se
+// juntam e os pés se afastam); `abre` é a inclinação da perna inteira para o lado
+const perna = (bacia, frente, abre) => {
+  const q = new Quaternion().setFromEuler(new Euler(...bacia, 'XYZ')).invert().multiply(new Quaternion().setFromEuler(new Euler(0, 0, abre))).multiply(new Quaternion().setFromEuler(new Euler(frente, 0, 0)));
+  const e = new Euler().setFromQuaternion(q, 'XYZ'); return [e.x, e.y, e.z];
+};
 const PI2 = 2 * Math.PI;
 const GRAU = Math.PI / 180;
 // curva fechada que passa pelos pontos [fase, valor] (Catmull-Rom), para os ângulos de uma passada
@@ -36,7 +42,7 @@ const COTOVELO = volta([[0, 100], [0.25, 76], [0.5, 112], [0.75, 80]]);
 // `baixo`: da pose em A até o braço solto ao lado do corpo (a roupa e o quadril são largos);
 // `cintura`: a parada fica com as mãos na cintura do arquivo; `encolhe`: quanto as pernas
 // dobram na cambalhota; `cotoveloReto`: na corrida o antebraço vai para a frente, não para fora
-export function criarClipes({ baixo: BAIXO = 0.5, cintura = 1, encolhe = 1, cotoveloReto = false } = {}) {
+export function criarClipes({ baixo: BAIXO = 0.5, cintura = 1, encolhe = 1, cotoveloReto = false, fecha = 0.02 } = {}) {
   const bracos = (abre = 0, frente = 0, cot = -0.3) => ({ LeftArm: [frente, 0, -BAIXO + abre], RightArm: [frente, 0, BAIXO - abre], LeftForeArm: [cot, 0, 0], RightForeArm: [cot, 0, 0] });
   const DE_PE = { ...bracos(), Spine: [0.01, 0, 0] };
 
@@ -62,7 +68,7 @@ export function criarClipes({ baixo: BAIXO = 0.5, cintura = 1, encolhe = 1, coto
         HairFront1: [0.02 + 0.03 * c(0.3, 2), 0, 0.06 * c(0.3)], HairFront2: [-0.06 + 0.1 * c(0.36, 2), 0, 0.1 * c(0.38)] };
       for (const [n, d, l] of [['Left', 0, 1], ['Right', 0.5, -1]]) {
         const q = p + d; const frente = OMBRO(q - 0.03); const atras = Math.max(0, -frente) / 66;
-        r[`${n}UpLeg`] = [-COXA(q) * GRAU - 0.14, 0.2 * c(0.95) - l * 0.3 * Math.max(0, JOELHO(q) - 40) / 86, l * 0.05 - 0.08 * c(0.15)]; // no chute, o calcanhar abre um pouco: de costas, aparece uma perna de cada vez
+        r[`${n}UpLeg`] = perna(r.Hips, -COXA(q) * GRAU, -l * fecha);
         r[`${n}Leg`] = [JOELHO(q) * GRAU, 0, 0]; r[`${n}Foot`] = [PE(q) * GRAU, 0, 0]; r[`${n}Toes`] = [DEDOS(q) * GRAU, 0, 0];
         r[`${n}Shoulder`] = [0, -l * 0.2 * Math.sin(frente * GRAU), l * 0.06 * c(0.1, 2)];
         // o cotovelo abre e sobe quando vai para trás: visto de costas, é ele que mostra o balanço
