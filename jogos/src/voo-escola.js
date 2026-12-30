@@ -42,7 +42,30 @@ export const alcanceDePlaneio = (alturaSoloM) => Math.max(0, alturaSoloM) * PLAN
 // ---------- O caminho do táxi (lição 2) ----------
 // Do pátio até o ponto de espera da 09: pela linha amarela do pátio, pelo meio do táxi e pela
 // ligação da cabeceira. Coordenadas do mundo (x leste, z sul); o ponto de espera fica em z ≈ 37.
-export const ROTA_TAXI = [[-90, 182], [0, 182], [0, 120], [-430, 120], [-430, 41]];
+// Nas esquinas a linha faz uma curva larga: no chão o avião vira aos poucos, não em canto vivo.
+const RAIO_TAXI = 28;
+function comCurvas(cantos, raio) {
+  const rota = [cantos[0]]; const curvas = []; let s = 0;
+  const por = (p) => { const u = rota[rota.length - 1]; s += Math.hypot(p[0] - u[0], p[1] - u[1]); rota.push(p); };
+  for (let k = 1; k < cantos.length - 1; k++) {
+    const [a, c, b] = [cantos[k - 1], cantos[k], cantos[k + 1]];
+    const dir = (p) => { const d = Math.hypot(p[0] - c[0], p[1] - c[1]); return [(p[0] - c[0]) / d, (p[1] - c[1]) / d]; };
+    const [ux, uz] = dir(a); const [wx, wz] = dir(b);
+    const cx = c[0] + (ux + wx) * raio; const cz = c[1] + (uz + wz) * raio; // centro (esquinas de 90°)
+    const N = 12; let ini = 0;
+    for (let j = 0; j <= N; j++) {
+      const t = (j / N) * Math.PI / 2;
+      por([cx - (wx * Math.cos(t) + ux * Math.sin(t)) * raio, cz - (wz * Math.cos(t) + uz * Math.sin(t)) * raio]);
+      if (j === 0) ini = s;
+    }
+    curvas.push({ ini, fim: s });
+  }
+  por(cantos[cantos.length - 1]);
+  return { rota, curvas };
+}
+const TAXI = comCurvas([[-90, 182], [0, 182], [0, 120], [-430, 120], [-430, 41]], RAIO_TAXI);
+export const ROTA_TAXI = TAXI.rota;
+export const CURVAS_TAXI = TAXI.curvas; // onde começa e termina cada curva, em metros andados na linha
 export const ESPERA = { x: -430, z: 37.5, nome: 'ponto de espera da pista 09' };
 // Distância até a linha, quanto já andou nela (metros) e em qual pedaço está.
 export function naRota(x, z, rota = ROTA_TAXI) {
@@ -347,15 +370,19 @@ const ACOMPANHAR = {
     const kt = info.velocidadeSolo;
     const r = naRota(av.p.x, av.p.z);
     const seg = r.s;
-    const L0 = 90; const L1 = L0 + 62; const L2 = L1 + 430;
+    const [c1, c2, c3] = CURVAS_TAXI;
     if (kt > 1) { m.maxKt = Math.max(m.maxKt, kt); m.maxD = Math.max(m.maxD, r.d); }
     m.avisoRapido -= ctx.dt;
     if (kt > 17 && m.avisoRapido <= 0) { m.avisoRapido = 8; falar(s, 'Devagar! Tire a potência e use o freio: no chão, no máximo 20 nós.'); }
-    if (kt > 2) marcar(L, 'andar', s, 'Isso! Agora siga a linha. Lá na frente, vire à esquerda.');
-    if (seg > L0 + 18 && r.i >= 1) marcar(L, 'norte', s, 'Boa curva! Siga em frente até a pista de táxi e vire à esquerda de novo.');
-    if (seg > L1 + 25 && r.i >= 2) marcar(L, 'taxi', s, 'Agora é uma reta comprida. No fim dela, vire à direita, para a pista.');
-    if (seg > L2 + 15 && r.i >= 3) marcar(L, 'ligacao', s, 'Olhe as faixas amarelas lá na frente: pare antes delas!');
-    if (r.d > 18) { falhar(L, s, 'Saiu da linha!', 'O Sabiá saiu de perto da linha amarela. No chão, ande devagar e vire com o leme.', critTaxi(m, false)); return; }
+    if (kt > 2) marcar(L, 'andar', s, 'Isso! Agora siga a linha. Lá na frente, ela faz uma curva larga para a esquerda.');
+    if (seg > c1.fim - 4) marcar(L, 'norte', s, 'Boa curva! Siga em frente até a pista de táxi e vire à esquerda de novo.');
+    if (seg > c2.fim + 5) marcar(L, 'taxi', s, 'Agora é uma reta comprida. No fim dela, vire à direita, para a pista.');
+    if (seg > c3.fim - 4) marcar(L, 'ligacao', s, 'Olhe as faixas amarelas lá na frente: pare antes delas!');
+    // antes da primeira e da última curva, lembra de chegar devagar
+    for (const [k, c] of [[1, c1], [3, c3]]) {
+      if (seg > c.ini - 32 && seg < c.ini && kt > 9 && !m[`curva${k}`]) { m[`curva${k}`] = 1; falar(s, 'Curva chegando! Tire a potência, deixe em uns 8 nós e vire aos poucos, junto com a linha.'); }
+    }
+    if (r.d > 25) { falhar(L, s, 'Saiu da linha!', 'O Sabiá saiu de perto da linha amarela. No chão, ande devagar e vire com o leme.', critTaxi(m, false)); return; }
     // passou do ponto de espera e entrou na pista
     if (Math.abs(av.p.x - ESPERA.x) < 30 && av.p.z < 15) { falhar(L, s, 'Entrou na pista!', 'Passou do ponto de espera sem autorização. As faixas amarelas são o lugar de parar!', critTaxi(m, false)); return; }
     if (feito(L, 'ligacao') && kt < 0.6 && !av.pane) {
@@ -677,7 +704,7 @@ const ACOMPANHAR = {
 // ---------- Critérios ----------
 function critTaxi(m, naMarca, z = null) {
   return [
-    ['Perto da linha amarela', m.maxD <= 6, `até ${fmt(m.maxD)} m dela`],
+    ['Perto da linha amarela', m.maxD <= 10, `até ${fmt(m.maxD)} m dela`],
     ['Devagar (até 20 nós)', m.maxKt <= 20.5, `máximo ${fmt(m.maxKt)} nós`],
     ['Parou na marca', naMarca, z === null ? '' : naMarca ? 'antes das faixas' : z < 40.5 ? 'passou das faixas' : 'longe das faixas'],
   ];

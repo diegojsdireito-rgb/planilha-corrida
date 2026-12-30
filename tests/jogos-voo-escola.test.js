@@ -124,7 +124,12 @@ test('escola: o caminho do táxi segue a linha amarela da Ilha Azul até o ponto
   }
   assert.equal(M.naPista(M.ILHA_AZUL, X.ESPERA.x, X.ESPERA.z).naPista, false);
   const r = X.naRota(-200, 123);
-  assert.ok(Math.abs(r.d - 3) < 1e-6 && r.i === 2 && Math.abs(r.s - (90 + 62 + 200)) < 1e-6);
+  assert.ok(Math.abs(r.d - 3) < 1e-6 && Math.abs(r.s - (X.CURVAS_TAXI[1].fim + 172)) < 1e-6);
+  // nada de canto vivo: de um pedaço da linha para o outro o rumo muda pouco
+  for (let k = 1; k < R.length - 1; k++) {
+    const a = Math.atan2(R[k][1] - R[k - 1][1], R[k][0] - R[k - 1][0]); const b = Math.atan2(R[k + 1][1] - R[k][1], R[k + 1][0] - R[k][0]);
+    assert.ok(Math.abs(Math.atan2(Math.sin(b - a), Math.cos(b - a))) < 0.15, `dobra em ${R[k]}`);
+  }
 });
 
 test('escola: alcance de planeio e os aros do circuito ficam no ar, longe do chão', () => {
@@ -177,9 +182,9 @@ function planoTaxi({ kt = 12, pararEm = 47, curva: ktCurva = 7 } = {}) {
         const leme = limitar(difAng(rumo, i.rumo) * 0.06, -1, 1);
         const curva = Math.abs(difAng(rumo, i.rumo)) > 20;
         let alvoKt = curva ? ktCurva : kt;
-        if (r.i === 3) alvoKt = Math.min(alvoKt, Math.max(0, (av.p.z - pararEm) * 0.35));
+        if (r.s > X.CURVAS_TAXI[2].fim) alvoKt = Math.min(alvoKt, Math.max(0, (av.p.z - pararEm) * 0.35));
         const v = i.velocidadeSolo;
-        return { x: leme, pot: v < alvoKt - 1 ? 0.14 : 0, freio: v > alvoKt + 1.5 || (r.i === 3 && av.p.z < pararEm + 1) };
+        return { x: leme, pot: v < alvoKt - 1 ? 0.14 : 0, freio: v > alvoKt + 1.5 || (r.s > X.CURVAS_TAXI[2].fim && av.p.z < pararEm + 1) };
       },
     },
   };
@@ -191,6 +196,21 @@ test('lição 2: o piloto automático taxia pela linha e para no ponto de espera
   assert.equal(L.fim.estrelas, 3, JSON.stringify(L.fim.criterios));
   assert.ok(av.p.z > 39 && av.p.z < 58 && Math.abs(av.p.x + 430) < 6, `parou em ${av.p.x.toFixed(1)}, ${av.p.z.toFixed(1)}`);
   assert.ok(L.metas.every((m) => m.feito));
+});
+test('lição 2: dá para seguir a linha só com o botão do leme (tudo ou nada), em várias velocidades', () => {
+  for (const kt of [7, 10, 14, 17]) {
+    const base = planoTaxi({ kt, curva: kt });
+    let dedo = 0; let espera = 0;
+    const plano = { inicio: 'taxi', fases: { taxi: (i, ctx) => {
+      const r = base.fases.taxi(i, ctx);
+      // o dedo reage só quatro vezes por segundo e aperta o botão inteiro
+      if (--espera <= 0) { espera = 30; dedo = Math.abs(r.x) > 0.25 ? Math.sign(r.x) : 0; }
+      return { ...r, x: 0, leme: dedo };
+    } } };
+    const { L } = pilotar(2, plano, { limite: 420 });
+    assert.equal(L.fim?.ok, true, `${kt} nós: ${JSON.stringify(L.fim)}`);
+    assert.equal(L.fim.criterios[0].ok, true, `${kt} nós: ${JSON.stringify(L.fim.criterios)}`);
+  }
 });
 test('lição 2: correr demais e passar das faixas custa estrelas', () => {
   // rápido nas retas (22 nós) mas devagar nas curvas: chega, porém perde as estrelas
