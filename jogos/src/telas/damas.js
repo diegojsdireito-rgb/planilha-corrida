@@ -20,7 +20,7 @@ export function montar(area, ctl) {
     const destinos = new Map(minhas.filter((m) => m.de === selecionada).map((m) => [damas.destino(m), m]));
     qs.forEach((b, i) => {
       const v = t[i];
-      b.innerHTML = v ? `<span class="pedra p${Math.sign(v)}">${Math.abs(v) === 2 ? COROA : ''}</span>` : '';
+      b.innerHTML = v ? `<span class="pedra p${Math.sign(v)}${Math.abs(v) === 2 ? ' dama' : ''}">${Math.abs(v) === 2 ? COROA : ''}</span>` : '';
       b.classList.toggle('pode', origens.has(i) && selecionada === null);
       b.classList.remove('origem');
       b.classList.toggle('selecionada', i === selecionada);
@@ -89,7 +89,7 @@ export function montar(area, ctl) {
     registrar(m, j);
     desenhar();
     m.capturadas.forEach((i, k) => {
-      const fantasma = el('span', `pedra p${Math.sign(pecasCapturadas[k])} fantasma`, Math.abs(pecasCapturadas[k]) === 2 ? COROA : '');
+      const fantasma = el('span', `pedra p${Math.sign(pecasCapturadas[k])}${Math.abs(pecasCapturadas[k]) === 2 ? ' dama' : ''} fantasma`, Math.abs(pecasCapturadas[k]) === 2 ? COROA : '');
       fantasma.style.animationDuration = `${msPorPasso * m.caminho.length}ms`;
       qs[i].append(fantasma);
     });

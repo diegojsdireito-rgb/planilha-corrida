@@ -1,7 +1,7 @@
 // Natureza realista, usada pelos jogos 3D de paisagem: textura de ruído, céu com espalhamento em volta
 // do sol, luz de ambiente vinda do próprio céu (PBR), água que reflete, sombras que o relevo faz sobre
 // ele mesmo e a "cor de filme". Tudo é calculado aqui, sem baixar imagens.
-import { THREE } from './base.js';
+import { THREE, texturaPura } from './base.js';
 
 // ---------- Ruído ----------
 const bate = (x, y, s) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
@@ -78,7 +78,8 @@ ${GLSL_CEU}
 void main() {
 #include <logdepthbuf_fragment>
   vec3 d = normalize(vD); vec3 c = corDoCeu(d);
-  float disco = smoothstep(0.99985, 0.99995, dot(d, uSolDir)); c += uHalo * uSol * disco * 3.0;
+  float ao = length(cross(d, uSolDir)) + step(dot(d, uSolDir), 0.0); // seno do ângulo até o sol: preciso mesmo pertinho dele
+  c += uHalo * uSol * (smoothstep(0.0165, 0.0135, ao) * 5.0 + 0.9 * exp(-ao * 26.0) + 0.5 * exp(-ao * 95.0));
   if (d.y > 0.03 && uVeu > 0.0) {
     vec2 p = d.xz / (d.y + 0.12) * 0.09 + uTempo * 0.00025;
     float n = texture2D(uRuido, p * vec2(1.0, 2.6)).r * 0.6 + texture2D(uRuido, p * vec2(3.1, 5.2) + 0.37).r * 0.4;
@@ -296,10 +297,10 @@ void main() {
 
 // Um puf de fumaça: bolotas suaves sobrepostas, desmanchando nas bordas.
 export function texFumaca() {
-  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
-  for (let k = 0; k < 34; k++) {
-    const a = k * 2.4; const d = Math.sqrt(k / 34) * 34; const px = 64 + Math.cos(a) * d; const py = 64 + Math.sin(a) * d; const raio = 27 - (k / 34) * 9; const g = x.createRadialGradient(px, py - 4, 0, px, py, raio); const v = 255 - Math.round(((py - 30) / 68) * 60);
-    g.addColorStop(0, `rgba(${v},${v},${v},.3)`); g.addColorStop(1, `rgba(${v},${v},${v},0)`); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+  const bolas = Array.from({ length: 34 }, (_, k) => { const a = k * 2.4; const d = Math.sqrt(k / 34) * 34; const py = 64 + Math.sin(a) * d; return [64 + Math.cos(a) * d, py, 27 - (k / 34) * 9, 1 - ((py - 30) / 68) * 0.235]; });
+  return texturaPura(128, (x, y) => {
+    const px = (x + 1) * 64; const py = (1 - y) * 64; let cor = 0; let al = 0;
+    for (const [bx, by, r, v] of bolas) { const a = 0.3 * Math.max(0, 1 - Math.hypot(px - bx, py - by + 2) / r); cor = cor * (1 - a) + v * a; al += a * (1 - al); }
+    const v = al > 0.001 ? cor / al : 0.9; return [v, v, v, al];
+  });
 }

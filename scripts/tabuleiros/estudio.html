@@ -1,0 +1,146 @@
+<!doctype html><meta charset="utf-8"><title>estúdio</title>
+<script type="importmap">{"imports":{"three":"../../jogos/vendor/three.module.min.js"}}</script>
+<script type="module">
+// Estúdio das peças e tabuleiros: modela em 3D, fotografa com luz macia (média de muitas luzes) e
+// devolve as imagens que o jogo usa. No celular são só figuras, então não pesa nada.
+import { THREE } from '../../jogos/src/3d/base.js';
+const TAM = 384; const LUZES = +(new URLSearchParams(location.search).get('luzes') ?? 48);
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setSize(TAM, TAM); renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.toneMapping = THREE.NeutralToneMapping;
+const gl = renderer.getContext();
+const RUIDO = `
+float hh(vec3 p){ p = fract(p * vec3(0.1031, 0.103, 0.0973)); p += dot(p, p.yxz + 33.33); return fract((p.x + p.y) * p.z); }
+float ru(vec3 p){ vec3 i = floor(p); vec3 f = fract(p); f = f * f * (3.0 - 2.0 * f);
+  return mix(mix(mix(hh(i), hh(i + vec3(1,0,0)), f.x), mix(hh(i + vec3(0,1,0)), hh(i + vec3(1,1,0)), f.x), f.y), mix(mix(hh(i + vec3(0,0,1)), hh(i + vec3(1,0,1)), f.x), mix(hh(i + vec3(0,1,1)), hh(i + vec3(1,1,1)), f.x), f.y), f.z); }
+float fb(vec3 p){ return ru(p) * 0.5 + ru(p * 2.03 + 7.1) * 0.27 + ru(p * 4.1 + 3.7) * 0.15 + ru(p * 8.3) * 0.08; }
+// madeira: 0 = veio claro, 1 = veio escuro; o tronco corre ao longo de y
+float veio(vec3 p){ vec3 q = vec3(p.x, p.y * 0.12, p.z); float r = length(q.xz + 0.55 * vec2(fb(q * 1.3), fb(q * 1.3 + 9.0))) * 7.0 + fb(q * 2.0) * 1.6;
+  float a = fract(r); float anel = smoothstep(0.0, 0.75, a) * (1.0 - smoothstep(0.86, 1.0, a)); float fibra = fb(vec3(p.x * 46.0, p.y * 1.6, p.z * 46.0)); return clamp(anel * 0.62 + (fibra - 0.4) * 0.75, 0.0, 1.0); }
+`;
+function madeira(clara, escura, extra = {}) {
+  const m = new THREE.MeshPhysicalMaterial({ color: '#fff', roughness: 0.38, clearcoat: 0.55, clearcoatRoughness: 0.22, ...extra });
+  const c1 = new THREE.Color(clara); const c2 = new THREE.Color(escura);
+  m.onBeforeCompile = (s) => {
+    s.uniforms.c1 = { value: c1 }; s.uniforms.c2 = { value: c2 };
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vL;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvL = position;');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', `#include <common>\nvarying vec3 vL; uniform vec3 c1, c2;${RUIDO}`).replace('#include <color_fragment>', 'diffuseColor.rgb = mix(c1, c2, veio(vL * 0.9 + vec3(0.7, 0.0, 0.35)));');
+  };
+  return m;
+}
+// estúdio: caixas de luz refletidas no verniz
+const amb = new THREE.Scene(); amb.background = new THREE.Color(0x3a3c42);
+const caixa = (x, y, z, w, h, f) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(f, f * 0.98, f * 0.94), side: THREE.DoubleSide })); m.position.set(x, y, z); m.lookAt(0, 0, 0); amb.add(m); };
+caixa(-5, 7, 4, 5, 4, 9); caixa(6, 4, 2, 1.6, 6, 4); caixa(0, 5, -7, 7, 2, 3); caixa(0, 9, 0, 5, 5, 2.5);
+const cena = new THREE.Scene(); cena.environment = new THREE.PMREMGenerator(renderer).fromScene(amb, 0.02).texture;
+const luz = new THREE.DirectionalLight(0xfff6ea, 1); luz.castShadow = true; luz.shadow.mapSize.set(1024, 1024); luz.shadow.bias = -0.0006; luz.shadow.normalBias = 0.012;
+Object.assign(luz.shadow.camera, { left: -2, right: 2, top: 2, bottom: -2, near: 1, far: 20 }); cena.add(luz, luz.target);
+const chao = new THREE.Mesh(new THREE.PlaneGeometry(9, 9), new THREE.ShadowMaterial({ opacity: 0.8 })); chao.rotation.x = -Math.PI / 2; chao.receiveShadow = true; cena.add(chao);
+
+const cv2 = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+function fotografar(obj, { inclina = 38, olho = [0, 0.75, 0], raio = 0.95, forca = 2.6, sombra = 1, quadro = null } = {}) {
+  obj.traverse((o) => { if (o.isMesh) o.castShadow = o.receiveShadow = true; }); cena.add(obj);
+  const [L, A] = quadro ? [TAM, Math.round(TAM * 1.3)] : [TAM, TAM]; renderer.setSize(L, A); const q0 = quadro ?? [-raio, raio, raio, -raio];
+  const cam = new THREE.OrthographicCamera(...q0, 0.1, 40); const a = (inclina * Math.PI) / 180;
+  cam.position.set(olho[0], olho[1] + Math.sin(a) * 12, olho[2] + Math.cos(a) * 12); cam.lookAt(...olho);
+  const soma = new Float32Array(L * A * 4); const px = new Uint8Array(L * A * 4);
+  for (let k = 0; k < LUZES; k++) {
+    const u = (k + 0.5) / LUZES; const g = k * 2.399963; const principal = k % 2 === 0;
+    if (principal) luz.position.set(-3.6 + Math.cos(g) * 2 * Math.sqrt(u), 8, 3.4 + Math.sin(g) * 2 * Math.sqrt(u)); // lâmpada grande à esquerda
+    else { const y = Math.sqrt(1 - u * 0.93); const r = Math.sqrt(1 - y * y); luz.position.set(Math.cos(g) * r * 8, y * 8, Math.sin(g) * r * 8); } // luz do quarto
+    luz.intensity = principal ? forca * 1.35 : forca * 0.65; chao.material.opacity = (principal ? 0.75 : 0.95) * sombra;
+    renderer.render(cena, cam); gl.readPixels(0, 0, L, A, gl.RGBA, gl.UNSIGNED_BYTE, px); for (let i = 0; i < px.length; i++) soma[i] += px[i];
+  }
+  cena.remove(obj);
+  const c = cv2(L, A); const x = c.getContext('2d'); const im = x.createImageData(L, A);
+  for (let j = 0; j < A; j++) for (let i = 0; i < L; i++) { const o = ((A - 1 - j) * L + i) * 4; const d = (j * L + i) * 4; const al = soma[o + 3] / LUZES; for (let q = 0; q < 3; q++) im.data[d + q] = al > 0.5 ? Math.min(255, (soma[o + q] / LUZES / al) * 255) : 0; // a sombra (preta) some macia antes da beirada da figura
+    const borda = Math.min(i, j, L - 1 - i, A - 1 - j) / (L * 0.2); const some = Math.min(1, borda) ** 1.3; im.data[d + 3] = im.data[d] + im.data[d + 1] + im.data[d + 2] < 6 ? al * some : al; }
+  x.putImageData(im, 0, 0); return c.toDataURL('image/png');
+}
+
+// ---- peças de xadrez (padrão Staunton)
+const torno = (pts, mat) => { const curva = []; for (const p of pts) curva.push(new THREE.Vector2(p[0], p[1])); return new THREE.Mesh(new THREE.LatheGeometry(curva, 72), mat); };
+// filete redondo no perfil, do ponto (r,y) com altura h e barriga b
+const rolo = (r, y, h, b) => Array.from({ length: 9 }, (_, k) => [r + Math.sin((k / 8) * Math.PI) * b, y + (k / 8) * h]);
+const curva = (a, b, dobra, n = 12) => Array.from({ length: n + 1 }, (_, k) => { const t = k / n; return [a[0] + (b[0] - a[0]) * Math.pow(t, dobra), a[1] + (b[1] - a[1]) * t]; });
+const base = (r, h) => [[0, 0], [r * 0.96, 0], ...rolo(r * 0.97, 0.01, 0.13, 0.045), [r * 0.9, 0.17], ...rolo(r * 0.8, 0.19, 0.09, 0.05), [r * 0.72, 0.3], ...curva([r * 0.7, 0.3], [h[0], h[1]], 0.42)];
+const gola = (r, y) => [...rolo(r, y, 0.045, 0.1), [r * 0.95, y + 0.06], ...rolo(r * 0.95, y + 0.065, 0.04, 0.05)];
+function cavalo(mat) {
+  const g = new THREE.Group(); g.add(torno([...base(0.42, [0.27, 0.42]), ...rolo(0.27, 0.42, 0.05, 0.06), [0, 0.48]], mat));
+  // cabeça: silhueta inflada, com crina, olho e boca entalhados
+  const N = 300; const c = cv2(N, N); const x = c.getContext('2d', { willReadFrequently: true }); const P = (a, b) => [a * N, (1 - b) * N];
+  x.fillStyle = '#fff'; x.beginPath(); x.moveTo(...P(0.24, 0.02)); x.bezierCurveTo(...P(0.2, 0.28), ...P(0.42, 0.36), ...P(0.44, 0.5)); x.bezierCurveTo(...P(0.4, 0.47), ...P(0.3, 0.44), ...P(0.25, 0.4)); x.bezierCurveTo(...P(0.2, 0.35), ...P(0.11, 0.36), ...P(0.09, 0.43)); x.bezierCurveTo(...P(0.07, 0.5), ...P(0.13, 0.57), ...P(0.2, 0.66)); x.bezierCurveTo(...P(0.25, 0.74), ...P(0.3, 0.8), ...P(0.38, 0.84)); x.lineTo(...P(0.4, 0.97)); x.lineTo(...P(0.5, 0.87)); x.bezierCurveTo(...P(0.74, 0.84), ...P(0.88, 0.62), ...P(0.86, 0.36)); x.bezierCurveTo(...P(0.85, 0.2), ...P(0.8, 0.1), ...P(0.8, 0.02)); x.closePath(); x.fill();
+  const d = x.getImageData(0, 0, N, N).data; const dist = new Float32Array(N * N); for (let i = 0; i < N * N; i++) dist[i] = d[i * 4] > 127 ? 1e9 : 0;
+  const passa = (i, j, a, b, w) => { const u = i + a; const v = j + b; if (u >= 0 && v >= 0 && u < N && v < N) dist[j * N + i] = Math.min(dist[j * N + i], dist[v * N + u] + w); };
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { passa(i, j, -1, 0, 1); passa(i, j, 0, -1, 1); passa(i, j, -1, -1, 1.414); passa(i, j, 1, -1, 1.414); }
+  for (let j = N - 1; j >= 0; j--) for (let i = N - 1; i >= 0; i--) { passa(i, j, 1, 0, 1); passa(i, j, 0, 1, 1); passa(i, j, 1, 1, 1.414); passa(i, j, -1, 1, 1.414); }
+  let h = new Float32Array(N * N); const R = 44; for (let i = 0; i < N * N; i++) { const t = Math.min(1, dist[i] / R); h[i] = Math.sqrt(1 - (1 - t) ** 2); }
+  for (let v = 0; v < 5; v++) { const n = h.slice(); for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) if (dist[j * N + i] > 0) n[j * N + i] = (h[j * N + i] * 2 + h[j * N + i - 1] + h[j * N + i + 1] + h[(j - 1) * N + i] + h[(j + 1) * N + i]) / 6; h = n; }
+  const cava = (cx, cy, r, f) => { for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const q = Math.hypot(i / N - cx, 1 - j / N - cy) / r; if (q < 1) h[j * N + i] += f * (1 - q * q); } };
+  cava(0.335, 0.675, 0.055, -0.3); cava(0.335, 0.675, 0.032, 0.36); cava(0.14, 0.47, 0.026, -0.4); cava(0.42, 0.52, 0.1, 0.1);
+  for (let k = 0; k < 24; k++) cava(0.13 + k * 0.006, 0.415 + k * 0.002, 0.012, -0.12);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) { const a = i / N; const b = 1 - j / N; const e = Math.hypot((a - 0.42) / 1.0, (b - 0.42) / 1.05); const crina = Math.min(1, Math.max(0, (e - 0.27) * 16)) * (a > 0.45 ? 1 : 0) * (b > 0.14 ? 1 : 0); h[j * N + i] += crina * 0.13 * (Math.sin(Math.atan2(b - 0.42, a - 0.42) * 26 + e * 12) * 0.5 - 0.1); }
+  const L = 0.86; const E = 0.2; const pos = []; const idx = []; const mapa = [new Int32Array(N * N).fill(-1), new Int32Array(N * N).fill(-1)];
+  for (const s of [0, 1]) for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) if (dist[j * N + i] > 0) { mapa[s][j * N + i] = pos.length / 3; const y = 1 - j / N; pos.push((i / N - 0.5) * L, y * 0.98, (s ? -1 : 1) * Math.max(0, h[j * N + i]) * E * (1.18 - 0.42 * y)); }
+  for (const s of [0, 1]) for (let j = 0; j < N - 1; j++) for (let i = 0; i < N - 1; i++) { const m = mapa[s]; const a = m[j * N + i]; const b = m[j * N + i + 1]; const c3 = m[(j + 1) * N + i]; const e = m[(j + 1) * N + i + 1]; if (a < 0 || b < 0 || c3 < 0 || e < 0) continue; if (s) idx.push(a, b, c3, b, e, c3); else idx.push(a, c3, b, b, c3, e); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals();
+  const k = new THREE.Mesh(geo, mat); k.position.set(0.0, 0.44, 0); g.add(k); g.rotation.y = 0.42; return g;
+}
+const PECAS = {
+  p: (m) => torno([...base(0.38, [0.13, 0.78]), ...gola(0.13, 0.78), ...Array.from({ length: 22 }, (_, k) => { const a = -1.05 + (k / 21) * (1.05 + Math.PI / 2); return [Math.cos(a) * 0.215, 1.06 + Math.sin(a) * 0.215]; })], m),
+  r: (m) => { const g = new THREE.Group(); g.add(torno([...base(0.43, [0.235, 0.92]), ...rolo(0.235, 0.92, 0.05, 0.07), ...curva([0.25, 0.97], [0.33, 1.06], 1.5), [0.335, 1.1], [0.335, 1.12], [0.21, 1.12], [0.21, 1.08], [0, 1.08]], m)); for (let k = 0; k < 6; k++) { const s = new THREE.Shape(); const a = 0.38; s.absarc(0, 0, 0.335, -a, a, false); s.absarc(0, 0, 0.21, a, -a, true); const e = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.13, bevelSize: 0.008, bevelThickness: 0.008, bevelSegments: 2, curveSegments: 12 }), m); e.rotation.set(-Math.PI / 2, 0, (k * Math.PI) / 3 + 0.52); e.position.y = 1.11; g.add(e); } return g; },
+  n: cavalo,
+  b: (m) => { const g = new THREE.Group(); g.add(torno([...base(0.41, [0.135, 0.98]), ...gola(0.135, 0.98), ...[[0.13, 1.1], [0.19, 1.16], [0.225, 1.24], [0.215, 1.33], [0.17, 1.43], [0.1, 1.52], [0.055, 1.555]], ...Array.from({ length: 12 }, (_, k) => { const a = -0.9 + (k / 11) * (0.9 + Math.PI / 2); return [Math.cos(a) * 0.068, 1.605 + Math.sin(a) * 0.068]; })], m)); const corte = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.24, 0.24), new THREE.MeshStandardMaterial({ color: '#3a2415', roughness: 1 })); corte.position.set(0.1, 1.37, 0.12); corte.rotation.z = -0.55; g.add(corte); return g; },
+  q: (m) => { const g = new THREE.Group(); g.add(torno([...base(0.45, [0.15, 1.16]), ...gola(0.15, 1.16), ...curva([0.15, 1.28], [0.29, 1.56], 1.7), [0.27, 1.575], [0.2, 1.54], ...Array.from({ length: 8 }, (_, k) => [0.2 * Math.cos((k / 7) * Math.PI / 2), 1.54 + 0.12 * Math.sin((k / 7) * Math.PI / 2)])], m)); for (let k = 0; k < 9; k++) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.052, 20, 14), m); const a = (k / 9) * 6.283 + 0.2; b.position.set(Math.cos(a) * 0.27, 1.6, Math.sin(a) * 0.27); g.add(b); } const t = new THREE.Mesh(new THREE.SphereGeometry(0.078, 24, 18), m); t.position.y = 1.7; g.add(t); return g; },
+  k: (m) => { const g = new THREE.Group(); g.add(torno([...base(0.46, [0.16, 1.24]), ...gola(0.16, 1.24), ...curva([0.16, 1.36], [0.27, 1.64], 1.5), ...rolo(0.255, 1.64, 0.04, 0.03), ...Array.from({ length: 9 }, (_, k) => [0.24 * Math.cos((k / 8) * Math.PI / 2), 1.69 + 0.1 * Math.sin((k / 8) * Math.PI / 2)])], m)); const s = new THREE.Shape(); const w = 0.035; const W = 0.095; s.moveTo(-w * 1.5, 0); s.lineTo(w * 1.5, 0); s.lineTo(w, 0.09); s.lineTo(W, 0.075); s.lineTo(W, 0.165); s.lineTo(w, 0.15); s.lineTo(w * 1.4, 0.25); s.lineTo(-w * 1.4, 0.25); s.lineTo(-w, 0.15); s.lineTo(-W, 0.165); s.lineTo(-W, 0.075); s.lineTo(-w, 0.09); const e = new THREE.Mesh(new THREE.ExtrudeGeometry(s, { depth: 0.05, bevelSize: 0.012, bevelThickness: 0.012, bevelSegments: 3 }), m); e.position.set(0, 1.76, -0.035); e.scale.set(1.35, 1.55, 1.4); g.add(e); return g; },
+};
+const CLARA = () => madeira('#f3dfb4', '#cf9f5e', { roughness: 0.34 }); const FAIA = () => madeira('#f0d9ab', '#dcb67c', { roughness: 0.34 }); const EBANO = () => madeira('#4a332a', '#1c1210', { roughness: 0.28, clearcoat: 0.8 });
+// pedra de damas: disco torneado com sulcos
+function pedra(m, dupla) { const g = new THREE.Group(); const p = [[0, 0], [0.8, 0], ...rolo(0.8, 0.01, 0.26, 0.05), [0.76, 0.285], [0.7, 0.29], [0.67, 0.225], [0.63, 0.225], [0.6, 0.29], [0.5, 0.29], [0.47, 0.225], [0.43, 0.225], [0.4, 0.285], [0, 0.28]]; const a = torno(p, m); g.add(a); if (dupla) { const b = torno(p, m); b.position.y = 0.3; b.rotation.y = 1.3; g.add(b); } return g; }
+const liso = (cor, extra) => new THREE.MeshPhysicalMaterial({ color: cor, roughness: 0.3, clearcoat: 0.8, clearcoatRoughness: 0.12, ...extra });
+function disco(m, m2) { const g = new THREE.Group(); const q = Array.from({ length: 13 }, (_, k) => { const a = (k / 12) * Math.PI / 2; return [0.7 + Math.cos(a) * 0.13, 0.1 + Math.sin(a) * 0.12]; }); g.add(torno([[0.82, 0.095], ...q, [0.35, 0.235], [0, 0.24]], m), torno([[0, 0], [0.78, 0], [0.825, 0.05], [0.82, 0.1]], m2)); return g; }
+// ficha do Quatro em Linha, vista de frente (deitada para a câmera)
+function ficha(m) { return torno([[0, 0], [0.9, 0], ...rolo(0.9, 0, 0.2, 0.05), [0.85, 0.215], [0.7, 0.215], [0.67, 0.16], [0.42, 0.16], [0.39, 0.21], [0, 0.215]], m); }
+
+// ---- tabuleiros: um sombreador que desenha a madeira, os encaixes e o brilho
+function plano(w, h, corpo) {
+  const c2 = new THREE.WebGLRenderer({ alpha: true, preserveDrawingBuffer: true, premultipliedAlpha: false }); c2.setSize(w, h);
+  const cam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+  const m = new THREE.ShaderMaterial({ transparent: true, blending: THREE.NoBlending, vertexShader: 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }', fragmentShader: `varying vec2 vUv; ${RUIDO}
+vec3 mad(vec2 p, vec3 a, vec3 b, float s){ return mix(a, b, veio(vec3(p.x * 0.55 + s * 3.7, p.y + s * 11.0, 0.35 + s * 1.9))); }
+vec4 pinta(vec2 u);
+void main(){ vec4 s = vec4(0.0); for (int j = 0; j < 3; j++) for (int i = 0; i < 3; i++) { vec4 q = pinta(vUv + (vec2(float(i), float(j)) - 1.0) / 3.0 / vec2(${w}.0, ${h}.0)); s += vec4(q.rgb * q.a, q.a); } gl_FragColor = vec4(pow(max(s.rgb / max(s.a, 0.001), 0.0), vec3(1.0 / 2.2)), s.a / 9.0); }
+${corpo}` });
+  const e = new THREE.Scene(); e.add(new THREE.Mesh(new THREE.PlaneGeometry(2, 2), m)); c2.render(e, cam); const r = c2.domElement.toDataURL('image/png'); c2.dispose(); c2.forceContextLoss(); return r;
+}
+const v3 = (h) => { const c = new THREE.Color(h); return `vec3(${c.r.toFixed(4)}, ${c.g.toFixed(4)}, ${c.b.toFixed(4)})`; };
+const luzMesa = 'float luzMesa(vec2 u){ vec2 b = min(u, 1.0 - u); return (1.1 - 0.28 * length(u - vec2(0.3, 0.75))) * (0.72 + 0.28 * smoothstep(0.0, 0.035, min(b.x, b.y))) * (0.86 + 0.14 * smoothstep(0.0, 0.03, 1.0 - u.y)); }';
+const xadrez = (a1, a2, b1, b2) => `${luzMesa}
+vec4 pinta(vec2 u){ vec2 g = u * 8.0; vec2 c = floor(g); vec2 f = fract(g); float esc = mod(c.x + c.y, 2.0); float s = hh(vec3(c, 3.0)); // canto de baixo à esquerda é escuro
+  bool escura = esc < 0.5; vec2 p = escura ? f.yx : f; if (hh(vec3(c, 8.0)) > 0.5) p.y = 1.0 - p.y;
+  vec3 k = escura ? mad(p, ${v3(b1)}, ${v3(b2)}, s) : mad(p, ${v3(a1)}, ${v3(a2)}, s); k *= 0.9 + 0.2 * hh(vec3(c, 5.0));
+  vec2 b = min(f, 1.0 - f); float e = min(b.x, b.y); k *= 0.62 + 0.38 * smoothstep(0.0, 0.018, e); k *= 1.0 + 0.12 * (1.0 - smoothstep(0.018, 0.04, e)) * step(0.018, e) * sign(f.y - f.x + 0.0001);
+  return vec4(k * luzMesa(u), 1.0); }`;
+const feltro = `${luzMesa}
+vec4 pinta(vec2 u){ vec2 g = u * 8.0; vec2 f = fract(g); float n = fb(vec3(g * 6.0, 1.0)); float fi = fb(vec3(g.x * 60.0, g.y * 22.0, 2.0)) * 0.5 + fb(vec3(g.x * 22.0, g.y * 60.0, 5.0)) * 0.5;
+  vec3 k = mix(${v3('#14573a')}, ${v3('#2f8a5c')}, clamp(0.15 + n * 0.4 + fi * 0.75 - 0.1, 0.0, 1.0));
+  vec2 b = min(f, 1.0 - f); float e = min(b.x, b.y); k *= 0.35 + 0.65 * smoothstep(0.006, 0.02, e); k *= 1.0 + 0.16 * (1.0 - smoothstep(0.02, 0.05, e)) * step(0.02, e);
+  vec2 q = abs(abs(g - 4.0) - 2.0); k = mix(k, vec3(0.008, 0.02, 0.014), 1.0 - smoothstep(0.075, 0.09, length(q))); return vec4(k * luzMesa(u), 1.0); }`;
+// a frente do Quatro em Linha: tábua com furos chanfrados (o furo é transparente)
+const furos = `vec4 pinta(vec2 u){ vec2 g = u * vec2(7.0, 6.0); vec2 f = fract(g) - 0.5; float r = length(f); vec3 k = mad(u.yx * vec2(1.7, 1.2), ${v3('#c98b52')}, ${v3('#7d4a26')}, 0.31);
+  vec2 n = f / max(r, 0.001); float ch = smoothstep(0.455, 0.44, r) * step(0.39, r); k *= 1.0 + ch * dot(n, normalize(vec2(0.55, -0.85))) * 0.75; k *= 1.0 - 0.25 * smoothstep(0.03, 0.0, abs(r - 0.455));
+  k *= 1.12 - 0.3 * length(u - vec2(0.25, 0.85)); vec2 b = min(u, 1.0 - u); k *= 0.8 + 0.2 * smoothstep(0.0, 0.02, min(b.x, b.y)); return vec4(k, smoothstep(0.39, 0.395, r)); }`;
+const moldura = (a, b) => `vec4 pinta(vec2 u){ vec3 k = mad(vec2(u.y * 2.2, u.x * 1.6), ${v3(a)}, ${v3(b)}, 0.77); vec2 q = min(u, 1.0 - u); float e = min(q.x, q.y); k *= 1.0 + 0.35 * (1.0 - smoothstep(0.0, 0.008, e)); k *= 1.15 - 0.4 * smoothstep(0.35, 1.0, length(u - vec2(0.1, 0.95))); return vec4(k, 1.0); }`;
+
+const FAZER = {
+  'tab-xadrez': () => plano(1024, 1024, xadrez('#ecd2a0', '#c99c62', '#94613a', '#5a3520')), 'tab-damas': () => plano(1024, 1024, xadrez('#f0dcb4', '#d8b27a', '#8a4b32', '#4e2417')),
+  'tab-reversi': () => plano(1024, 1024, feltro), 'tab-lig4': () => plano(1190, 1020, furos), 'tab-moldura': () => plano(512, 512, moldura('#6d4226', '#331a0e')),
+};
+for (const k of Object.keys(PECAS)) for (const [cor, m] of [['b', CLARA], ['p', EBANO]]) FAZER[`xad-${k}-${cor}`] = () => { const o = new THREE.Group(); o.add(PECAS[k](m())); o.scale.y = { k: 0.76, q: 0.76, b: 0.82, n: 0.96, r: 0.86, p: 0.84 }[k]; return fotografar(o, { olho: [0, 0, 0], inclina: 38, quadro: [-0.7, 0.7, 1.29, -0.53], forca: cor === 'b' ? 2.0 : 2.8 }); };
+const DIS = { inclina: 66, raio: 0.98, olho: [0.02, 0.12, 0.03] };
+FAZER['dam-b'] = () => fotografar(pedra(FAIA()), { ...DIS, forca: 1.9 }); FAZER['dam-p'] = () => fotografar(pedra(EBANO()), DIS);
+FAZER['dam-b2'] = () => fotografar(pedra(FAIA(), true), { ...DIS, forca: 1.9, olho: [0.02, 0.26, 0.03] }); FAZER['dam-p2'] = () => fotografar(pedra(EBANO(), true), { ...DIS, olho: [0.02, 0.26, 0.03] });
+const PR = () => liso('#15161a'); const BR = () => liso('#f1ede2');
+FAZER['rev-1'] = () => fotografar(disco(PR(), BR()), { ...DIS, inclina: 72 }); FAZER['rev-2'] = () => fotografar(disco(BR(), PR()), { ...DIS, forca: 1.8, inclina: 72 });
+FAZER['lig-1'] = () => fotografar(ficha(liso('#c4201f', { roughness: 0.35 })), { inclina: 90, olho: [0, 0.1, 0.0001], raio: 0.96, sombra: 0, forca: 1.9 }); FAZER['lig-2'] = () => fotografar(ficha(liso('#f0ab0c', { roughness: 0.35 })), { inclina: 90, olho: [0, 0.1, 0.0001], raio: 0.96, sombra: 0, forca: 1.9 });
+window.nomes = Object.keys(FAZER); window.fazer = (n) => FAZER[n](); document.title = 'pronto';
+</script>

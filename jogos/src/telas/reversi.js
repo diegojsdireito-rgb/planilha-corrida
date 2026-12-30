@@ -31,7 +31,7 @@ export function montar(area, ctl) {
       b.classList.toggle('ultimo', i === ultimo);
     });
     const c = reversi.contagem(t);
-    contagem.innerHTML = `<span><i style="background:#15171c"></i>Você ${c[1]}</span><span><i style="background:#fff;border:1px solid var(--borda)"></i>Robô ${c[2]}</span>`;
+    contagem.innerHTML = `<span><i style="background:#15171c;box-shadow:0 0 0 1px var(--suave)"></i>Você ${c[1]}</span><span><i style="background:#fff;border:1px solid var(--borda)"></i>Robô ${c[2]}</span>`;
     anterior = t.slice();
   }
 
