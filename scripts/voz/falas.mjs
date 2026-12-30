@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { frasesDe, paraFalar, VOZ_DE } from '../../jogos/src/voz.js';
 import * as N from '../../jogos/src/navio.js';
 import * as M from '../../jogos/src/navio-mundo.js';
+import * as PC from '../../jogos/src/pesca.js';
 import * as E from '../../jogos/src/voo-escola.js';
 import * as V from '../../jogos/src/voo.js';
 import * as W from '../../jogos/src/voo-mundo.js';
@@ -30,6 +31,7 @@ export function navio() {
   for (const e of N.EMPRESAS) for (let q = 1; q <= 40; q++) if (q >= 3) por(F.fechado(q, e.id), 'radio');
   for (let m = 5; m <= 140; m++) { por(F.entregue(m, true), 'radio'); por(F.entregue(m, false), 'radio'); }
   for (const k of ['rebocador', 'encostar']) por(F[k], 'radio'); for (const k of ['encostou', 'raso', 'boa', 'devagar', 'missao']) por(F[k], 'bordo'); for (const k of ['naMao', 'perfeito', 'bom', 'quase', 'resto']) por(F[k], 'radio');
+  for (const [k, t] of Object.entries(PC.FALAS)) por(t, ['contratos', 'real', 'bairdi', 'neve', 'venceu', 'quase'].includes(k) ? 'radio' : 'bordo');
 }
 export function voo(aviso = false) {
   const tira = (s) => s.replace(/\\'/g, "'").replace(/\\n/g, ' ');

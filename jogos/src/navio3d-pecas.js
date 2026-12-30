@@ -53,17 +53,29 @@ function tampa(alt, recuo = 0, n = 48) { // convés (de cima)
 }
 function espelhoDePopa(y0, y1) { const z = L2; const p = []; const a = meiaBoca(1, y0); const m = (y0 + y1) / 2; const b = meiaBoca(1, y1); const c = meiaBoca(1, m); p.push(-a, y0, z, a, y0, z, c, m, z, -a, y0, z, c, m, z, -c, m, z, -c, m, z, c, m, z, b, y1, z, -c, m, z, b, y1, z, -b, y1, z); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return g; }
 
-export function criarNavio(u) {
-  L2 = NAVIO.comprimento / 2; const C = NAVIO.cores; const X = NAVIO.boca / 14; const dz = L2 - 31; // X alarga tudo com a boca; dz leva a proa e a popa para o lugar
-  const g = new THREE.Group(); const k = (v) => () => v;
-  const cx = (x, y, z, sx, sy, sz, cor, rx = 0, ry = 0, rz = 0) => ({ geo: caixa, matriz: M(x * X, y, z, rx, ry, rz, sx * X, sy, sz), cor });
-  const tb = (x, y, z, r, h, cor, rx = 0, rz = 0, geo = cilindro6) => ({ geo, matriz: M(x * X, y, z, rx, 0, rz, r, h, r), cor });
+// O casco pronto (com convés, borda falsa e popa), do tamanho do navio em uso.
+export function casco(C) {
+  L2 = NAVIO.comprimento / 2; const k = (v) => () => v;
   const p = [
     { geo: tira(k(-3.6), k(0.55)), cor: C.fundo }, { geo: tira(k(0.55), k(0.95)), cor: '#e9e6de' }, { geo: tira(k(0.95), conves), cor: C.casco },
     { geo: tira(conves, (t) => conves(t) + 0.95), cor: C.casco }, { geo: tira((t) => conves(t) + 0.95, (t) => conves(t) + 1.12), cor: '#f1eee6' },
-    { geo: tampa(conves), cor: '#7d4a3c' }, { geo: espelhoDePopa(-3.6, 0.55), cor: C.fundo }, { geo: espelhoDePopa(0.55, 0.95), cor: '#e9e6de' }, { geo: espelhoDePopa(0.95, conves(1) + 1.1), cor: C.casco },
+    { geo: tampa(conves), cor: C.conves ?? '#7d4a3c' }, { geo: espelhoDePopa(-3.6, 0.55), cor: C.fundo }, { geo: espelhoDePopa(0.55, 0.95), cor: '#e9e6de' }, { geo: espelhoDePopa(0.95, conves(1) + 1.1), cor: C.casco },
   ];
-  const dentro = tira(conves, (t) => conves(t) + 0.95); dentro.index.array.reverse(); dentro.computeVertexNormals(); p.push({ geo: dentro, matriz: M(0, 0, 0, 0, 0, 0, 0.985, 1, 0.997), cor: '#d9d5ca' });
+  const dentro = tira(conves, (t) => conves(t) + 0.95); dentro.index.array.reverse(); dentro.computeVertexNormals(); p.push({ geo: dentro, matriz: M(0, 0, 0, 0, 0, 0, 0.985, 1, 0.997), cor: '#d9d5ca' }); return p;
+}
+// O nome do navio pintado nos dois lados da proa e na popa.
+export function nomear(g, z, y = 3.3) {
+  const nome = textura(512, 96, (c) => { c.clearRect(0, 0, 512, 96); c.fillStyle = '#fff'; c.font = `800 ${NAVIO.nome.length > 10 ? 46 : 78}px "Baloo 2", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(NAVIO.nome.toUpperCase(), 256, 52); });
+  const mn = new THREE.MeshStandardMaterial({ map: nome, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, side: THREE.FrontSide });
+  for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(8, 1.5), mn); m.position.set(s * (NAVIO.boca / 2 - 0.02), y, z); m.rotation.y = s * R90; g.add(m); }
+  const pp = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.3), mn); pp.position.set(0, 3.2, NAVIO.comprimento / 2 + 0.06); g.add(pp);
+}
+export function criarNavio(u) {
+  L2 = NAVIO.comprimento / 2; const C = NAVIO.cores; const X = NAVIO.boca / 14; const dz = L2 - 31; // X alarga tudo com a boca; dz leva a proa e a popa para o lugar
+  const g = new THREE.Group();
+  const cx = (x, y, z, sx, sy, sz, cor, rx = 0, ry = 0, rz = 0) => ({ geo: caixa, matriz: M(x * X, y, z, rx, ry, rz, sx * X, sy, sz), cor });
+  const tb = (x, y, z, r, h, cor, rx = 0, rz = 0, geo = cilindro6) => ({ geo, matriz: M(x * X, y, z, rx, 0, rz, r, h, r), cor });
+  const p = casco(C);
   // tampas do porão com reforços, onde as caixas pousam
   for (let b = 0; b < NAVIO.fila; b++) { const z = filaZ(NAVIO, b); p.push(cx(0, 4.45, z, 11.4, 0.6, 8.2, '#4f6b52')); for (let q = -2; q <= 2; q++) p.push(cx(0, 4.72, z + q * 1.7, 11.5, 0.12, 0.18, '#3f5743')); for (const s of [-1, 1]) p.push(cx(s * 5.75, 6.2, z + 4.3, 0.3, 4, 0.3, '#c98a2b')); }
   // castelo de popa: três andares e a ponte de comando com asas
@@ -86,10 +98,7 @@ export function criarNavio(u) {
   const janelas = new THREE.Mesh(juntar(jan), vidro(u)); g.add(janelas);
   const radar = new THREE.Mesh(juntar([cx(0, 0, 0, 3.4, 0.35, 0.35, '#fbf9f3'), tb(0, -0.4, 0, 0.2, 0.7, '#4a5560')]), corpo.material); radar.position.set(0, 21, Z - 1.6); g.add(radar);
   // nome na proa e na popa
-  const nome = textura(512, 96, (c) => { c.clearRect(0, 0, 512, 96); c.fillStyle = '#fff'; c.font = '800 78px "Baloo 2", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(NAVIO.nome.toUpperCase(), 256, 52); });
-  const mn = new THREE.MeshStandardMaterial({ map: nome, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, side: THREE.FrontSide });
-  for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(8, 1.5), mn); m.position.set(s * (NAVIO.boca / 2 - 0.02), 3.3, -8); m.rotation.y = s * R90; g.add(m); }
-  const pp = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.3), mn); pp.position.set(0, 3.2, L2 + 0.06); g.add(pp);
+  nomear(g, -8);
   g.traverse((o) => { if (o.isMesh) { o.castShadow = !o.material.transparent; o.receiveShadow = true; } });
   g.rotation.order = 'YXZ';
   g.userData = { radar, janelas, luzes: [['#ff3b3b', -7.2 * X, 15.6, Z - 3], ['#34d058', 7.2 * X, 15.6, Z - 3], ['#fff6da', 0, 22.6, Z - 1.6], ['#fff6da', 0, 15.6, -27.6 - dz], ['#ffe2a0', 0, 9, L2 - 1]], ponte: [0, 16.2, Z - 5.6], chamine: [0, 17.6, Z + 4.4] };

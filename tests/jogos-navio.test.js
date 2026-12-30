@@ -47,7 +47,7 @@ test('navio: contratos, pagamento e dados guardados', () => {
     const o = N.ofertas(p.id, v); assert.equal(o.length, 3); assert.deepEqual(o, N.ofertas(p.id, v));
     for (const c of o) { assert.ok(c.para !== c.de && c.caixas >= 8 && c.caixas <= N.NAVIO.lugares && c.paga > 20); assert.equal(N.pagamento(c).moedas, c.paga); assert.equal(N.pagamento(c).estrelas, 3); assert.ok(N.pagamento(c, { batidas: 30, tempo: 9999 }).moedas >= c.paga / 3); }
   }
-  assert.deepEqual(N.normalizarDados({ porto: 'x', viagens: -3, tempo: 'sortear' }), { porto: 'azul', viagens: 0, estrelas: 0, caixas: 0, hora: 'manha', tempo: 'sortear', camera: 'perto', navio: 'gaivota', navios: ['gaivota'], feitas: [], portos: [], perfeitas: 0, noite: 0 });
+  assert.deepEqual(N.normalizarDados({ porto: 'x', viagens: -3, tempo: 'sortear' }), { porto: 'azul', viagens: 0, estrelas: 0, caixas: 0, hora: 'manha', tempo: 'sortear', camera: 'perto', navio: 'gaivota', navios: ['gaivota'], feitas: [], portos: [], perfeitas: 0, noite: 0, pesca: { temporadas: 0, caranguejos: 0, estrelas: 0, recorde: 0, metas: 0 } });
   assert.equal(N.mesclarDados({ viagens: 2 }, { viagens: 5 }).viagens, 5);
 });
 test('navio: o guindaste não dá saltos, e cada caixa tem o seu lugar', () => {
