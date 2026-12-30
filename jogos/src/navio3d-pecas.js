@@ -4,7 +4,7 @@ import { THREE, textura } from './3d/base.js';
 import { naturalizar, pbr } from './3d/natureza.js';
 import { juntar, M, FORMAS } from './voo3d-pecas.js';
 import * as mundo from './navio-mundo.js';
-import { NAVIO, CAIXA, EMPRESAS } from './navio.js';
+import { NAVIO, CAIXA, EMPRESAS, filaZ } from './navio.js';
 
 const { caixa, cilindro, cilindro6, esfera, cone, telhado } = FORMAS;
 const R90 = Math.PI / 2;
@@ -30,7 +30,7 @@ const vidro = (u) => naturalizar(pbr('#16283a', { roughness: 0.12, metalness: 0.
 
 // ---------- Casco ----------
 // Seções ao longo do comprimento; cada faixa de cor é uma tira lisa entre duas alturas.
-const L2 = NAVIO.comprimento / 2;
+let L2 = NAVIO.comprimento / 2; // muda com o navio que está sendo montado
 const meiaBoca = (t, y) => { // t: 0 na proa, 1 na popa; y: altura (0 = linha d'água)
   const cheio = 1 - (1 - Math.min(1, t / 0.3)) ** 2.2; const popa = 1 - 0.16 * mudar(t, 0.82, 1) ** 2; const abre = 0.7 + 0.3 * mudar(y, -3.6, 5);
   const f = t < 0.3 ? cheio * (1 - (1 - t / 0.3) * 0.55 * (1 - mudar(y, -1, 7))) : 1; return Math.max(0.02, (NAVIO.boca / 2) * f * popa * (t > 0.86 ? 0.55 + 0.45 * mudar(y, -2.5, 2) : 1) * (0.94 + 0.06 * abre));
@@ -54,30 +54,31 @@ function tampa(alt, recuo = 0, n = 48) { // convés (de cima)
 function espelhoDePopa(y0, y1) { const z = L2; const p = []; const a = meiaBoca(1, y0); const m = (y0 + y1) / 2; const b = meiaBoca(1, y1); const c = meiaBoca(1, m); p.push(-a, y0, z, a, y0, z, c, m, z, -a, y0, z, c, m, z, -c, m, z, -c, m, z, c, m, z, b, y1, z, -c, m, z, b, y1, z, -b, y1, z); const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.computeVertexNormals(); return g; }
 
 export function criarNavio(u) {
+  L2 = NAVIO.comprimento / 2; const C = NAVIO.cores; const X = NAVIO.boca / 14; const dz = L2 - 31; // X alarga tudo com a boca; dz leva a proa e a popa para o lugar
   const g = new THREE.Group(); const k = (v) => () => v;
-  const cx = (x, y, z, sx, sy, sz, cor, rx = 0, ry = 0, rz = 0) => ({ geo: caixa, matriz: M(x, y, z, rx, ry, rz, sx, sy, sz), cor });
-  const tb = (x, y, z, r, h, cor, rx = 0, rz = 0, geo = cilindro6) => ({ geo, matriz: M(x, y, z, rx, 0, rz, r, h, r), cor });
+  const cx = (x, y, z, sx, sy, sz, cor, rx = 0, ry = 0, rz = 0) => ({ geo: caixa, matriz: M(x * X, y, z, rx, ry, rz, sx * X, sy, sz), cor });
+  const tb = (x, y, z, r, h, cor, rx = 0, rz = 0, geo = cilindro6) => ({ geo, matriz: M(x * X, y, z, rx, 0, rz, r, h, r), cor });
   const p = [
-    { geo: tira(k(-3.6), k(0.55)), cor: '#8e2a22' }, { geo: tira(k(0.55), k(0.95)), cor: '#e9e6de' }, { geo: tira(k(0.95), conves), cor: '#1d3350' },
-    { geo: tira(conves, (t) => conves(t) + 0.95), cor: '#1d3350' }, { geo: tira((t) => conves(t) + 0.95, (t) => conves(t) + 1.12), cor: '#f1eee6' },
-    { geo: tampa(conves), cor: '#7d4a3c' }, { geo: espelhoDePopa(-3.6, 0.55), cor: '#8e2a22' }, { geo: espelhoDePopa(0.55, 0.95), cor: '#e9e6de' }, { geo: espelhoDePopa(0.95, conves(1) + 1.1), cor: '#1d3350' },
+    { geo: tira(k(-3.6), k(0.55)), cor: C.fundo }, { geo: tira(k(0.55), k(0.95)), cor: '#e9e6de' }, { geo: tira(k(0.95), conves), cor: C.casco },
+    { geo: tira(conves, (t) => conves(t) + 0.95), cor: C.casco }, { geo: tira((t) => conves(t) + 0.95, (t) => conves(t) + 1.12), cor: '#f1eee6' },
+    { geo: tampa(conves), cor: '#7d4a3c' }, { geo: espelhoDePopa(-3.6, 0.55), cor: C.fundo }, { geo: espelhoDePopa(0.55, 0.95), cor: '#e9e6de' }, { geo: espelhoDePopa(0.95, conves(1) + 1.1), cor: C.casco },
   ];
   const dentro = tira(conves, (t) => conves(t) + 0.95); dentro.index.array.reverse(); dentro.computeVertexNormals(); p.push({ geo: dentro, matriz: M(0, 0, 0, 0, 0, 0, 0.985, 1, 0.997), cor: '#d9d5ca' });
   // tampas do porão com reforços, onde as caixas pousam
-  for (let b = 0; b < 4; b++) { const z = -20.5 + b * (CAIXA.comp + 0.7); p.push(cx(0, 4.45, z, 11.4, 0.6, 8.2, '#4f6b52')); for (let q = -2; q <= 2; q++) p.push(cx(0, 4.72, z + q * 1.7, 11.5, 0.12, 0.18, '#3f5743')); for (const s of [-1, 1]) p.push(cx(s * 5.75, 6.2, z + 4.3, 0.3, 4, 0.3, '#c98a2b')); }
+  for (let b = 0; b < NAVIO.fila; b++) { const z = filaZ(NAVIO, b); p.push(cx(0, 4.45, z, 11.4, 0.6, 8.2, '#4f6b52')); for (let q = -2; q <= 2; q++) p.push(cx(0, 4.72, z + q * 1.7, 11.5, 0.12, 0.18, '#3f5743')); for (const s of [-1, 1]) p.push(cx(s * 5.75, 6.2, z + 4.3, 0.3, 4, 0.3, '#c98a2b')); }
   // castelo de popa: três andares e a ponte de comando com asas
-  const Z = 20; p.push(cx(0, 6.4, Z, 12, 3.6, 13, '#f3f0e8'), cx(0, 8.3, Z, 12.8, 0.25, 13.8, '#d8d3c6'), cx(0, 9.7, Z - 0.4, 10.6, 2.6, 10.6, '#f3f0e8'), cx(0, 11.1, Z - 0.4, 11.6, 0.22, 11.6, '#d8d3c6'), cx(0, 12.4, Z - 1.2, 10, 2.5, 8.4, '#f3f0e8'), cx(0, 13.75, Z - 1.4, 14.4, 0.25, 9, '#d8d3c6'), cx(0, 15.1, Z - 2.2, 10.4, 2.6, 5.8, '#fbf9f3'), cx(0, 16.5, Z - 2.2, 11.4, 0.28, 6.9, '#c9382c'));
+  const Z = L2 - 11; p.push(cx(0, 6.4, Z, 12, 3.6, 13, '#f3f0e8'), cx(0, 8.3, Z, 12.8, 0.25, 13.8, '#d8d3c6'), cx(0, 9.7, Z - 0.4, 10.6, 2.6, 10.6, '#f3f0e8'), cx(0, 11.1, Z - 0.4, 11.6, 0.22, 11.6, '#d8d3c6'), cx(0, 12.4, Z - 1.2, 10, 2.5, 8.4, '#f3f0e8'), cx(0, 13.75, Z - 1.4, 14.4, 0.25, 9, '#d8d3c6'), cx(0, 15.1, Z - 2.2, 10.4, 2.6, 5.8, '#fbf9f3'), cx(0, 16.5, Z - 2.2, 11.4, 0.28, 6.9, '#c9382c'));
   for (const s of [-1, 1]) {
     p.push(cx(s * 6.6, 14.4, Z - 3.4, 1.4, 1.1, 3, '#fbf9f3'));
     // baleeiras laranja nos turcos
-    p.push({ geo: esfera, matriz: M(s * 6.4, 10.2, Z + 2.6, 0, 0, 0, 1.05, 0.95, 2.9), cor: '#f07a22' }, cx(s * 6.4, 10.75, Z + 2.6, 1.3, 0.5, 3.4, '#f7a35c'), tb(s * 6.1, 9.8, Z + 0.4, 0.13, 3, '#e9e6de'), tb(s * 6.1, 9.8, Z + 4.8, 0.13, 3, '#e9e6de'));
+    p.push({ geo: esfera, matriz: M(s * 6.4 * X, 10.2, Z + 2.6, 0, 0, 0, 1.05, 0.95, 2.9), cor: '#f07a22' }, cx(s * 6.4, 10.75, Z + 2.6, 1.3, 0.5, 3.4, '#f7a35c'), tb(s * 6.1, 9.8, Z + 0.4, 0.13, 3, '#e9e6de'), tb(s * 6.1, 9.8, Z + 4.8, 0.13, 3, '#e9e6de'));
     for (let q = 0; q < 14; q++) p.push(tb(s * 6.3, 8.9, Z - 6.6 + q * 1.02, 0.045, 1.1, '#f7f5ee')); p.push(tb(s * 6.3, 9.45, Z, 0.05, 13.4, '#f7f5ee', R90), tb(s * 6.3, 9.05, Z, 0.04, 13.4, '#f7f5ee', R90));
-    p.push(tb(s * 4.6, 7.6, -27, 0.28, 0.9, '#2b2f36'), tb(s * 2.4, conves(0.08) + 0.4, -25.8, 0.55, 1.2, '#3a4149', 0, R90), cx(s * 5.2, 2.6, -27.2, 0.7, 1.3, 1.1, '#2b2f36', 0, s * 0.45));
+    p.push(tb(s * 4.6, 7.6, -27 - dz, 0.28, 0.9, '#2b2f36'), tb(s * 2.4, conves(0.08) + 0.4, -25.8 - dz, 0.55, 1.2, '#3a4149', 0, R90), cx(s * 5.2, 2.6, -27.2 - dz, 0.7, 1.3, 1.1, '#2b2f36', 0, s * 0.45));
   }
   // chaminé, mastros, radar, guincho e bandeira
-  p.push({ geo: cilindro, matriz: M(0, 13.6, Z + 4, 0.08, 0, 0, 1.75, 5, 2.2), cor: '#e8a31f' }, { geo: cilindro, matriz: M(0, 15.7, Z + 4.17, 0.08, 0, 0, 1.8, 0.9, 2.25), cor: '#1d3350' }, { geo: cilindro, matriz: M(0, 14.2, Z + 4.05, 0.08, 0, 0, 1.79, 0.7, 2.24), cor: '#fbf9f3' }, tb(-0.5, 16.6, Z + 4.2, 0.35, 1.2, '#22262c'), tb(0.6, 16.5, Z + 4.4, 0.28, 1, '#22262c'));
-  p.push(tb(0, 19.4, Z - 1.6, 0.16, 5.6, '#e9e6de'), tb(0, 20.2, Z - 1.6, 0.09, 4, '#e9e6de', 0, R90), tb(0, 11, -27.6, 0.18, 9, '#e9e6de'), tb(0, 12.6, -27.6, 0.09, 2.6, '#e9e6de', 0, R90), cx(0, 5.6, -24.8, 4.6, 0.9, 1.6, '#4a5560'), tb(0, 7.5, 30.4, 0.08, 4.4, '#e9e6de'));
-  for (const [cor, y, h] of [['#2f9d6a', 8.95, 0.8], ['#ffd34d', 8.95, 0.42]]) p.push(cx(0, y, 31.4, 0.06, h, h === 0.8 ? 1.9 : 0.9, cor));
+  p.push({ geo: cilindro, matriz: M(0, 13.6, Z + 4, 0.08, 0, 0, 1.75, 5, 2.2), cor: C.chamine }, { geo: cilindro, matriz: M(0, 15.7, Z + 4.17, 0.08, 0, 0, 1.8, 0.9, 2.25), cor: C.faixa }, { geo: cilindro, matriz: M(0, 14.2, Z + 4.05, 0.08, 0, 0, 1.79, 0.7, 2.24), cor: '#fbf9f3' }, tb(-0.5, 16.6, Z + 4.2, 0.35, 1.2, '#22262c'), tb(0.6, 16.5, Z + 4.4, 0.28, 1, '#22262c'));
+  p.push(tb(0, 19.4, Z - 1.6, 0.16, 5.6, '#e9e6de'), tb(0, 20.2, Z - 1.6, 0.09, 4, '#e9e6de', 0, R90), tb(0, 11, -27.6 - dz, 0.18, 9, '#e9e6de'), tb(0, 12.6, -27.6 - dz, 0.09, 2.6, '#e9e6de', 0, R90), cx(0, 5.6, -24.8 - dz, 4.6, 0.9, 1.6, '#4a5560'), tb(0, 7.5, 30.4 + dz, 0.08, 4.4, '#e9e6de'));
+  for (const [cor, y, h] of [['#2f9d6a', 8.95, 0.8], ['#ffd34d', 8.95, 0.42]]) p.push(cx(0, y, 31.4 + dz, 0.06, h, h === 0.8 ? 1.9 : 0.9, cor));
   const corpo = new THREE.Mesh(juntar(p), tinta(u, 'navio')); g.add(corpo);
   const jan = []; const J = (x, y, z, sx, sy, sz) => jan.push(cx(x, y, z, sx, sy, sz, '#fff'));
   for (let q = -3; q <= 3; q++) J(q * 1.42, 15.35, Z - 5.12, 1.2, 1.15, 0.08); for (const s of [-1, 1]) { for (let q = 0; q < 4; q++) J(s * 5.22, 15.35, Z - 4.4 + q * 1.4, 0.08, 1.1, 1.15); for (let q = 0; q < 6; q++) J(s * 6.02, 6.9, Z - 5 + q * 2, 0.06, 0.85, 0.85); for (let q = 0; q < 4; q++) { J(s * 5.32, 9.9, Z - 4.2 + q * 2.4, 0.06, 0.9, 1); J(s * 5.02, 12.6, Z - 4 + q * 2, 0.06, 0.9, 1); } }
@@ -87,11 +88,11 @@ export function criarNavio(u) {
   // nome na proa e na popa
   const nome = textura(512, 96, (c) => { c.clearRect(0, 0, 512, 96); c.fillStyle = '#fff'; c.font = '800 78px "Baloo 2", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(NAVIO.nome.toUpperCase(), 256, 52); });
   const mn = new THREE.MeshStandardMaterial({ map: nome, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, side: THREE.FrontSide });
-  for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(8, 1.5), mn); m.position.set(s * 6.98, 3.3, -8); m.rotation.y = s * R90; g.add(m); }
+  for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(8, 1.5), mn); m.position.set(s * (NAVIO.boca / 2 - 0.02), 3.3, -8); m.rotation.y = s * R90; g.add(m); }
   const pp = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.3), mn); pp.position.set(0, 3.2, L2 + 0.06); g.add(pp);
   g.traverse((o) => { if (o.isMesh) { o.castShadow = !o.material.transparent; o.receiveShadow = true; } });
   g.rotation.order = 'YXZ';
-  g.userData = { radar, janelas, luzes: [['#ff3b3b', -7.2, 15.6, Z - 3], ['#34d058', 7.2, 15.6, Z - 3], ['#fff6da', 0, 22.6, Z - 1.6], ['#fff6da', 0, 15.6, -27.6], ['#ffe2a0', 0, 9, L2 - 1]], ponte: [0, 16.2, Z - 5.6], chamine: [0, 17.6, Z + 4.4] };
+  g.userData = { radar, janelas, luzes: [['#ff3b3b', -7.2 * X, 15.6, Z - 3], ['#34d058', 7.2 * X, 15.6, Z - 3], ['#fff6da', 0, 22.6, Z - 1.6], ['#fff6da', 0, 15.6, -27.6 - dz], ['#ffe2a0', 0, 9, L2 - 1]], ponte: [0, 16.2, Z - 5.6], chamine: [0, 17.6, Z + 4.4] };
   return g;
 }
 

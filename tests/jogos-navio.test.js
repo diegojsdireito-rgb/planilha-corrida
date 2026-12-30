@@ -47,7 +47,7 @@ test('navio: contratos, pagamento e dados guardados', () => {
     const o = N.ofertas(p.id, v); assert.equal(o.length, 3); assert.deepEqual(o, N.ofertas(p.id, v));
     for (const c of o) { assert.ok(c.para !== c.de && c.caixas >= 8 && c.caixas <= N.NAVIO.lugares && c.paga > 20); assert.equal(N.pagamento(c).moedas, c.paga); assert.equal(N.pagamento(c).estrelas, 3); assert.ok(N.pagamento(c, { batidas: 30, tempo: 9999 }).moedas >= c.paga / 3); }
   }
-  assert.deepEqual(N.normalizarDados({ porto: 'x', viagens: -3, tempo: 'sortear' }), { porto: 'azul', viagens: 0, estrelas: 0, caixas: 0, hora: 'manha', tempo: 'sortear', camera: 'perto' });
+  assert.deepEqual(N.normalizarDados({ porto: 'x', viagens: -3, tempo: 'sortear' }), { porto: 'azul', viagens: 0, estrelas: 0, caixas: 0, hora: 'manha', tempo: 'sortear', camera: 'perto', navio: 'gaivota', navios: ['gaivota'], feitas: [], portos: [], perfeitas: 0, noite: 0 });
   assert.equal(N.mesclarDados({ viagens: 2 }, { viagens: 5 }).viagens, 5);
 });
 test('navio: o guindaste não dá saltos, e cada caixa tem o seu lugar', () => {
@@ -85,9 +85,30 @@ test('voz gravada: todas as falas do navio têm gravação, e os arquivos confer
   const l = JSON.parse(readFileSync(new URL('navio.json', base), 'utf8')); const F = N.FALAS; const tem = (t, papel) => { for (const f of V.frasesDe(t, papel)) assert.ok(l[f.chave], `falta gravar: ${f.chave}`); };
   for (const p of M.PORTOS) { for (const k of ['contratos', 'bemVindo', 'pronto', 'chegando']) tem(F[k](p.id), 'radio'); tem(F.seuNavio(p.id, true), 'bordo'); }
   for (const p of M.PORTOS) for (let v = 0; v < 60; v++) for (const c of N.ofertas(p.id, v)) { tem(F.fechado(c.caixas, c.empresa), 'radio'); tem(F.entregue(c.paga, true), 'radio'); tem(F.entregue(N.pagamento(c, { batidas: 9, tempo: 9999 }).moedas, false), 'radio'); }
+  for (const q of N.NAVIOS) { N.usarNavio(q.id); for (const p of M.PORTOS) for (let v = 0; v < 60; v++) for (const c of N.ofertas(p.id, v)) { tem(F.fechado(c.caixas, c.empresa), 'radio'); tem(F.entregue(c.paga + 10, true), 'radio'); } } N.usarNavio('gaivota');
+  for (const k of ['naMao', 'perfeito', 'bom', 'quase', 'resto']) tem(F[k], 'radio'); tem(F.missao, 'bordo');
   for (const k of ['rebocador', 'encostar']) tem(F[k], 'radio'); for (const k of ['encostou', 'raso', 'boa', 'devagar']) tem(F[k], 'bordo');
   for (const j of ['navio', 'voo']) { const q = JSON.parse(readFileSync(new URL(`${j}.json`, base), 'utf8')); const tam = statSync(new URL(`${j}.bin`, base)).size; for (const [i, n] of Object.values(q)) assert.ok(n > 1000 && i + n <= tam); }
   const voo = JSON.parse(readFileSync(new URL('voo.json', base), 'utf8')); for (const t of ['Sabiá, vento 080° 8 nós, livre decolagem pista 09.', 'Condor, vento calmo, livre pouso pista 27. Trem embaixo?']) for (const f of V.frasesDe(t, 'radio')) assert.ok(voo[f.chave], f.chave);
   // toda fala fixa do instrutor e das missões, tenha ou não um desenhinho no fim
   for (const arq of ['voo-escola', 'voo-missoes']) for (const m of readFileSync(new URL(`../jogos/src/${arq}.js`, import.meta.url), 'utf8').matchAll(/falar\(\w+, '((?:[^'\\]|\\.)*)'/g)) for (const f of V.frasesDe(m[1].replace(/\\'/g, "'"), 'instrutor')) assert.ok(voo[f.chave], `falta gravar: ${f.chave}`);
+});
+
+test('frota: todo navio faz viagens entre os portos sem bater, e as caixas cabem no convés', () => {
+  for (const q of N.NAVIOS) {
+    N.usarNavio(q.id); assert.equal(N.LUGARES.length, q.lugares); assert.equal(new Set(N.LUGARES.map((l) => `${l.x},${l.y},${l.z}`)).size, q.lugares);
+    for (const l of N.LUGARES) assert.ok(Math.abs(l.x) + 1.6 < q.boca / 2 && l.z - 4 > -q.comprimento / 2 + 4 && l.z + 4 < q.comprimento / 2 - 11 - 6);
+    for (const p of M.PORTOS) { const n = N.novoNavio(p.id); assert.ok(N.invasao(n.x, n.z, n.rumo) <= 0, `${q.nome} não cabe em ${p.nome}`); for (const c of N.ofertas(p.id, 4)) assert.ok(c.caixas >= 4 && c.caixas <= q.lugares); }
+    if (q.id !== 'gaivota') for (const [k, a] of M.PORTOS.entries()) for (const d of [1, 3]) { const b = M.PORTOS[(k + d) % M.PORTOS.length]; const v = viajar(a.id, b.id, 1.1, 1 / 12); assert.ok(v.ok && v.n.batidas === 0, `${q.nome} ${a.id}→${b.id}`); }
+  }
+  N.usarNavio('gaivota');
+});
+test('guindaste na mão: dá para acertar todas as caixas, nos dois sentidos, e soltar longe não dá bônus', () => {
+  for (const q of N.NAVIOS) { N.usarNavio(q.id); for (const desc of [false, true]) for (let k = 0; k < q.lugares; k++) { const g = N.novoGancho(k, desc); let ev = null; let nota = null; for (let t = 0; t < 20 && ev !== 'pousou'; t += 1 / 30) { const falta = g.alvo - (g.f + g.v * 0.3); ev = N.moverGancho(g, Math.abs(falta) < 0.3 ? 0 : Math.sign(falta), 1 / 30); if (g.fase === 'leva' && Math.abs(g.f - g.alvo) < 0.45 && Math.abs(g.v) < 0.8) nota = N.soltarGancho(g); } assert.equal(ev, 'pousou'); assert.equal(nota.id, 'perfeito'); assert.ok(Math.abs(g.f - g.alvo) < 0.01); } }
+  N.usarNavio('gaivota'); const g = N.novoGancho(0); while (g.fase === 'pega') N.moverGancho(g, 0, 0.05); assert.equal(N.soltarGancho(g).moedas, 0);
+});
+test('missões: cada uma pode ser cumprida, e só paga uma vez', () => {
+  const d = N.normalizarDados({ viagens: 30, estrelas: 45, caixas: 300, perfeitas: 40, navios: ['marola', 'baleia'], portos: M.PORTOS.map((p) => p.id) }); const v = { empresa: 'frutas', para: 'vulcao', km: 6, caixas: 32, prazo: 300, tempo: 100, batidas: 0, hora: 'noite', clima: 'tempestade', navio: 'marola', perfeitos: 5 };
+  N.conferirConquistas(d, v); N.conferirConquistas(d, { ...v, empresa: 'zum' }); assert.equal(d.feitas.length, N.CONQUISTAS.length); assert.equal(N.conferirConquistas(d, v).length, 0);
+  assert.deepEqual(N.conferirConquistas(N.normalizarDados({}), null), []); const longe = Math.max(...M.PORTOS.flatMap((p) => [0, 1, 2, 3, 4, 5, 6, 7].flatMap((k) => N.ofertas(p.id, k).map((o) => o.km)))); assert.ok(longe > 5);
 });
