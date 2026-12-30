@@ -11,9 +11,9 @@ export const INFO = {
     'Você é o capitão do navio Gaivota. Em cada porto, as empresas oferecem três contratos: escolha um. O cartão mostra a carga, quantas caixas são e quanto paga.',
     'O guindaste pega as caixas no cais e põe no navio. Use 1×, 2× ou 4× para acelerar, ou "Pular" para terminar na hora.',
     'Para navegar, gire o leme (arraste para os lados) e empurre a máquina para cima. Para baixo da linha tracejada é marcha a ré. Navio é pesado: ele demora para andar, virar e parar.',
-    'A seta e o minimapa mostram para que lado fica o porto. O botão 2× faz a viagem passar mais depressa. No computador: setas ou WASD, C troca a câmera e B toca a buzina.',
+    'A seta e o minimapa mostram para que lado fica o porto. A linha amarela é a rota que desvia das ilhas. O botão ⏩ faz a viagem passar 2 ou 4 vezes mais depressa. No computador: setas ou WASD, C troca a câmera e B toca a buzina.',
     'Chegando ao porto, passe entre as boias, diminua a máquina e chegue perto do cais devagar. Quando aparecer "Atracar", toque: o prático encosta o navio para você.',
-    'Carga gelada tem prazo de 7 minutos. Carga pesada deixa o navio mais lento. Carga frágil estraga mais se bater. Bater só arranha o navio e diminui o pagamento; ninguém se machuca.',
+    'São seis portos: Azul, Serrano, Coqueiral, Dunas, Baía do Farol e Vulcão. Viagem mais longa paga mais. Carga gelada tem prazo. Carga pesada deixa o navio mais lento. Carga frágil estraga mais se bater. Bater só arranha o navio e diminui o pagamento; ninguém se machuca.',
     'Escolha a hora e o tempo. Com chuva e, principalmente, com tempestade as ondas ficam grandes e balançam o navio. Dentro dos portos o mar é calmo.',
     'O rádio do porto, o prático e o imediato falam em voz alta, em português. Para desligar a voz, toque em pausar.',
     'Arraste o dedo no mar para olhar em volta. O botão Câmera troca a vista, até a de dentro da ponte de comando.',
@@ -36,12 +36,12 @@ export function montar(area, ctl) {
     <div class="nv-rota nv-pil" data-rota hidden><svg class="nv-seta" viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0-10L8 8 0 4-8 8Z" fill="#ffd34d"/></svg><span></span></div><canvas class="nv-mini" width="208" height="208" data-mini hidden aria-hidden="true"></canvas>
     <div class="nv-msg" role="status" aria-live="polite"></div>
     <div data-ctl hidden><button class="nv-leme" data-leme aria-label="Leme: arraste para os lados">${RODA}</button><div class="nv-maq" data-maq role="slider" aria-label="Máquina" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><span style="top:5px">FRENTE</span><hr><span style="bottom:5px">RÉ</span><i></i></div>
-      <div class="nv-bts"><button data-rapido aria-pressed="false"><b>⏩</b>2×</button><button data-cam><b>🎥</b>Câmera</button><button data-buz><b>📯</b>Buzina</button></div></div>
+      <div class="nv-bts"><button data-rapido aria-pressed="false"><b>⏩</b>1×</button><button data-cam><b>🎥</b>Câmera</button><button data-buz><b>📯</b>Buzina</button></div></div>
     <button class="nv-grande" data-grande hidden></button><div class="nv-obra" data-obra hidden></div><div class="nv-camada" data-camada hidden></div>`;
   const $ = (q) => palco.querySelector(q); const tela = $('.nv-3d'); const camada = $('[data-camada]'); const msgEl = $('.nv-msg'); const grande = $('[data-grande]'); const obra = $('[data-obra]'); const mini = $('[data-mini]');
   const reduzir = matchMedia('(prefers-reduced-motion: reduce)').matches;
   let cena = null; let som = null; let n = null; let fase = 'fora'; let ct = null; let ondas = 1; let tempoAtual = 'sol'; let horaAtual = 'manha'; let t = 0; let viagem = 0; let rodando = false; let pausado = false; let ant = 0; let geracao = 0; let fundoMini = null; let vista = {}; const cmd = { maquina: 0, leme: 0 }; const teclas = new Set();
-  let trab = null; let man = null; let rapido = false; let velObra = 1; const olhar = { giro: 0, alto: 0, dedo: null, solto: 0 }; let msgAte = 0; let msgT = ''; let avisoRaso = 0; let hudAte = 0; let chegando = false; let podeJa = false; let devagarJa = false;
+  let trab = null; let man = null; let rapido = 1; let velObra = 1; const olhar = { giro: 0, alto: 0, dedo: null, solto: 0 }; let msgAte = 0; let msgT = ''; let avisoRaso = 0; let hudAte = 0; let chegando = false; let podeJa = false; let devagarJa = false;
 
   // ---------- Tela inicial ----------
   function desenharInicio() {
@@ -57,7 +57,7 @@ export function montar(area, ctl) {
     try { const m3 = await import('../navio3d.js'); vista.cameras = m3.CAMERAS; await new Promise((r) => setTimeout(r, 60)); if (g !== geracao) return; cena ??= m3.criarCena(tela3, { reduzirMovimento: reduzir }); } catch { cena = null; }
     if (g !== geracao) return;
     if (!cena) { abrir('<h2>Não deu para abrir o 3D</h2><p>Este aparelho não conseguiu montar o cenário. Feche outros aplicativos e tente de novo.</p>', [['Voltar', sair]]); return; }
-    medir(); montarMini(); ambiente(); noPorto(); rodando = true; ant = performance.now(); requestAnimationFrame(quadro);
+    medir(); montarMini(); N.prepararRotas(); ambiente(); noPorto(); rodando = true; ant = performance.now(); requestAnimationFrame(quadro);
   }
   function ambiente() { const d = dados(); horaAtual = sortear(M.HORAS, d.hora); tempoAtual = sortear(M.TEMPOS, d.tempo); ondas = M.TEMPOS.find((q) => q.id === tempoAtual).onda; cena.montar({ hora: horaAtual, tempo: tempoAtual, semente: d.viagens + 1 }); }
   function abrir(html, bts = []) { camada.innerHTML = ''; const c = el('div', 'nv-caixa', html); if (bts.length) { const l = el('div', 'linha'); bts.forEach(([tx, f], k) => { const b = el('button', k ? '' : 'p', tx); b.onclick = () => { ctl.som('clique'); f(); }; l.append(b); }); c.append(l); } camada.append(c); camada.hidden = false; return c; }
@@ -71,11 +71,11 @@ export function montar(area, ctl) {
 
   // ---------- No porto ----------
   function noPorto() {
-    const d = dados(); fase = 'porto'; ct = null; trab = null; n = N.novoNavio(d.porto); cmd.maquina = cmd.leme = 0; olhar.giro = olhar.alto = 0; rapido = false; cena.porCarga(0, 1, '#fff'); cena.porGuindaste(d.porto, N.guindaste(0, 0), 0, 1, '#fff'); cena.soltarCamera(); mostrar(); contratos();
+    const d = dados(); fase = 'porto'; ct = null; trab = null; n = N.novoNavio(d.porto); cmd.maquina = cmd.leme = 0; olhar.giro = olhar.alto = 0; cena.porCarga(0, 1, '#fff'); cena.porGuindaste(d.porto, N.guindaste(0, 0), 0, 1, '#fff'); cena.soltarCamera(); mostrar(); contratos();
   }
   function contratos() {
     const d = dados(); const P = M.porto(d.porto); const c = abrir(`<h2>📋 Contratos em ${P.nome}</h2><p>Qual carga o ${N.NAVIO.nome} vai levar?</p><div data-l></div>`, [['Sair do porto', sair]]); c.querySelector('.linha button').className = ''; som.radio(); voz.falar(`${N.NAVIO.nome}, aqui é a ${radioDe(d.porto)}. Temos três contratos. Qual carga você vai levar?`, 'radio');
-    for (const o of N.ofertas(d.porto, d.viagens)) { const e = N.empresa(o.empresa); const b = el('button', 'nv-ct', `<span class="ic" style="background:${e.cor}33">${e.icone}</span><span><b>${e.nome}</b><small>${o.caixas} caixas de ${e.carga} → ${M.porto(o.para).nome}</small><small class="d">${e.dica}</small></span><span class="pg">+${o.paga} ${MOEDA}</span>`); b.dataset.contrato = o.empresa; b.onclick = () => { ctl.som('clique'); ct = o; fechar(); trabalhar(false); }; c.querySelector('[data-l]').append(b); }
+    for (const o of N.ofertas(d.porto, d.viagens)) { const e = N.empresa(o.empresa); const b = el('button', 'nv-ct', `<span class="ic" style="background:${e.cor}33">${e.icone}</span><span><b>${e.nome}</b><small>${o.caixas} caixas de ${e.carga} → <b style="display:inline;font-size:inherit">${M.porto(o.para).nome}</b> · ${o.km.toFixed(1).replace('.', ',')} km</small><small class="d">${e.dica}</small></span><span class="pg">+${o.paga} ${MOEDA}</span>`); b.dataset.contrato = o.empresa; b.onclick = () => { ctl.som('clique'); ct = o; fechar(); trabalhar(false); }; c.querySelector('[data-l]').append(b); }
   }
   function trabalhar(descarga) { fase = descarga ? 'descarregar' : 'carregar'; trab = { descarga, k: descarga ? ct.caixas - 1 : 0, feitas: 0, t: 0, pousou: false }; cena.porCarga(descarga ? ct.caixas : 0, dados().viagens, N.empresa(ct.empresa).cor); cena.soltarCamera(); mostrar(); desenharObra(); dizer(descarga ? `Bem-vindo a ${M.porto(ct.para).nome}! O guindaste vai levar a carga para o galpão.` : `${N.NAVIO.nome}, contrato fechado! O guindaste vai carregar ${ct.caixas} caixas de ${N.empresa(ct.empresa).carga}.`, 4, radioDe(dados().porto)); }
   // os botões ficam sempre os mesmos (só o texto e a barra mudam), para nenhum toque se perder
@@ -104,23 +104,24 @@ export function montar(area, ctl) {
   }
 
   // ---------- O que aparece em cada momento ----------
-  function mostrar() { const mar = fase === 'mar'; $('[data-ctl]').hidden = !mar; $('[data-rota]').hidden = !mar; mini.hidden = !mar; $('[data-mapa]').hidden = !mar; $('[data-prazo]').hidden = !(mar && ct?.prazo); obra.hidden = !(fase === 'carregar' || fase === 'descarregar'); if (fase !== 'pronto') grande.hidden = true; if (!mar) { rapido = false; $('[data-rapido]').setAttribute('aria-pressed', 'false'); } hud(); desenharCmd(); }
+  function mostrar() { const mar = fase === 'mar'; $('[data-ctl]').hidden = !mar; $('[data-rota]').hidden = !mar; mini.hidden = !mar; $('[data-mapa]').hidden = !mar; $('[data-prazo]').hidden = !(mar && ct?.prazo); obra.hidden = !(fase === 'carregar' || fase === 'descarregar'); if (fase !== 'pronto') grande.hidden = true; if (!mar) trocarRapido(1); hud(); desenharCmd(); }
   function hud() { const d = dados(); const card = ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(N.graus(n) / 45) % 8]; $('[data-hud]').textContent = fase === 'mar' || fase === 'saindo' || fase === 'chegando' ? `🧭 ${card}  ⚡ ${Math.round(N.nos(n))} nós  📦 ${ct.caixas}${n.batidas ? `  🩹 ${n.batidas}` : ''}` : `⚓ ${M.porto(d.porto).nome}`; }
   function desenharCmd() { $('[data-roda]').setAttribute('transform', `rotate(${(cmd.leme * 130).toFixed(1)})`); $('[data-maq] i').style.top = `${cmd.maquina >= 0 ? 71.4 - cmd.maquina * 63 : 71.4 - cmd.maquina * 21}%`; $('[data-maq]').setAttribute('aria-valuenow', String(Math.round(cmd.maquina * 100))); }
   function montarMini() {
-    if (fundoMini) return; const { x0, x1, z0, z1 } = M.MAPA; const e = 0.12; const w = Math.round((x1 - x0) * e); const h = Math.round((z1 - z0) * e); fundoMini = document.createElement('canvas'); fundoMini.width = w; fundoMini.height = h; const x = fundoMini.getContext('2d'); const im = x.createImageData(w, h);
-    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const a = M.altura(x0 + i / e, z0 + j / e); const c = a < -18 ? [31, 109, 140] : a < 0 ? [74, 158, 176] : a < 3.6 ? [236, 217, 165] : a < 120 ? [126, 176, 98] : a < 430 ? [140, 130, 108] : [238, 242, 246]; im.data.set([...c, 255], (j * w + i) * 4); } x.putImageData(im, 0, 0);
+    if (fundoMini) return; const { x0, x1, z0, z1 } = M.MAPA; const e = 0.075; const w = Math.round((x1 - x0) * e); const h = Math.round((z1 - z0) * e); fundoMini = document.createElement('canvas'); fundoMini.width = w; fundoMini.height = h; const x = fundoMini.getContext('2d'); const im = x.createImageData(w, h);
+    const ilhaDe = (px, pz) => M.ILHAS.find((q) => Math.hypot(px - q.x, pz - q.z) < q.raio * 1.25)?.id;
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const a = M.altura(x0 + i / e, z0 + j / e); const qual = a > 3.6 ? ilhaDe(x0 + i / e, z0 + j / e) : ''; const c = qual === 'dunas' ? (a > 24 ? [226, 192, 122] : [236, 210, 150]) : qual === 'vulcao' && a > 120 ? (Math.hypot(x0 + i / e - M.CRATERA.x, z0 + j / e - M.CRATERA.z) < 105 ? [240, 96, 32] : [92, 82, 78]) : a < -18 ? [31, 109, 140] : a < 0 ? [74, 158, 176] : a < 3.6 ? [236, 217, 165] : a < 120 ? [126, 176, 98] : a < 430 ? [140, 130, 108] : [238, 242, 246]; im.data.set([...c, 255], (j * w + i) * 4); } x.putImageData(im, 0, 0);
     fundoMini.e = e;
   }
   const noMapa = (x, z) => [(x - M.MAPA.x0) * fundoMini.e, (z - M.MAPA.z0) * fundoMini.e];
   function desenharMini() {
-    const c = mini.getContext('2d'); const k = 0.62; c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#1f6d8c'; c.fillRect(0, 0, 208, 208); c.translate(104, 104); c.scale(k, k); c.rotate(-n.rumo); const [mx, my] = noMapa(n.x, n.z); c.translate(-mx, -my); c.drawImage(fundoMini, 0, 0);
-    const [dx, dy] = noMapa(M.porto(ct.para).x, M.porto(ct.para).z); c.strokeStyle = '#ffd34d'; c.lineWidth = 4; c.setLineDash([12, 9]); c.beginPath(); c.moveTo(mx, my); c.lineTo(dx, dy); c.stroke(); c.setLineDash([]); c.fillStyle = '#e8453c'; c.beginPath(); c.arc(dx, dy, 10, 0, 7); c.fill();
+    const c = mini.getContext('2d'); const k = 0.95; const pts = [...N.guiar(n, ct.para).pts, M.porto(ct.para)]; c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#1f6d8c'; c.fillRect(0, 0, 208, 208); c.translate(104, 104); c.scale(k, k); c.rotate(-n.rumo); const [mx, my] = noMapa(n.x, n.z); c.translate(-mx, -my); c.drawImage(fundoMini, 0, 0);
+    const [dx, dy] = noMapa(M.porto(ct.para).x, M.porto(ct.para).z); c.lineJoin = 'round'; c.strokeStyle = '#ffd34d'; c.lineWidth = 3; c.setLineDash([8, 6]); c.beginPath(); c.moveTo(mx, my); for (const p of pts) c.lineTo(...noMapa(p.x, p.z)); c.stroke(); c.setLineDash([]); c.fillStyle = '#e8453c'; c.beginPath(); c.arc(dx, dy, 7, 0, 7); c.fill();
     c.setTransform(1, 0, 0, 1, 104, 104); c.fillStyle = '#fff'; c.strokeStyle = '#16324a'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -17); c.quadraticCurveTo(11, -2, 8, 15); c.lineTo(-8, 15); c.quadraticCurveTo(-11, -2, 0, -17); c.fill(); c.stroke(); c.rotate(-n.rumo); c.fillStyle = '#ff5a4a'; c.font = '800 22px sans-serif'; c.textAlign = 'center'; c.translate(0, -84); c.rotate(n.rumo); c.strokeStyle = '#fff'; c.lineWidth = 5; c.strokeText('N', 0, 8); c.fillText('N', 0, 8);
   }
   function mapa() {
-    if (fase !== 'mar') return; pausado = true; const c = abrir('<h2>🗺️ Mapa</h2>', [['Continuar', continuar]]); const m = el('canvas', 'nv-carta'); m.width = fundoMini.width; m.height = fundoMini.height; const x = m.getContext('2d'); x.drawImage(fundoMini, 0, 0); const a = noMapa(n.x, n.z); const b = noMapa(M.porto(ct.para).x, M.porto(ct.para).z); x.strokeStyle = '#ffd34d'; x.lineWidth = 5; x.setLineDash([14, 10]); x.beginPath(); x.moveTo(...a); x.lineTo(...b); x.stroke(); x.setLineDash([]); x.textAlign = 'center'; x.font = '800 30px sans-serif'; x.lineWidth = 6; x.strokeStyle = '#16405c'; x.fillStyle = '#fff';
-    for (const i of M.ILHAS) { const [px, py] = noMapa(i.x, i.id === 'pedras' ? i.z - i.raio - 90 : i.z + i.raio + 190); x.strokeText(i.nome, px, py); x.fillText(i.nome, px, py); } for (const p of M.PORTOS) { const [px, py] = noMapa(p.x, p.z); x.fillStyle = '#e8453c'; x.beginPath(); x.arc(px, py, 11, 0, 7); x.fill(); x.fillStyle = '#fff'; x.strokeText(`⚓ ${p.nome}`, px, py - 22); x.fillText(`⚓ ${p.nome}`, px, py - 22); }
+    if (fase !== 'mar') return; pausado = true; const c = abrir('<h2>🗺️ Mapa</h2>', [['Continuar', continuar]]); c.classList.add('com-mapa'); const m = el('canvas', 'nv-carta'); m.width = fundoMini.width; m.height = fundoMini.height; const x = m.getContext('2d'); x.drawImage(fundoMini, 0, 0); const a = noMapa(n.x, n.z); x.lineJoin = 'round'; x.strokeStyle = '#ffd34d'; x.lineWidth = 4; x.setLineDash([11, 8]); x.beginPath(); x.moveTo(...a); for (const p of [...N.guiar(n, ct.para).pts, M.porto(ct.para)]) x.lineTo(...noMapa(p.x, p.z)); x.stroke(); x.setLineDash([]); x.textAlign = 'center'; x.font = '800 21px sans-serif'; x.lineWidth = 5; x.strokeStyle = '#16405c'; x.fillStyle = '#fff';
+    for (const i of M.ILHAS) if (!M.PORTOS.some((p) => p.ilha === i.id)) { x.font = '700 16px sans-serif'; const [px, py] = noMapa(i.x, i.z + i.raio + 210); x.strokeText(i.nome, px, py); x.fillText(i.nome, px, py); } x.font = '800 21px sans-serif'; for (const p of M.PORTOS) { const [px, py] = noMapa(p.x, p.z); const vai = p.id === ct.para; x.fillStyle = vai ? '#e8453c' : '#2f77c9'; x.beginPath(); x.arc(px, py, vai ? 9 : 7, 0, 7); x.lineWidth = 3; x.stroke(); x.fill(); x.lineWidth = 5; x.fillStyle = vai ? '#ffd34d' : '#fff'; const lx = px - p.s * 45; x.strokeText(p.nome, lx, py - 16); x.fillText(p.nome, lx, py - 16); }
     x.translate(...a); x.rotate(n.rumo); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(0, -20); x.lineTo(10, 14); x.lineTo(-10, 14); x.closePath(); x.lineWidth = 4; x.stroke(); x.fill(); c.querySelector('h2').after(m);
   }
   function pausar() { if (pausado || !['carregar', 'descarregar', 'pronto', 'saindo', 'mar', 'chegando'].includes(fase)) return; pausado = true; voz.calar(); cartaoPausa(); }
@@ -137,13 +138,13 @@ export function montar(area, ctl) {
   function navegar(dt) {
     const tec = (a, b) => (teclas.has(a) || teclas.has(b)); if (tec('ArrowLeft', 'a')) cmd.leme = Math.max(-1, cmd.leme - dt * 1.6); else if (tec('ArrowRight', 'd')) cmd.leme = Math.min(1, cmd.leme + dt * 1.6); else if (!leme.dedo) cmd.leme *= Math.exp(-dt * 1.5); if (tec('ArrowUp', 'w')) cmd.maquina = Math.min(1, cmd.maquina + dt * 0.7); if (tec('ArrowDown', 's')) cmd.maquina = Math.max(-1, cmd.maquina - dt * 0.7); if (Math.abs(cmd.leme) < 0.004) cmd.leme = 0;
     for (const e of N.passo(n, cmd, dt, ondas, t)) if (e.tipo === 'batida') { som.golpe(1); if (!reduzir) palco.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-6px,3px)' }, { transform: 'translate(5px,-3px)' }, { transform: 'translate(0,0)' }], 320); try { navigator.vibrate?.(80); } catch { /* sem vibração */ } dizer('Opa, encostou! Dê ré e vire o leme para sair.', 5, 'Imediato'); }
-    viagem += dt; avisoRaso -= dt; const s = Math.sin(n.rumo); const c = Math.cos(n.rumo); const f = 55 + Math.abs(n.vel) * 9; if (avisoRaso < 0 && n.vel > 3 && (M.altura(n.x + s * f, n.z - c * f) > -5 || M.dentroDoMuro(n.x + s * f, n.z - c * f) > 0) && n.descanso === 0) { avisoRaso = 9; dizer('Atenção, água rasa ou muro à frente! Vire o leme ou diminua a máquina.', 3.5, 'Imediato'); }
-    const p = N.podeAtracar(n, ct.para); const r = N.ateOPorto(n, ct.para);
-    if (r.dist < 650 && !chegando) { chegando = true; if (rapido) trocarRapido(); dizer(`${N.NAVIO.nome}, aqui é ${M.porto(ct.para).nome}. Diminua a máquina, passe entre as boias e venha até o cais.`, 7, radioDe(ct.para)); }
+    viagem += dt; const r = N.guiar(n, ct.para, dt); avisoRaso -= dt; const s = Math.sin(n.rumo); const c = Math.cos(n.rumo); const f = 55 + Math.abs(n.vel) * 9; if (avisoRaso < 0 && n.vel > 3 && (M.altura(n.x + s * f, n.z - c * f) > -5 || M.dentroDoMuro(n.x + s * f, n.z - c * f) > 0) && n.descanso === 0) { avisoRaso = 9; dizer('Atenção, água rasa ou muro à frente! Vire o leme ou diminua a máquina.', 3.5, 'Imediato'); }
+    const p = N.podeAtracar(n, ct.para);
+    if (r.dist < 700 && !chegando) { chegando = true; if (rapido > 1) trocarRapido(1); dizer(`${N.NAVIO.nome}, aqui é ${M.porto(ct.para).nome}. Diminua a máquina, passe entre as boias e venha até o cais.`, 7, radioDe(ct.para)); }
     if (p.ok && !podeJa) { podeJa = true; dizer('Velocidade boa! Toque em atracar.', 4, 'Imediato'); } else if (p.perto && !p.ok && !devagarJa) { devagarJa = true; dizer('Capitão, mais devagar para atracar.', 4, 'Imediato'); }
     grande.hidden = !p.perto; grande.disabled = !p.ok; grande.textContent = p.ok ? '⚓ Atracar' : 'Mais devagar para atracar';
   }
-  function trocarRapido() { rapido = !rapido; $('[data-rapido]').setAttribute('aria-pressed', String(rapido)); }
+  function trocarRapido(v = { 1: 2, 2: 4, 4: 1 }[rapido]) { rapido = v; const b = $('[data-rapido]'); b.setAttribute('aria-pressed', String(v > 1)); b.innerHTML = `<b>⏩</b>${v}×`; }
   function trocarCamera() { const d = dados(); const L = vista.cameras; const k = (L.findIndex((q) => q.id === d.camera) + 1) % L.length; d.camera = L[k].id; guardar(); olhar.giro = olhar.alto = 0; dizer(`${L[k].icone} ${L[k].nome}`, 1.6); }
   function avancar(dt) {
     if (fase === 'mar') navegar(dt);
@@ -154,12 +155,12 @@ export function montar(area, ctl) {
     t += dt;
   }
   function quadro(agora) {
-    if (!rodando) return; requestAnimationFrame(quadro); const real = Math.min(0.25, (agora - ant) / 1000); ant = agora; const vezes = pausado ? 0 : fase === 'mar' && rapido ? 2 : 1;
+    if (!rodando) return; requestAnimationFrame(quadro); const real = Math.min(0.25, (agora - ant) / 1000); ant = agora; const vezes = pausado ? 0 : fase === 'mar' ? rapido : 1;
     let resto = Math.min(real, 0.12) * vezes; while (resto > 1e-6) { const p = Math.min(resto, 1 / 30); avancar(p); resto -= p; if (!rodando) return; }
     if (!olhar.dedo && (olhar.solto += real) > 3.5) { const k = Math.exp(-real * 1.8); olhar.giro *= k; olhar.alto *= k; }
     const cais = ['porto', 'carregar', 'descarregar', 'pronto', 'entregue'].includes(fase); const d = dados();
     const v = cena.quadro(n, pausado ? 0 : real * Math.max(1, vezes), { t, camera: fase === 'saindo' || fase === 'chegando' ? 'perto' : d.camera, porto: cais ? d.porto : null, giroPorto: Math.sin(t * 0.05) * 0.25, giro: olhar.giro, alto: olhar.alto }); if (v.evento === 'trovao') som.trovao();
-    if (fase === 'mar') { const r = N.ateOPorto(n, ct.para); $('.nv-seta').style.transform = `rotate(${(r.dir - v.rumoCamera).toFixed(1)}deg)`; if (agora > hudAte) { $('[data-rota] span').textContent = `${M.porto(ct.para).nome} · ${r.dist > 950 ? `${(r.dist / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(r.dist / 10) * 10} m`}`; if (ct.prazo) { const f = ct.prazo - viagem; const q = $('[data-prazo]'); q.textContent = f > 0 ? `⏱️ ${fmtT(f)}` : '⏱️ atrasou'; q.style.background = f < 60 ? '#a8322bcc' : ''; } desenharMini(); } desenharCmd(); }
+    if (fase === 'mar') { const r = N.guiar(n, ct.para); $('.nv-seta').style.transform = `rotate(${(r.dir - v.rumoCamera).toFixed(1)}deg)`; if (agora > hudAte) { $('[data-rota] span').textContent = `${M.porto(ct.para).nome} · ${r.dist > 950 ? `${(r.dist / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(r.dist / 10) * 10} m`}`; if (ct.prazo) { const f = ct.prazo - viagem; const q = $('[data-prazo]'); q.textContent = f > 0 ? `⏱️ ${fmtT(f)}` : '⏱️ atrasou'; q.style.background = f < 60 ? '#a8322bcc' : ''; } desenharMini(); } desenharCmd(); }
     if (agora > hudAte) { hudAte = agora + 160; hud(); som.atualizar({ maquina: fase === 'mar' ? cmd.maquina : man ? 0.3 : 0.05, vel: n.vel, onda: ondas * (cais ? 0.4 : 1), chuva: tempoAtual === 'tempestade' ? 1 : tempoAtual === 'chuva' ? 0.6 : 0, guindaste: trab && trab.t < 0.86 ? (trab.t > 0.36 && trab.t < 0.62 ? 0.6 : 1) : 0, mudo: pausado || !prefs.som }); }
     if (agora > msgAte) msgEl.classList.remove('ver');
   }
@@ -176,7 +177,7 @@ export function montar(area, ctl) {
   const some = () => { if (document.hidden) { teclas.clear(); pausar(); } }; const medir = () => { if (cena && !palco.hidden) cena.redimensionar(palco.clientWidth, palco.clientHeight, devicePixelRatio); };
   document.addEventListener('keydown', tecla); document.addEventListener('keyup', tecla); document.addEventListener('visibilitychange', some); const obs = new ResizeObserver(medir); obs.observe(palco);
   desenharInicio();
-  if (location.search.includes('demo')) window.navioDemo = { estado: () => ({ fase, n: { ...n }, ct, viagem, info: cena?.info(), rota: ct && n ? N.ateOPorto(n, ct.para) : null, cmd: { ...cmd } }), comando: (c) => Object.assign(cmd, c), mover: (o) => Object.assign(n, o), olhar: (o) => Object.assign(olhar, o, { solto: -99 }), adiantar(s) { for (let k = 0; k < s * 30; k++) avancar(1 / 30); } };
+  if (location.search.includes('demo')) window.navioDemo = { estado: () => ({ fase, n: { ...n }, ct, viagem, info: cena?.info(), rota: ct && n ? N.guiar(n, ct.para) : null, cmd: { ...cmd } }), comando: (c) => Object.assign(cmd, c), mover: (o) => Object.assign(n, o), olhar: (o) => Object.assign(olhar, o, { solto: -99 }), adiantar(s) { for (let k = 0; k < s * 30; k++) avancar(1 / 30); } };
   // ao sair do jogo pelo app, solta o 3D, os sons e os ouvintes
   const vigia = setInterval(() => {
     if (raiz.isConnected) return; clearInterval(vigia); voz.calar(); geracao++; rodando = false; document.removeEventListener('keydown', tecla); document.removeEventListener('keyup', tecla); document.removeEventListener('visibilitychange', some); obs.disconnect(); som?.desligar(); cena?.destruir(); cena = null; if (!document.querySelector('.tela-cheia, .nv-palco:not([hidden])')) document.documentElement.classList.remove('jogo-tela-cheia');

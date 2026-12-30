@@ -27,18 +27,21 @@ test('navio: encalhar e bater no cais conta uma batida e dá para sair', () => {
   for (let k = 0; k < 60 * 25; k++) N.passo(n, { maquina: -1, leme: 0 }, 1 / 60);
   assert.ok(M.noPorto(p, n.x, n.z).f > 70, 'saiu de ré');
 });
-test('navio: a viagem inteira dá certo seguindo a seta, nos dois sentidos, em todos os tempos, sem bater', () => {
-  for (const de of ['azul', 'serrano']) for (const tp of M.TEMPOS) {
-    const para = de === 'azul' ? 'serrano' : 'azul'; const n = N.novoNavio(de); Object.assign(n, N.saida(M.porto(de)), { peso: 1 }); let t = 0; let ok = false; let maxI = 0;
-    for (; t < 420 && !ok; t += 1 / 30) {
-      const r = N.ateOPorto(n, para);
-      N.passo(n, { maquina: r.dist > 420 ? 1 : r.dist > 190 ? 0.45 : 0.22, leme: Math.max(-1, Math.min(1, r.lado / 25)) }, 1 / 30, tp.onda, t);
-      maxI = Math.max(maxI, Math.abs(n.joga), Math.abs(n.arfa)); ok = N.podeAtracar(n, para).ok;
-    }
-    assert.ok(ok, `${de} ${tp.id}: não chegou (${n.x | 0},${n.z | 0})`); assert.equal(n.batidas, 0, `${de}: bateu`);
-    assert.ok(t > 100 && t < 400, `${t}`); assert.ok(maxI < 0.35, `inclinou ${maxI}`);
+function viajar(de, para, onda, passo) {
+  const n = N.novoNavio(de); Object.assign(n, N.saida(M.porto(de)), { peso: 1 }); let t = 0; let maxI = 0;
+  for (; t < 1100; t += passo) {
+    const r = N.guiar(n, para, passo); N.passo(n, { maquina: r.dist > 650 ? 1 : r.dist > 190 ? 0.45 : 0.22, leme: Math.max(-1, Math.min(1, r.lado / 25)) }, passo, onda, t);
+    maxI = Math.max(maxI, Math.abs(n.joga), Math.abs(n.arfa)); if (N.podeAtracar(n, para).ok) return { n, t, maxI, ok: true };
   }
+  return { n, t, maxI, ok: false };
+}
+test('navio: entre todos os portos, seguindo a seta, a viagem dá certo sem bater', () => {
+  for (const a of M.PORTOS) for (const b of M.PORTOS) if (a !== b) { const v = viajar(a.id, b.id, 1.1, 1 / 12); assert.ok(v.ok, `${a.id}→${b.id}: não chegou (${v.n.x | 0},${v.n.z | 0})`); assert.equal(v.n.batidas, 0, `${a.id}→${b.id}: bateu`); const o = N.ofertas(a.id, 3).find((q) => q.para === b.id && q.prazo); if (o) assert.ok(v.t < o.prazo - 20, `${a.id}→${b.id}: prazo ${o.prazo}, levou ${v.t | 0}`); }
 });
+test('navio: em todos os tempos o navio balança sem virar e chega', () => {
+  for (const tp of M.TEMPOS) { const v = viajar('azul', 'serrano', tp.onda, 1 / 30); assert.ok(v.ok && v.n.batidas === 0, tp.id); assert.ok(v.maxI < 0.35, `inclinou ${v.maxI}`); }
+});
+test('navio: contratos levam a todos os portos', () => { const vistos = new Set(); for (let v = 0; v < 12; v++) for (const c of N.ofertas('azul', v)) vistos.add(c.para); assert.equal(vistos.size, M.PORTOS.length - 1); });
 test('navio: contratos, pagamento e dados guardados', () => {
   for (let v = 0; v < 60; v++) for (const p of M.PORTOS) {
     const o = N.ofertas(p.id, v); assert.equal(o.length, 3); assert.deepEqual(o, N.ofertas(p.id, v));

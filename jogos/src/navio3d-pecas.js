@@ -194,3 +194,11 @@ export function montarVila({ guardar, u }) {
 export function criarBoia(u, cor) {
   const m = new THREE.Mesh(juntar([{ geo: cilindro, matriz: M(0, 0.4, 0, 0, 0, 0, 2.1, 1.8, 2.1), cor }, { geo: cilindro, matriz: M(0, 1.4, 0, 0, 0, 0, 2.2, 0.3, 2.2), cor: '#f3f0e8' }, ...[0, 1, 2, 3].map((k) => ({ geo: cilindro6, matriz: M(Math.cos(k * 1.57) * 0.95, 3.2, Math.sin(k * 1.57) * 0.95, Math.sin(k * 1.57) * -0.2, 0, Math.cos(k * 1.57) * 0.2, 0.12, 3.6, 0.12), cor })), { geo: cone, matriz: M(0, 5.7, 0, 0, 0, 0, 0.8, 1.4, 0.8), cor }]), tinta(u, 'navio')); m.castShadow = true; return m;
 }
+
+// O farol grande da Ilha do Farol: torre listrada, varanda, sala da luz e a casinha do faroleiro.
+export function criarFarol(u, alto) {
+  const p = []; const n = 7; const h = alto / n; for (let k = 0; k < n; k++) p.push({ geo: new THREE.CylinderGeometry(6.4 - (k + 1) * 0.42, 6.4 - k * 0.42, h, 22), matriz: M(0, h * (k + 0.5), 0), cor: k % 2 ? '#c9382c' : '#fbf9f3' });
+  const cil = (x, y, z, r, a, cor) => p.push({ geo: cilindro, matriz: M(x, y, z, 0, 0, 0, r, a, r), cor }); cil(0, alto + 0.3, 0, 5, 0.7, '#3a4149'); cil(0, alto + 3, 0, 2, 5, '#fff3c0'); for (let k = 0; k < 10; k++) cil(Math.cos(k * 0.628) * 3.2, alto + 3, Math.sin(k * 0.628) * 3.2, 0.14, 5, '#3a4149');
+  p.push({ geo: cone, matriz: M(0, alto + 7.4, 0, 0, 0, 0, 4.4, 4, 4.4), cor: '#c9382c' }, { geo: caixa, matriz: M(13, 3, 0, 0, 0, 0, 12, 8, 9), cor: '#fbf9f3' }, { geo: caixa, matriz: M(13, 7.4, 0, 0, 0, 0, 13.4, 1, 10.4), cor: '#a8492f' }, { geo: caixa, matriz: M(13, 1.6, 4.55, 0, 0, 0, 1.6, 3.6, 0.2), cor: '#2f5c7d' }, { geo: caixa, matriz: M(9.5, 3, 4.55, 0, 0, 0, 1.8, 1.8, 0.2), cor: '#33506e' }, { geo: caixa, matriz: M(16.5, 3, 4.55, 0, 0, 0, 1.8, 1.8, 0.2), cor: '#33506e' });
+  return new THREE.Mesh(juntar(p), tinta(u, 'farolao', {}, 0.6));
+}
