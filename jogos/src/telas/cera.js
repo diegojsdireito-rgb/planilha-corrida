@@ -1,6 +1,8 @@
 // Tela do Squishy de Cera: escolher o squishy, mergulhar nas panelinhas de cera derretida
 // (camada por camada), esfriar soprando e apertar para a casca rachar e descascar em lascas.
 // Modos Livre e Encomendas (mapa de 30 fases), estante com as fotos e loja com as moedas do app.
+import * as voz from '../voz.js';
+import * as F from '../falas.js';
 import { el, MOEDA } from '../comum.js';
 import { prefs, guardar } from '../dados.js';
 import * as cr from '../cera.js';
@@ -322,13 +324,13 @@ export function montar(area, ctl) {
       <li class="${e >= 3 ? 'ok' : ''}">★ ${cr.textoDesafio(f.desafio)}</li>`);
     const acoes = el('div', 'cera-pergunta-acoes');
     const fechar = el('button', 'botao secundario', 'Fechar');
-    fechar.onclick = () => { detalhe.hidden = true; };
+    fechar.onclick = () => { detalhe.hidden = true; voz.calar(); };
     const ir = el('button', 'botao', e ? 'Jogar de novo' : 'Começar');
     ir.onclick = () => { ctl.som('clique'); ctl.apagar(); oficina({ modo: 'encomenda', fase: n, criacao: cr.novaCriacao(f.s) }); };
     acoes.append(fechar, ir);
     caixa.append(topo, el('div', 'cera-pedido-meio'), metas, acoes);
     caixa.querySelector('.cera-pedido-meio').append(prev, txt);
-    detalhe.append(caixa);
+    detalhe.append(caixa); voz.contar(F.encomenda(cr.textoPedido(f)));
     ir.focus({ preventScroll: true });
   }
 

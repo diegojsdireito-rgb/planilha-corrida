@@ -39,6 +39,8 @@ import * as telaSlime from './telas/slime.js';
 import * as telaSalao from './telas/salao.js';
 import { DESENHOS } from './pintar-desenhos.js';
 import { retrato } from './personagem.js';
+import * as voz from './voz.js';
+import { falaDoFim, COM_VOZ_PROPRIA, NARRADAS } from './falas.js';
 import { ROSTOS } from './menina-arte.js';
 // figura do jogador: emoji ou a ilustração da menina
 const figura = (a) => (a === 'menina' ? `<img class="avatar-img" src="${ROSTOS.feliz}" alt="A menina">` : a);
@@ -206,6 +208,20 @@ let sairDaTela = null;
 
 // O iPhone libera o áudio em gestos diferentes conforme a versão: vale qualquer um deles.
 for (const evento of ['pointerdown', 'touchend', 'click', 'keydown']) document.addEventListener(evento, destravar, { capture: true, passive: true });
+
+function botaoVoz() {
+  const b = el('button', 'botao-icone voz', '🗣️');
+  const desenhar = () => { const liga = voz.vozLigada(); b.classList.toggle('desligada', !liga); b.setAttribute('aria-label', liga ? 'Desligar a voz' : 'Ligar a voz'); b.setAttribute('aria-pressed', String(liga)); };
+  b.onclick = () => { if (voz.trocarVoz()) { voz.liberarVoz(); voz.carregarFalas('geral'); } tocar('clique'); desenhar(); };
+  desenhar(); return b;
+}
+// O narrador lê os recados que estão gravados, sem repetir o mesmo logo em seguida.
+const narradas = new Set(NARRADAS.map((t) => voz.paraFalar(t))); let ultima = { t: '', em: 0 };
+function narrar(texto) {
+  if (!texto || voz.falando('fim')) return; const l = voz.frasesDe(texto, 'narrador').map((q) => q.texto).filter((t) => narradas.has(t) || t.startsWith('Chegando: ')); if (!l.length) return;
+  const t = l.join(' '); const agora = performance.now(); if (t === ultima.t && agora - ultima.em < 4000) return; ultima = { t, em: agora }; voz.contar(l.map((q) => ['narrador', q]));
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) voz.calar(); });
 
 function botaoSom() {
   const b = el('button', 'botao-icone som');
@@ -471,7 +487,7 @@ function abrir(jogo) {
     if (empurrou) history.back();
     else { history.replaceState(null, '', location.pathname); inicio(); }
   };
-  barra.append(voltar, el('h2', '', `<span class="mini">${jogo.icone}</span>${jogo.nome}`), botaoSom());
+  barra.append(voltar, el('h2', '', `<span class="mini">${jogo.icone}</span>${jogo.nome}`), botaoVoz(), botaoSom());
 
   const placar = el('div', 'placar');
   const status = el('div', 'status');
@@ -507,7 +523,7 @@ function abrir(jogo) {
   const ctl = {
     nivel: () => prefs.nivel,
     som: tocar,
-    status(texto, tipo = '') { status.textContent = texto; status.className = `status ${tipo}`; },
+    status(texto, tipo = '') { status.textContent = texto; status.className = `status ${tipo}`; if (!COM_VOZ_PROPRIA.has(jogo.id)) narrar(texto); },
     async esperar(ms) { const g = geracao; await new Promise((r) => setTimeout(r, ms)); return g === geracao; },
     ativa() { const g = geracao; return () => g === geracao; },
     salvar(estado) { salvar(jogo.id, estado); },
@@ -523,20 +539,22 @@ function abrir(jogo) {
       desenharPlacar();
       tocar(resultado);
       const padrao = { vitoria: jogo.solo ? 'Resolvido! 🎉' : 'Você venceu! 🎉', derrota: jogo.solo ? 'Não foi dessa vez' : 'O robô venceu 🤖', empate: 'Empate 🤝', concluida: 'Fim da corrida' }[resultado];
-      ctl.status(texto ?? padrao, resultado);
+      status.textContent = texto ?? padrao; status.className = `status ${resultado}`;
+      const f = COM_VOZ_PROPRIA.has(jogo.id) ? null : falaDoFim(jogo.id, resultado, jogo.solo); if (f) setTimeout(() => { if (naJogada === geracao) voz.contar([['narrador', f]], 'fim'); }, 900); const naJogada = geracao;
       if (alvo) alvo.append(el('div', 'faixa-fim', `<div>${padrao}</div>`));
     },
   };
 
   const instancia = jogo.tela.montar(area, ctl);
   nova.onclick = () => {
-    geracao++;
+    geracao++; voz.calar();
     apagarSalvo(jogo.id);
     area.querySelectorAll('.faixa-fim').forEach((f) => f.remove());
     tocar('clique');
     instancia.reiniciar();
   };
-  sairDaTela = () => { geracao++; };
+  sairDaTela = () => { geracao++; voz.calar(); };
+  if (voz.vozLigada() && !['navio', 'voo'].includes(jogo.id)) voz.carregarFalas('geral');
   if (empurrou) history.pushState(null, '', `#${jogo.id}`);
 }
 

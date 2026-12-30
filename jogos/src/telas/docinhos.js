@@ -1,3 +1,4 @@
+import * as voz from '../voz.js';
 import * as doce from '../docinhos.js';
 import { el } from '../comum.js';
 import { prefs, guardar } from '../dados.js';
@@ -324,7 +325,7 @@ export function montar(area, ctl) {
     fala.textContent = texto;
     fala.classList.remove('mostra');
     void fala.offsetWidth;
-    fala.classList.add('mostra');
+    fala.classList.add('mostra'); voz.contar([['mascote', texto]]);
   };
 
   function desenharPlacar() {
@@ -694,6 +695,7 @@ export function montar(area, ctl) {
 
   // Faixa "Novidade!" na primeira fase em que um obstáculo aparece.
   function mostrarNovidade(nv) {
+    setTimeout(() => voz.contar([['mascote', nv.texto]]), 500);
     const amostra = { gelo: { tipo: 4, especial: null, gelo: 1 }, pedra: { tipo: -2, pedra: 1 }, corrente: { tipo: 0, especial: null, corrente: 1 }, chocolate: { tipo: -3, chocolate: 1 }, cerejas: { tipo: -5, cereja: true }, caixa: { tipo: -4, caixa: 3 } }[nv.id];
     const caixa = el('div', 'doce-novidade', `<div class="cartao-novidade">
       <span class="fita">✨ Novidade!</span>
