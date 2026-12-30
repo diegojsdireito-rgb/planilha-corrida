@@ -128,6 +128,7 @@ Com `npm run dev`, abre em http://localhost:4180/jogos/index.html. O ícone sai 
 | `jogos/src/3d/perseguidores.js` e `jogos/src/perseguidores.js` | Quem corre atrás da menina: policial (cidade), caranguejo (praia), leão ou panda (floresta, à escolha), urso-polar (neve), ursinho de goma (doces), coelho mascote (parque), raposa-do-deserto (deserto) e etezinho (lua). Aparece na largada, volta quando ela tropeça e a alcança na batida, com som próprio. |
 | `jogos/src/3d/base.js` | Medidas da pista, texturas desenhadas na hora e materiais comuns. |
 | `jogos/vendor/three.module.min.js` | Biblioteca three.js 0.170 (licença MIT, em `jogos/vendor/three.LICENSE`), guardada no app para funcionar sem internet. |
+| `jogos/vozes/` | Falas gravadas do rádio e do instrutor (Rota dos Portos e Céu Aberto), feitas com a voz neural Kokoro-82M (licença Apache 2.0). Para regravar: `scripts/voz/`. |
 | `jogos/src/personagem.js` | A menina: retrato de frente (SVG) e desenho de costas correndo (canvas), com luz e sombra. |
 | `jogos/src/paciencia.js` | Paciência (Klondike), movimento automático e dica do robô. |
 | `jogos/src/sudoku.js` | Gera grades com solução única em três níveis. |

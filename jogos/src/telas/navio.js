@@ -52,7 +52,7 @@ export function montar(area, ctl) {
   }
   const sortear = (lista, v) => (v === 'sortear' ? lista[Math.floor(Math.random() * lista.length)].id : v);
   async function entrar() {
-    if (fase !== 'fora') return; voz.liberarVoz(); const g = ++geracao; fase = 'carregando'; palco.hidden = false; inicio.hidden = true; document.documentElement.classList.add('jogo-tela-cheia'); abrir('<h2>⚓ Preparando o porto…</h2><p>Enchendo o mar e acendendo o farol.</p>');
+    if (fase !== 'fora') return; voz.liberarVoz(); const g = ++geracao; fase = 'carregando'; voz.carregarFalas('navio'); palco.hidden = false; inicio.hidden = true; document.documentElement.classList.add('jogo-tela-cheia'); abrir('<h2>⚓ Preparando o porto…</h2><p>Enchendo o mar e acendendo o farol.</p>');
     som ??= (await import('../navio-som.js')).criarSomDoNavio(); som.ligar();
     try { const m3 = await import('../navio3d.js'); vista.cameras = m3.CAMERAS; await new Promise((r) => setTimeout(r, 60)); if (g !== geracao) return; cena ??= m3.criarCena(tela3, { reduzirMovimento: reduzir }); } catch { cena = null; }
     if (g !== geracao) return;
@@ -74,10 +74,10 @@ export function montar(area, ctl) {
     const d = dados(); fase = 'porto'; ct = null; trab = null; n = N.novoNavio(d.porto); cmd.maquina = cmd.leme = 0; olhar.giro = olhar.alto = 0; cena.porCarga(0, 1, '#fff'); cena.porGuindaste(d.porto, N.guindaste(0, 0), 0, 1, '#fff'); cena.soltarCamera(); mostrar(); contratos();
   }
   function contratos() {
-    const d = dados(); const P = M.porto(d.porto); const c = abrir(`<h2>📋 Contratos em ${P.nome}</h2><p>Qual carga o ${N.NAVIO.nome} vai levar?</p><div data-l></div>`, [['Sair do porto', sair]]); c.querySelector('.linha button').className = ''; som.radio(); voz.falar(`${N.NAVIO.nome}, aqui é a ${radioDe(d.porto)}. Temos três contratos. Qual carga você vai levar?`, 'radio');
+    const d = dados(); const P = M.porto(d.porto); const c = abrir(`<h2>📋 Contratos em ${P.nome}</h2><p>Qual carga o ${N.NAVIO.nome} vai levar?</p><div data-l></div>`, [['Sair do porto', sair]]); c.querySelector('.linha button').className = ''; som.radio(); voz.falar(N.FALAS.contratos(d.porto), 'radio');
     for (const o of N.ofertas(d.porto, d.viagens)) { const e = N.empresa(o.empresa); const b = el('button', 'nv-ct', `<span class="ic" style="background:${e.cor}33">${e.icone}</span><span><b>${e.nome}</b><small>${o.caixas} caixas de ${e.carga} → <b style="display:inline;font-size:inherit">${M.porto(o.para).nome}</b> · ${o.km.toFixed(1).replace('.', ',')} km</small><small class="d">${e.dica}</small></span><span class="pg">+${o.paga} ${MOEDA}</span>`); b.dataset.contrato = o.empresa; b.onclick = () => { ctl.som('clique'); ct = o; fechar(); trabalhar(false); }; c.querySelector('[data-l]').append(b); }
   }
-  function trabalhar(descarga) { fase = descarga ? 'descarregar' : 'carregar'; trab = { descarga, k: descarga ? ct.caixas - 1 : 0, feitas: 0, t: 0, pousou: false }; cena.porCarga(descarga ? ct.caixas : 0, dados().viagens, N.empresa(ct.empresa).cor); cena.soltarCamera(); mostrar(); desenharObra(); dizer(descarga ? `Bem-vindo a ${M.porto(ct.para).nome}! O guindaste vai levar a carga para o galpão.` : `${N.NAVIO.nome}, contrato fechado! O guindaste vai carregar ${ct.caixas} caixas de ${N.empresa(ct.empresa).carga}.`, 4, radioDe(dados().porto)); }
+  function trabalhar(descarga) { fase = descarga ? 'descarregar' : 'carregar'; trab = { descarga, k: descarga ? ct.caixas - 1 : 0, feitas: 0, t: 0, pousou: false }; cena.porCarga(descarga ? ct.caixas : 0, dados().viagens, N.empresa(ct.empresa).cor); cena.soltarCamera(); mostrar(); desenharObra(); dizer(descarga ? N.FALAS.bemVindo(ct.para) : N.FALAS.fechado(ct.caixas, ct.empresa), 4, radioDe(dados().porto)); }
   // os botões ficam sempre os mesmos (só o texto e a barra mudam), para nenhum toque se perder
   obra.innerHTML = `<b></b><div class="nv-barra"><i></i></div><div class="nv-vel">${[1, 2, 4].map((v) => `<button data-v="${v}">${v}×</button>`).join('')}<button data-v="0">Pular ⏭</button></div>`;
   for (const b of obra.querySelectorAll('button')) b.onclick = () => { if (!trab) return; ctl.som('clique'); const v = Number(b.dataset.v); if (v) { velObra = v; desenharObra(); } else fimDaObra(); };
@@ -94,12 +94,12 @@ export function montar(area, ctl) {
   }
   function fimDaObra() {
     const cor = N.empresa(ct.empresa).cor; const desc = trab.descarga; trab = null; cena.porCarga(desc ? 0 : ct.caixas, dados().viagens, cor); cena.porGuindaste(dados().porto, N.guindaste(0, 0), 0, 1, cor); som.golpe(0.6);
-    if (desc) return entregar(); fase = 'pronto'; mostrar(); grande.textContent = '⚓ Zarpar!'; grande.disabled = false; grande.hidden = false; dizer(`${N.NAVIO.nome}, tudo a bordo! Pode zarpar para ${M.porto(ct.para).nome}. Boa viagem!`, 8, radioDe(ct.de));
+    if (desc) return entregar(); fase = 'pronto'; mostrar(); grande.textContent = '⚓ Zarpar!'; grande.disabled = false; grande.hidden = false; dizer(N.FALAS.pronto(ct.para), 8, radioDe(ct.de));
   }
-  function zarpar() { const P = M.porto(ct.de); som.buzina(); fase = 'saindo'; n.peso = N.pesoDaCarga(ct, ct.caixas); man = { de: { x: n.x, z: n.z, rumo: n.rumo }, para: N.saida(P), t: 0, dura: 7 }; viagem = 0; chegando = podeJa = devagarJa = false; mostrar(); cena.soltarCamera(); dizer('Aqui é o prático. O rebocador está afastando o navio do cais.', 6, 'Prático'); }
-  function atracar() { const P = M.porto(ct.para); som.buzina(); fase = 'chegando'; const v = M.vaga(P, N.NAVIO.boca); man = { de: { x: n.x, z: n.z, rumo: n.rumo }, para: v, t: 0, dura: 6 + Math.hypot(v.x - n.x, v.z - n.z) / 14 }; mostrar(); dizer('Pode deixar comigo, capitão. Vou encostar o navio no cais.', 5, 'Prático'); }
+  function zarpar() { const P = M.porto(ct.de); som.buzina(); fase = 'saindo'; n.peso = N.pesoDaCarga(ct, ct.caixas); man = { de: { x: n.x, z: n.z, rumo: n.rumo }, para: N.saida(P), t: 0, dura: 7 }; viagem = 0; chegando = podeJa = devagarJa = false; mostrar(); cena.soltarCamera(); dizer(N.FALAS.rebocador, 6, 'Prático'); }
+  function atracar() { const P = M.porto(ct.para); som.buzina(); fase = 'chegando'; const v = M.vaga(P, N.NAVIO.boca); man = { de: { x: n.x, z: n.z, rumo: n.rumo }, para: v, t: 0, dura: 6 + Math.hypot(v.x - n.x, v.z - n.z) / 14 }; mostrar(); dizer(N.FALAS.encostar, 5, 'Prático'); }
   function entregar() {
-    const d = dados(); const p = N.pagamento(ct, { batidas: n.batidas, tempo: viagem }); d.viagens++; d.estrelas += p.estrelas; d.caixas += ct.caixas; prefs.carteira = { ...prefs.carteira, moedas: (prefs.carteira?.moedas ?? 0) + p.moedas }; guardar(); fase = 'entregue'; mostrar(); ctl.som('vitoria'); voz.falar(p.estrelas === 3 ? `Entrega perfeita! Você ganhou ${p.moedas} moedas. Parabéns, capitão!` : `Entrega feita! Você ganhou ${p.moedas} moedas.`, 'radio');
+    const d = dados(); const p = N.pagamento(ct, { batidas: n.batidas, tempo: viagem }); d.viagens++; d.estrelas += p.estrelas; d.caixas += ct.caixas; prefs.carteira = { ...prefs.carteira, moedas: (prefs.carteira?.moedas ?? 0) + p.moedas }; guardar(); fase = 'entregue'; mostrar(); ctl.som('vitoria'); voz.falar(N.FALAS.entregue(p.moedas, p.estrelas === 3), 'radio');
     const e = N.empresa(ct.empresa); abrir(`<h2>📦 Entrega feita!</h2><div class="nv-est">${[1, 2, 3].map((k) => (k <= p.estrelas ? '⭐' : '<span>⭐</span>')).join('')}</div><div class="nv-ganho">+${p.moedas} ${MOEDA}</div><ul class="nv-lista"><li>${e.icone} ${ct.caixas} caixas de ${e.carga} para ${e.nome}</li><li>⏱️ Viagem de ${fmtT(viagem)}${p.atrasou ? ' (passou do prazo)' : ct.prazo ? ' (dentro do prazo)' : ''}</li><li>${n.batidas ? `🩹 ${n.batidas} ${n.batidas === 1 ? 'batida' : 'batidas'}: chegou ${Math.round(p.firme * 100)}% da carga` : '✨ Carga perfeita, sem nenhuma batida'}</li></ul>`, [['Próximo contrato', () => { fechar(); ambiente(); noPorto(); }], ['Sair', sair]]);
   }
 
@@ -137,11 +137,11 @@ export function montar(area, ctl) {
   // ---------- A viagem ----------
   function navegar(dt) {
     const tec = (a, b) => (teclas.has(a) || teclas.has(b)); if (tec('ArrowLeft', 'a')) cmd.leme = Math.max(-1, cmd.leme - dt * 1.6); else if (tec('ArrowRight', 'd')) cmd.leme = Math.min(1, cmd.leme + dt * 1.6); else if (!leme.dedo) cmd.leme *= Math.exp(-dt * 1.5); if (tec('ArrowUp', 'w')) cmd.maquina = Math.min(1, cmd.maquina + dt * 0.7); if (tec('ArrowDown', 's')) cmd.maquina = Math.max(-1, cmd.maquina - dt * 0.7); if (Math.abs(cmd.leme) < 0.004) cmd.leme = 0;
-    for (const e of N.passo(n, cmd, dt, ondas, t)) if (e.tipo === 'batida') { som.golpe(1); if (!reduzir) palco.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-6px,3px)' }, { transform: 'translate(5px,-3px)' }, { transform: 'translate(0,0)' }], 320); try { navigator.vibrate?.(80); } catch { /* sem vibração */ } dizer('Opa, encostou! Dê ré e vire o leme para sair.', 5, 'Imediato'); }
-    viagem += dt; const r = N.guiar(n, ct.para, dt); avisoRaso -= dt; const s = Math.sin(n.rumo); const c = Math.cos(n.rumo); const f = 55 + Math.abs(n.vel) * 9; if (avisoRaso < 0 && n.vel > 3 && (M.altura(n.x + s * f, n.z - c * f) > -5 || M.dentroDoMuro(n.x + s * f, n.z - c * f) > 0) && n.descanso === 0) { avisoRaso = 9; dizer('Atenção, água rasa ou muro à frente! Vire o leme ou diminua a máquina.', 3.5, 'Imediato'); }
+    for (const e of N.passo(n, cmd, dt, ondas, t)) if (e.tipo === 'batida') { som.golpe(1); if (!reduzir) palco.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-6px,3px)' }, { transform: 'translate(5px,-3px)' }, { transform: 'translate(0,0)' }], 320); try { navigator.vibrate?.(80); } catch { /* sem vibração */ } dizer(N.FALAS.encostou, 5, 'Imediato'); }
+    viagem += dt; const r = N.guiar(n, ct.para, dt); avisoRaso -= dt; const s = Math.sin(n.rumo); const c = Math.cos(n.rumo); const f = 55 + Math.abs(n.vel) * 9; if (avisoRaso < 0 && n.vel > 3 && (M.altura(n.x + s * f, n.z - c * f) > -5 || M.dentroDoMuro(n.x + s * f, n.z - c * f) > 0) && n.descanso === 0) { avisoRaso = 9; dizer(N.FALAS.raso, 3.5, 'Imediato'); }
     const p = N.podeAtracar(n, ct.para);
-    if (r.dist < 700 && !chegando) { chegando = true; if (rapido > 1) trocarRapido(1); dizer(`${N.NAVIO.nome}, aqui é ${M.porto(ct.para).nome}. Diminua a máquina, passe entre as boias e venha até o cais.`, 7, radioDe(ct.para)); }
-    if (p.ok && !podeJa) { podeJa = true; dizer('Velocidade boa! Toque em atracar.', 4, 'Imediato'); } else if (p.perto && !p.ok && !devagarJa) { devagarJa = true; dizer('Capitão, mais devagar para atracar.', 4, 'Imediato'); }
+    if (r.dist < 700 && !chegando) { chegando = true; if (rapido > 1) trocarRapido(1); dizer(N.FALAS.chegando(ct.para), 7, radioDe(ct.para)); }
+    if (p.ok && !podeJa) { podeJa = true; dizer(N.FALAS.boa, 4, 'Imediato'); } else if (p.perto && !p.ok && !devagarJa) { devagarJa = true; dizer(N.FALAS.devagar, 4, 'Imediato'); }
     grande.hidden = !p.perto; grande.disabled = !p.ok; grande.textContent = p.ok ? '⚓ Atracar' : 'Mais devagar para atracar';
   }
   function trocarRapido(v = { 1: 2, 2: 4, 4: 1 }[rapido]) { rapido = v; const b = $('[data-rapido]'); b.setAttribute('aria-pressed', String(v > 1)); b.innerHTML = `<b>⏩</b>${v}×`; }
@@ -149,7 +149,7 @@ export function montar(area, ctl) {
   function avancar(dt) {
     if (fase === 'mar') navegar(dt);
     else {
-      if (man && (fase === 'saindo' || fase === 'chegando')) { man.t += dt / man.dura; N.manobra(n, man.de, man.para, Math.min(1, man.t)); if (man.t >= 1) { const era = fase; man = null; if (era === 'saindo') { fase = 'mar'; mostrar(); dizer(`O navio é seu, capitão! Empurre a máquina para cima e siga a seta até ${M.porto(ct.para).nome}.${ondas > 1.8 ? ' Cuidado com as ondas grandes!' : ''}`, 9, 'Imediato'); } else { dados().porto = ct.para; guardar(); trabalhar(true); } } }
+      if (man && (fase === 'saindo' || fase === 'chegando')) { man.t += dt / man.dura; N.manobra(n, man.de, man.para, Math.min(1, man.t)); if (man.t >= 1) { const era = fase; man = null; if (era === 'saindo') { fase = 'mar'; mostrar(); dizer(N.FALAS.seuNavio(ct.para, ondas > 1.8), 9, 'Imediato'); } else { dados().porto = ct.para; guardar(); trabalhar(true); } } }
       else if (trab) andarObra(dt); N.balancar(n, dt, ondas, t);
     }
     t += dt;
@@ -161,7 +161,7 @@ export function montar(area, ctl) {
     const cais = ['porto', 'carregar', 'descarregar', 'pronto', 'entregue'].includes(fase); const d = dados();
     const v = cena.quadro(n, pausado ? 0 : real * Math.max(1, vezes), { t, camera: fase === 'saindo' || fase === 'chegando' ? 'perto' : d.camera, porto: cais ? d.porto : null, giroPorto: Math.sin(t * 0.05) * 0.25, giro: olhar.giro, alto: olhar.alto }); if (v.evento === 'trovao') som.trovao();
     if (fase === 'mar') { const r = N.guiar(n, ct.para); $('.nv-seta').style.transform = `rotate(${(r.dir - v.rumoCamera).toFixed(1)}deg)`; if (agora > hudAte) { $('[data-rota] span').textContent = `${M.porto(ct.para).nome} · ${r.dist > 950 ? `${(r.dist / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(r.dist / 10) * 10} m`}`; if (ct.prazo) { const f = ct.prazo - viagem; const q = $('[data-prazo]'); q.textContent = f > 0 ? `⏱️ ${fmtT(f)}` : '⏱️ atrasou'; q.style.background = f < 60 ? '#a8322bcc' : ''; } desenharMini(); } desenharCmd(); }
-    if (agora > hudAte) { hudAte = agora + 160; hud(); som.atualizar({ maquina: fase === 'mar' ? cmd.maquina : man ? 0.3 : 0.05, vel: n.vel, onda: ondas * (cais ? 0.4 : 1), chuva: tempoAtual === 'tempestade' ? 1 : tempoAtual === 'chuva' ? 0.6 : 0, vento: { sol: 0.3, nuvens: 0.5, chuva: 0.65, tempestade: 1 }[tempoAtual] ?? 0.4, gaivotas: horaAtual === 'noite' || tempoAtual === 'tempestade' ? 0 : cais ? 1 : Math.max(0.15, 1 - Math.min(...M.PORTOS.map((p) => Math.hypot(p.x - n.x, p.z - n.z))) / 2200), guindaste: trab && trab.t < 0.86 ? (trab.t > 0.36 && trab.t < 0.62 ? 0.6 : 1) : 0, mudo: pausado || !prefs.som }); }
+    if (agora > hudAte) { hudAte = agora + 160; hud(); som.atualizar({ maquina: fase === 'mar' ? cmd.maquina : man ? 0.3 : 0.05, vel: n.vel, onda: ondas * (cais ? 0.4 : 1), chuva: tempoAtual === 'tempestade' ? 1 : tempoAtual === 'chuva' ? 0.6 : 0, vento: { sol: 0.3, nuvens: 0.5, chuva: 0.65, tempestade: 1 }[tempoAtual] ?? 0.4, gaivotas: horaAtual === 'noite' || tempoAtual === 'tempestade' ? 0 : cais ? 1 : Math.max(0.15, 1 - Math.min(...M.PORTOS.map((p) => Math.hypot(p.x - n.x, p.z - n.z))) / 2200), guindaste: trab && trab.t < 0.86 ? (trab.t > 0.36 && trab.t < 0.62 ? 0.6 : 1) : 0, fala: voz.falando(), mudo: pausado || !prefs.som }); }
     if (agora > msgAte) msgEl.classList.remove('ver');
   }
 
@@ -176,7 +176,7 @@ export function montar(area, ctl) {
   const tecla = (e) => { if (fase === 'fora' || pausado) return; const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; if (e.type === 'keydown') { if (/^Arrow/.test(k)) e.preventDefault(); teclas.add(k); if (!e.repeat && fase === 'mar') { if (k === 'c') trocarCamera(); if (k === 'b') som.buzina(); } if (k === 'Escape') pausar(); } else teclas.delete(k); };
   const some = () => { if (document.hidden) { teclas.clear(); pausar(); } }; const medir = () => { if (cena && !palco.hidden) cena.redimensionar(palco.clientWidth, palco.clientHeight, devicePixelRatio); };
   document.addEventListener('keydown', tecla); document.addEventListener('keyup', tecla); document.addEventListener('visibilitychange', some); const obs = new ResizeObserver(medir); obs.observe(palco);
-  desenharInicio();
+  desenharInicio(); if (voz.vozLigada()) voz.carregarFalas('navio'); // a voz já vem vindo enquanto a pessoa escolhe
   if (location.search.includes('demo')) window.navioDemo = { estado: () => ({ fase, n: { ...n }, ct, viagem, info: cena?.info(), rota: ct && n ? N.guiar(n, ct.para) : null, cmd: { ...cmd } }), comando: (c) => Object.assign(cmd, c), mover: (o) => Object.assign(n, o), olhar: (o) => Object.assign(olhar, o, { solto: -99 }), adiantar(s) { for (let k = 0; k < s * 30; k++) avancar(1 / 30); } };
   // ao sair do jogo pelo app, solta o 3D, os sons e os ouvintes
   const vigia = setInterval(() => {

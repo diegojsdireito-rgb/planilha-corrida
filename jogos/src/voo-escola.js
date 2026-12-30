@@ -121,7 +121,9 @@ export const CABINE = [
   { id: 'freio', nome: 'freio', fala: 'O freio: segure para parar o Sabiá no chão. Toque nele!' },
 ];
 export const NOMES_CABINE = { ...Object.fromEntries(CABINE.map((c) => [c.id, c.nome])), coordenador: 'coordenador de curva (a bolinha)', variometro: 'variômetro (sobe e desce)' };
-const PERGUNTAS = ['altimetro', 'potencia', 'bussola', 'velocimetro', 'freio'];
+// "o velocímetro", "a bússola"
+export const comArtigo = (id) => { const n = (NOMES_CABINE[id] ?? 'outro comando').replace(/ \(.*\)/, ''); return `${n === 'outro comando' ? '' : n === 'flaps' ? 'os ' : /^(bússola|potência)/.test(n) ? 'a ' : 'o '}${n}`; };
+export const PERGUNTAS = ['altimetro', 'potencia', 'bussola', 'velocimetro', 'freio'];
 
 // ---------- As lições ----------
 // cada uma: título, ícone, objetivo, o que vai aprender, como ganhar estrelas e as metas.
@@ -295,11 +297,11 @@ export function tocarNaCabine(L, id) {
       else {
         marcar(L, 'conhecer', s, 'Você conheceu tudo! Agora um teste rapidinho, sem o pisca-pisca.');
         L.fase = 'teste'; L.destaque = false; m.q = 0; L.alvo = PERGUNTAS[0];
-        falar(s, `Onde fica o ${NOMES_CABINE[L.alvo]}? Toque nele!`);
+        falar(s, `Onde fica ${comArtigo(L.alvo)}? Toque nele!`);
       }
     } else {
       m.q++;
-      if (m.q < PERGUNTAS.length) { L.alvo = PERGUNTAS[m.q]; falar(s, `Acertou! E ${['o', 'a', 'a', 'o', 'o'][m.q] ?? 'o'} ${NOMES_CABINE[L.alvo]}?`); }
+      if (m.q < PERGUNTAS.length) { L.alvo = PERGUNTAS[m.q]; falar(s, `Acertou! E ${comArtigo(L.alvo)}?`); }
       else {
         marcar(L, 'teste', s, 'Parabéns! Você já conhece a cabine do Sabiá.');
         L.alvo = null;
@@ -311,10 +313,10 @@ export function tocarNaCabine(L, id) {
       }
     }
   } else if (L.fase === 'conhecer') {
-    falar(s, `Esse é o ${NOMES_CABINE[id] ?? 'outro comando'}. Toque no que está piscando!`);
+    falar(s, `Você achou ${comArtigo(id)}. Toque no que está piscando!`);
   } else {
     m.erros++;
-    falar(s, `Ops, esse é o ${NOMES_CABINE[id] ?? 'outro comando'}. Procure o ${NOMES_CABINE[L.alvo]}!`);
+    falar(s, `Ops, você tocou em outro lugar. Procure ${comArtigo(L.alvo)}!`);
   }
   L.versao++;
   return s;

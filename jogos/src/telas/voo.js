@@ -421,7 +421,7 @@ export function montar(area, ctl) {
   // ---------- Começar o voo ----------
   async function voar(onde = null, licaoN = null, missaoId = null) {
     ctl.som('clique');
-    voz.liberarVoz();
+    voz.liberarVoz(); voz.carregarFalas('voo');
     const minha = ++geracao;
     const o = opcoes();
     escola = licaoN ? { n: licaoN } : missaoId ? { n: null, missao: missaoId } : null;
@@ -1412,5 +1412,6 @@ export function montar(area, ctl) {
     telaInicial();
     voar();
   }
+  if (voz.vozLigada()) voz.carregarFalas('voo'); // a voz já vem vindo enquanto a pessoa escolhe
   return { reiniciar: () => vooSurpresa() };
 }

@@ -1,5 +1,6 @@
-// Voz em português para o rádio, o prático e o instrutor. Usa a voz do próprio aparelho, então
-// funciona sem internet e nada é enviado para fora. Uma fala de cada vez: o rádio passa na frente.
+// Voz em português para o rádio, o prático e o instrutor. As falas já vêm gravadas com uma voz natural
+// (scripts/voz); a voz do próprio aparelho fica só para o que não tem gravação. Nada é enviado para
+// fora. Uma fala de cada vez: o rádio passa na frente.
 import { prefs, guardar } from './dados.js';
 import { contextoDeAudio } from './som.js';
 
@@ -17,16 +18,51 @@ export function melhorVoz(vozes) {
   return [...vozes].filter((v) => nota(v) > 0).sort((a, b) => nota(b) - nota(a))[0] ?? null;
 }
 const TOM = { radio: { pitch: 0.85, rate: 1.05 }, instrutor: { pitch: 1.05, rate: 1.03 }, bordo: { pitch: 1.15, rate: 1.05 } };
+// ---------- As gravações ----------
+export const VOZ_DE = { radio: 'alex', instrutor: 'dora', bordo: 'dora' };
+// O vento muda a cada voo: fica só na tela, a voz diz o resto.
+const semVento = (t) => t.replace(/, vento (calmo|\d+ graus \d+ nós)(?=[,.])/g, '');
+export function frasesDe(texto, papel = 'radio') { return semVento(paraFalar(texto)).split(/(?<=[.!?…])\s+/).filter((f) => /[\p{L}\d]/u.test(f)).map((f) => ({ chave: `${VOZ_DE[papel] ?? 'dora'}:${f}`, texto: f })); }
+const pacotes = {}; const prontos = new Map(); let tocando = null;
+// Um arquivo por jogo: uma lista (onde cada frase começa) e todos os sons, um depois do outro.
+export function carregarFalas(jogo) {
+  return (pacotes[jogo] ??= (async () => {
+    const base = new URL(`../vozes/${jogo}`, import.meta.url).href; const [l, d] = await Promise.all([fetch(`${base}.json`).then((r) => (r.ok ? r.json() : null)), fetch(`${base}.bin`).then((r) => (r.ok ? r.arrayBuffer() : null))]);
+    if (!l || !d) throw new Error('sem gravações'); pacotes[jogo].falas = { l, d }; return true;
+  })().catch(() => { delete pacotes[jogo]; return false; }));
+}
+const chegando = () => Object.values(pacotes).filter((p) => !p.falas); // arquivos ainda sendo baixados
+const gravada = (chave) => { for (const p of Object.values(pacotes)) { const q = p.falas?.l[chave]; if (q) return { d: p.falas.d, i: q[0], n: q[1] }; } return null; };
+async function som_(c, chave) {
+  if (prontos.has(chave)) return prontos.get(chave); const g = gravada(chave); if (!g) return null;
+  const b = await new Promise((ok, erro) => { const p = c.decodeAudioData(g.d.slice(g.i, g.i + g.n), ok, erro); p?.catch?.(erro); }); prontos.set(chave, b); if (prontos.size > 40) prontos.delete(prontos.keys().next().value); return b;
+}
+export const temGravacao = (texto, papel) => frasesDe(texto, papel).filter((f) => gravada(f.chave));
+// Toca as frases gravadas em seguida. O rádio ganha um filtro leve de rádio.
+async function tocarGravacao(f, frases, fim) {
+  const c = contextoDeAudio(); if (!c) return fim(); const bs = []; try { for (const q of frases) bs.push(await som_(c, q.chave)); } catch { /* arquivo estragado: usa o que deu */ }
+  if (atual !== f) return; const L = bs.filter(Boolean); if (!L.length) return fim();
+  const g = c.createGain(); g.gain.value = f.papel === 'radio' ? 1.15 : 1; let entra = g;
+  if (f.papel === 'radio') { const a = c.createBiquadFilter(); a.type = 'highpass'; a.frequency.value = 260; const b = c.createBiquadFilter(); b.type = 'lowpass'; b.frequency.value = 4600; a.connect(b).connect(g); entra = a; }
+  g.connect(c.destination); let t = c.currentTime + 0.03; const nos = L.map((b) => { const s = c.createBufferSource(); s.buffer = b; s.connect(entra); s.start(t); t += b.duration + 0.16; return s; });
+  tocando = { nos, g }; const dura = t - c.currentTime; f.ate = performance.now() + dura * 1000 + 600; clearTimeout(relogio); relogio = setTimeout(fim, dura * 1000 + 500); nos.at(-1).onended = () => { if (atual === f) fim(); };
+}
+function parar() { if (!tocando) return; const q = tocando; tocando = null; for (const s of q.nos) { s.onended = null; try { s.stop(); } catch { /* já parou */ } } try { q.g.disconnect(); } catch { /* nada */ } }
+
 const fila = []; let atual = null; let liberada = false; let relogio = 0;
 
-export const temVoz = () => !!sint();
+export const temVoz = () => !!sint() || Object.keys(pacotes).length > 0;
 export const vozLigada = () => prefs.voz !== false;
 export function trocarVoz() { prefs.voz = !vozLigada(); guardar(); if (!prefs.voz) calar(); return prefs.voz; }
 // O iPhone só deixa falar depois de uma primeira fala dentro de um toque: esta é muda.
 export function liberarVoz() { const s = sint(); if (!s || liberada) return; try { const u = new SpeechSynthesisUtterance(' '); u.volume = 0; u.lang = 'pt-BR'; s.getVoices(); s.speak(u); liberada = true; } catch { /* sem voz */ } }
 export const falando = (papel) => !!atual && (!papel || atual.papel === papel) && performance.now() < atual.ate;
 function proxima() {
-  const s = sint(); if (!s || atual || !fila.length) return; const f = fila.shift(); atual = f;
+  const s = sint(); if (atual || !fila.length) return; const f = fila.shift(); atual = f;
+  const g = temGravacao(f.original, f.papel); if (g.length) { f.ate = performance.now() + 20000; tocarGravacao(f, g, () => { if (atual !== f) return; parar(); atual = null; clearTimeout(relogio); proxima(); }); return; }
+  // a gravação ainda está chegando: espera até 5 segundos antes de usar a voz do aparelho
+  if (!f.esperou && chegando().length) { f.esperou = true; f.ate = performance.now() + 5200; const volta = () => { if (atual !== f) return; clearTimeout(relogio); atual = null; fila.unshift(f); proxima(); }; clearTimeout(relogio); relogio = setTimeout(volta, 5000); Promise.all(chegando()).then(volta); return; }
+  if (!s) { atual = null; proxima(); return; }
   const u = new SpeechSynthesisUtterance(f.texto); f.u = u; u.lang = 'pt-BR'; const v = melhorVoz(s.getVoices()); if (v) { u.voice = v; u.lang = v.lang; } Object.assign(u, TOM[f.papel] ?? {});
   f.ate = performance.now() + 2500 + f.texto.length * 110; // se o aparelho não avisar que acabou, a fila anda assim mesmo
   const fim = () => { contextoDeAudio(); if (atual !== f) return; atual = null; /* a voz pode ter pausado o som do jogo */ clearTimeout(relogio); proxima(); };
@@ -34,10 +70,10 @@ function proxima() {
   try { s.resume(); s.speak(u); } catch { fim(); }
 }
 export function falar(texto, papel = 'radio') {
-  const s = sint(); if (!s || !prefs.som || !vozLigada()) return; const t = paraFalar(texto); if (!t) return;
+  const s = sint(); if ((!s && !chegando().length && !temGravacao(texto, papel).length) || !prefs.som || !vozLigada()) return; const t = paraFalar(texto); if (!t) return;
   for (let k = fila.length - 1; k >= 0; k--) if (fila[k].papel === papel) fila.splice(k, 1);
-  const f = { texto: t, papel }; if (papel === 'radio') fila.unshift(f); else fila.push(f);
-  if (atual && (atual.papel === papel || papel === 'radio')) { atual = null; clearTimeout(relogio); s.cancel(); }
+  const f = { texto: t, original: texto, papel }; if (papel === 'radio') fila.unshift(f); else fila.push(f);
+  if (atual && (atual.papel === papel || papel === 'radio')) { atual = null; clearTimeout(relogio); parar(); s?.cancel(); }
   setTimeout(proxima, papel === 'radio' ? 320 : 60); // o chiado do rádio vem antes da voz
 }
-export function calar() { fila.length = 0; atual = null; clearTimeout(relogio); try { sint()?.cancel(); } catch { /* sem voz */ } }
+export function calar() { fila.length = 0; atual = null; clearTimeout(relogio); parar(); try { sint()?.cancel(); } catch { /* sem voz */ } }

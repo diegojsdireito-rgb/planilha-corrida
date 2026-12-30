@@ -170,3 +170,22 @@ export function guiar(n, id, dt = 0) {
   const q = R.pts; if (!q.length) return { ...f, pts: q }; let dist = longe(q[0]); for (let k = 1; k < q.length; k++) dist += Math.hypot(q[k].x - q[k - 1].x, q[k].z - q[k - 1].z);
   const dir = Math.atan2(q[0].x - n.x, -(q[0].z - n.z)); const d = dir - n.rumo; return { dist: dist + 460, dir: (dir * 180) / Math.PI, lado: (Math.atan2(Math.sin(d), Math.cos(d)) * 180) / Math.PI, pts: q };
 }
+
+// ---------- O que se fala no rádio e na ponte ----------
+// Ficam todas aqui porque as gravações (scripts/voz) são feitas a partir desta lista.
+const casa_ = (id) => `Rádio ${M.porto(id).nome}`;
+export const FALAS = {
+  contratos: (id) => `Capitão, aqui é a ${casa_(id)}. Temos três contratos. Qual carga você vai levar?`,
+  bemVindo: (id) => `Bem-vindo a ${M.porto(id).nome}! O guindaste vai levar a carga para o galpão.`,
+  fechado: (caixas, emp) => `Capitão, contrato fechado! O guindaste vai carregar ${caixas} caixas de ${empresa(emp).carga}.`,
+  pronto: (id) => `Capitão, tudo a bordo! Pode zarpar para ${M.porto(id).nome}. Boa viagem!`,
+  chegando: (id) => `Capitão, aqui é ${M.porto(id).nome}. Diminua a máquina, passe entre as boias e venha até o cais.`,
+  seuNavio: (id, ondas) => `O navio é seu, capitão! Empurre a máquina para cima e siga a seta até ${M.porto(id).nome}.${ondas ? ' Cuidado com as ondas grandes!' : ''}`,
+  entregue: (moedas, perfeita) => (perfeita ? `Entrega perfeita! Você ganhou ${moedas} moedas. Parabéns, capitão!` : `Entrega feita! Você ganhou ${moedas} moedas.`),
+  rebocador: 'Aqui é o prático. O rebocador está afastando o navio do cais.',
+  encostar: 'Pode deixar comigo, capitão. Vou encostar o navio no cais.',
+  encostou: 'Capitão, nós encostamos! Dê ré e vire o leme para sair.',
+  raso: 'Atenção, água rasa ou muro à frente! Vire o leme ou diminua a máquina.',
+  boa: 'Velocidade boa! Toque em atracar.',
+  devagar: 'Capitão, mais devagar para atracar.',
+};
