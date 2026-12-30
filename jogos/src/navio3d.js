@@ -41,7 +41,7 @@ function materialDoMar(u, ux) {
     vertice: `vec3 q0 = (modelMatrix * vec4(transformed, 1.0)).xyz; float qx = q0.x; float qz = q0.z; ${abrigo}
   float y = 0.0; ${SOMA((f, o) => `y += ${num(o.peso)} * (1.6 * exp(sin${f} - 1.0) - 0.75);`)}
   float longe = 1.0 - smoothstep(500.0, 1500.0, distance(q0.xz, uNavio.xy)); vOnda = ab * uForca; transformed.y += y * vOnda * longe; vAlto = y;`,
-    decl: `varying float vOnda, vAlto; uniform vec4 uNavio; uniform float uForca, uAndando, uCarga, uChuva; uniform vec3 uRaso, uEspuma, uCasco; vec3 ondaN = vec3(0.0, 1.0, 0.0); float espuma = 0.0;
+    decl: `varying float vOnda, vAlto; uniform vec4 uNavio, uTam; uniform float uForca, uAndando, uCarga, uChuva; uniform vec3 uRaso, uEspuma, uCasco; vec3 ondaN = vec3(0.0, 1.0, 0.0); float espuma = 0.0;
 float caixaEm(vec3 p, vec3 r, vec3 c, vec3 m) { vec3 i = 1.0 / (r + vec3(1e-5)); vec3 a = (c - m - p) * i; vec3 b = (c + m - p) * i; vec3 lo = min(a, b); vec3 hi = max(a, b); float t0 = max(max(lo.x, lo.y), lo.z); float t1 = min(min(hi.x, hi.y), hi.z); return t1 > max(t0, 0.0) ? max(t0, 0.0) : -1.0; }
 vec3 refletido(vec3 p, vec3 r) {
   vec3 c = corDoCeu(r); float t = 25.0;
@@ -49,9 +49,9 @@ vec3 refletido(vec3 p, vec3 r) {
   if (dot(d, d) < 14000.0) { // o navio espelhado na água: um raio de luz seguido até o casco, a carga e a ponte
     vec3 pl = vec3(dot(d, vec2(uNavio.w, uNavio.z)), p.y, dot(d, vec2(-uNavio.z, uNavio.w))); vec3 rl = vec3(dot(r.xz, vec2(uNavio.w, uNavio.z)), r.y, dot(r.xz, vec2(-uNavio.z, uNavio.w)));
     float luz = 0.35 + 0.65 * max(0.0, dot(uSolDir, -r) * 0.5 + 0.5);
-    if (caixaEm(pl, rl, vec3(0.0, 1.0, 2.0), vec3(6.6, 4.6, 28.0)) > 0.0) return uCasco * vec3(0.1, 0.16, 0.26) * luz;
-    if (caixaEm(pl, rl, vec3(0.0, 10.5, 19.0), vec3(5.6, 6.0, 6.0)) > 0.0) return uCasco * vec3(0.8, 0.78, 0.72) * luz;
-    if (uCarga > 0.0 && caixaEm(pl, rl, vec3(0.0, 4.6 + uCarga * 0.5, -7.5), vec3(5.2, uCarga * 0.5, 17.0)) > 0.0) return uCasco * vec3(0.55, 0.3, 0.2) * luz;
+    if (caixaEm(pl, rl, vec3(0.0, 1.0, 2.0), vec3(uTam.x * 0.943, 4.6, uTam.y * 0.903)) > 0.0) return uCasco * vec3(0.1, 0.16, 0.26) * luz;
+    if (caixaEm(pl, rl, vec3(0.0, 10.5, uTam.y - 12.0), vec3(uTam.x * 0.8, 6.0, 6.0)) > 0.0) return uCasco * vec3(0.8, 0.78, 0.72) * luz;
+    if (uCarga > 0.0 && caixaEm(pl, rl, vec3(0.0, 4.6 + uCarga * 0.5, uTam.z), vec3(uTam.x * 0.743, uCarga * 0.5, uTam.w)) > 0.0) return uCasco * vec3(0.55, 0.3, 0.2) * luz;
   }
 #ifndef LEVE
   for (int i = 0; i < 7; i++) { vec3 q = p + r * t; float h = relevoEm(q.xz).r; if (h > max(q.y, 3.0)) { vec3 mo = mix(vec3(0.05, 0.085, 0.035), vec3(0.16, 0.15, 0.14), smoothstep(200.0, 420.0, q.y)) * (0.5 + 0.8 * solEm(q)) * uEspuma; return mix(mo, corDaNevoa(r), 1.0 - exp(-t / 9000.0)); } t *= 1.8; }
@@ -65,7 +65,7 @@ vec3 refletido(vec3 p, vec3 r) {
   // beira da praia: faixas que chegam e voltam
   float beira = h + 1.1 + sin(uTempo * 0.55 + n1.a * 7.0) * 0.55; espuma = max(espuma, smoothstep(-1.5, 0.1, beira) * renda * (1.0 - smoothstep(1.5, 2.6, beira)));
   // água batendo no casco
-  vec2 d = vMundo.xz - uNavio.xy; if (dot(d, d) < 3600.0) { vec2 l = vec2(dot(d, vec2(uNavio.w, uNavio.z)), dot(d, vec2(-uNavio.z, uNavio.w))); float proa = clamp((l.y + 31.0) / 19.0, 0.0, 1.0); float meia = 6.6 * sqrt(proa); float fora = abs(l.x) - meia + max(0.0, abs(l.y) - 30.0);
+  vec2 d = vMundo.xz - uNavio.xy; if (dot(d, d) < 3600.0) { vec2 l = vec2(dot(d, vec2(uNavio.w, uNavio.z)), dot(d, vec2(-uNavio.z, uNavio.w))); float proa = clamp((l.y + uTam.y) / (uTam.y * 0.613), 0.0, 1.0); float meia = uTam.x * 0.943 * sqrt(proa); float fora = abs(l.x) - meia + max(0.0, abs(l.y) - uTam.y + 1.0);
     float larg = 0.7 + uAndando * (2.6 * (1.0 - proa) + 1.7); espuma = max(espuma, (1.0 - smoothstep(0.0, larg, fora)) * mix(0.35, 1.0, uAndando) * (0.35 + 0.75 * renda)); }
   espuma *= 1.0 - smoothstep(1800.0, 4000.0, dist); espuma = clamp(espuma, 0.0, 1.0); }`,
     aspero: 'roughnessFactor = mix(roughnessFactor, 0.9, espuma);',
@@ -155,9 +155,9 @@ function criarRastro(guardar, u) {
   const malha = new THREE.Mesh(g, m); malha.frustumCulled = false; malha.renderOrder = 2; let pts = [];
   return { malha, limpar() { pts = []; }, atualizar(n, dt, t, forca) {
     for (const p of pts) p.idade += dt; while (pts.length && (pts.at(-1).idade > 34 || pts.length > N - 1)) pts.pop();
-    const s = Math.sin(n.rumo); const c = Math.cos(n.rumo); const at = { x: n.x - s * 27, z: n.z + c * 27, sx: c, sz: s, idade: 0, f: Math.min(1, Math.abs(n.vel) / 9) };
+    const s = Math.sin(n.rumo); const c = Math.cos(n.rumo); const at = { x: n.x - s * (NAVIO.comprimento / 2 - 4), z: n.z + c * (NAVIO.comprimento / 2 - 4), sx: c, sz: s, idade: 0, f: Math.min(1, Math.abs(n.vel) / 9) };
     if (!pts.length || Math.hypot(pts[0].x - at.x, pts[0].z - at.z) > 3.4) pts.unshift(at); const L = [at, ...pts];
-    for (let k = 0; k < N; k++) { const p = L[Math.min(k, L.length - 1)]; const larg = 4.6 + p.idade * 1.15; const some = Math.max(0, 1 - p.idade / 32) ** 1.4 * p.f * (k >= L.length - 1 ? 0 : 1); const ab = k % 6 === 0 || p.ab === undefined ? (p.ab = mundo.abrigo(p.x, p.z)) : p.ab; for (let j = 0; j < col; j++) { const w = (j / (col - 1)) * 2 - 1; const o = (k * col + j) * 3; const x = p.x + p.sx * w * larg; const z = p.z + p.sz * w * larg; pos[o] = x; pos[o + 1] = mundo.alturaDaOnda(x, z, t, forca * ab) + 0.12; pos[o + 2] = z; cor[(k * col + j) * 4 + 3] = some * (j === 0 || j === col - 1 ? 0.05 : j === 2 ? 0.9 : 1); } }
+    for (let k = 0; k < N; k++) { const p = L[Math.min(k, L.length - 1)]; const larg = NAVIO.boca * 0.33 + p.idade * 1.15; const some = Math.max(0, 1 - p.idade / 32) ** 1.4 * p.f * (k >= L.length - 1 ? 0 : 1); const ab = k % 6 === 0 || p.ab === undefined ? (p.ab = mundo.abrigo(p.x, p.z)) : p.ab; for (let j = 0; j < col; j++) { const w = (j / (col - 1)) * 2 - 1; const o = (k * col + j) * 3; const x = p.x + p.sx * w * larg; const z = p.z + p.sz * w * larg; pos[o] = x; pos[o + 1] = mundo.alturaDaOnda(x, z, t, forca * ab) + 0.12; pos[o + 2] = z; cor[(k * col + j) * 4 + 3] = some * (j === 0 || j === col - 1 ? 0.05 : j === 2 ? 0.9 : 1); } }
     g.attributes.position.needsUpdate = true; g.attributes.color.needsUpdate = true;
   } };
 }
@@ -174,7 +174,7 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   const cena = new THREE.Scene(); const camera = new THREE.PerspectiveCamera(50, 1, 0.6, 42000); const desc = []; const guardar = (x) => { desc.push(x); return x; };
   const sol = new THREE.DirectionalLight(0xffffff, 3); cena.add(sol, sol.target); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); sol.shadow.bias = -0.0005; sol.shadow.normalBias = 0.12; Object.assign(sol.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 1, far: 700 });
   const relevo = criarSombraDoRelevo(mundo.MAPA, 26, mundo.altura); const u = { ...uniformesDoCeu(), ...relevo.u };
-  const ux = { uNavio: { value: new THREE.Vector4() }, uForca: { value: 1 }, uAndando: { value: 0 }, uCarga: { value: 0 }, uChuva: { value: 0 }, uRaso: { value: new THREE.Color() }, uEspuma: { value: new THREE.Color() }, uCasco: { value: new THREE.Color() }, uPortos: { value: mundo.PORTOS.map((p) => new THREE.Vector2(p.x, p.z)) } };
+  const ux = { uNavio: { value: new THREE.Vector4() }, uTam: { value: new THREE.Vector4(7, 31, -7.5, 17) }, uForca: { value: 1 }, uAndando: { value: 0 }, uCarga: { value: 0 }, uChuva: { value: 0 }, uRaso: { value: new THREE.Color() }, uEspuma: { value: new THREE.Color() }, uCasco: { value: new THREE.Color() }, uPortos: { value: mundo.PORTOS.map((p) => new THREE.Vector2(p.x, p.z)) } };
   const ceu = criarCeu(u, 20000); guardar(ceu.geometry); guardar(ceu.material); cena.add(ceu); const ambiente = criarAmbiente(renderer, cena, u);
   const sprite = (tex, opac = 1) => { const s = new THREE.Sprite(guardar(new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: opac, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }))); cena.add(s); return s; };
   // lua, raios de sol e o risco horizontal das lentes de cinema
@@ -192,7 +192,7 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   const arvores = criarArvores(guardar, u); cena.add(arvores.grupo); const portos = Object.fromEntries(mundo.PORTOS.map((p) => { const q = montarPorto(p, { guardar, u }); cena.add(q.grupo); return [p.id, q]; })); const vila = montarVila({ guardar, u }); cena.add(vila.grupo);
   const boias = mundo.PORTOS.flatMap((p) => [[330, -210, '#c9402f'], [330, 130, '#2c8c5e'], [560, -230, '#c9402f'], [560, 110, '#2c8c5e']].map(([f, a, cor]) => { const m = criarBoia(u, cor); const q = mundo.doPorto(p, f, a); m.position.set(q.x, 0, q.z); cena.add(m); return m; }));
   const nuvens = criarNuvens(guardar, u); cena.add(nuvens.malha); const chuva = criarChuva(guardar, mundo.semente(5)); cena.add(chuva.linhas);
-  const navio = criarNavio(u); cena.add(navio); const carga = criarCaixas(u, LUGARES.length); navio.add(carga); const solta = criarCaixas(u, 1); cena.add(solta);
+  let navio = null; let carga = null; let luzNavio = []; vestir(); const solta = criarCaixas(u, 1); cena.add(solta);
   const fumaca = criarParticulas(guardar, u, 70); const borrifo = criarParticulas(guardar, u, 130); cena.add(fumaca.malha, borrifo.malha); const rastro = criarRastro(guardar, u); cena.add(rastro.malha);
   // luzes da noite: pontos brilhantes no porto e na vila, faróis e as do navio
   const lz = [...Object.values(portos).flatMap((p) => p.luzes), ...vila.luzes, ...boias.map((b, k) => [b.position.x, 7, b.position.z, k % 2 ? '#4dffa0' : '#ff5a4a'])]; const gl = guardar(new THREE.BufferGeometry()); gl.setAttribute('position', new THREE.Float32BufferAttribute(lz.flatMap((l) => l.slice(0, 3)), 3)); gl.setAttribute('color', new THREE.Float32BufferAttribute(lz.flatMap((l) => tmpC.set(l[3]).toArray()), 3));
@@ -202,7 +202,15 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   const brasa = new THREE.Sprite(guardar(new THREE.SpriteMaterial({ map: texLuz(), color: '#ff5a1e', transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, opacity: 0.8 }))); brasa.position.set(CR.x, lava.position.y + 70, CR.z); brasa.scale.setScalar(620); brasa.renderOrder = 5; cena.add(brasa);
   const vapor = criarParticulas(guardar, u, 46); cena.add(vapor.malha); const soprar = () => { const a = Math.random() * 6.283; vapor.soltar({ x: CR.x + Math.cos(a) * 26, y: lava.position.y + 40, z: CR.z + Math.sin(a) * 26, vx: 7 + Math.random() * 4, vz: 2 + Math.random() * 2, vy: 13 + Math.random() * 5, g: 0.2, r0: 34, r1: 150, vida: 34 }); };
   const pf = mundo.ILHAS.find((i) => i.id === 'farol').pico; const farolao = criarFarol(u, 46); guardar(farolao.geometry); guardar(farolao.material); farolao.position.set(pf.x, mundo.altura(pf.x, pf.z) - 2, pf.z); cena.add(farolao);
-  const luzNavio = navio.userData.luzes.map(([cor, ...p]) => { const s = new THREE.Sprite(guardar(new THREE.SpriteMaterial({ map: texLuz(), color: cor, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }))); s.position.set(...p); s.scale.setScalar(2.2); s.renderOrder = 6; navio.add(s); return s; });
+  // monta o navio em uso (e tira o anterior, se a pessoa trocou)
+  function vestir() {
+    if (navio?.userData.id === NAVIO.id) return; if (navio) { cena.remove(navio); navio.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose?.(); o.material?.dispose?.(); }); }
+    navio = criarNavio(u); navio.userData.id = NAVIO.id; carga = criarCaixas(u, LUGARES.length); navio.add(carga); cena.add(navio); const zs = LUGARES.map((l) => l.z); const a = Math.min(...zs); const b = Math.max(...zs); ux.uTam.value.set(NAVIO.boca / 2, NAVIO.comprimento / 2, (a + b) / 2, (b - a) / 2 + 4);
+    luzNavio = navio.userData.luzes.map(([cor, ...p]) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texLuz(), color: cor, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); s.position.set(...p); s.scale.setScalar(2.2); s.renderOrder = 6; navio.add(s); return s; });
+  }
+  // onde a caixa deve pousar, quando é a pessoa que controla o guindaste
+  const alvoM = new THREE.Mesh(guardar(new THREE.BoxGeometry(3.3, 3.4, 8.1)), guardar(new THREE.MeshBasicMaterial({ color: '#4dff9a', transparent: true, opacity: 0.45, depthWrite: false, fog: false, toneMapped: false }))); alvoM.visible = false; alvoM.renderOrder = 7; cena.add(alvoM);
+  function porAlvo(portoId, g) { alvoM.visible = !!g; if (!g) return; const p = mundo.porto(portoId); const q = mundo.doPorto(p, g.alvo, g.a); alvoM.position.set(q.x, g.base - 1.65, q.z); alvoM.rotation.y = p.s > 0 ? 0 : Math.PI; }
   const holofote = new THREE.SpotLight('#ffe9c0', 0, 260, 0.75, 0.7, 1.1); cena.add(holofote, holofote.target);
   // os refletores do cais: só dois, no porto mais perto do navio
   const refletores = [-70, 60].map((a) => { const l = new THREE.PointLight('#ffdca6', 0, 260, 1.35); l.userData.a = a; cena.add(l); return l; });
@@ -212,6 +220,7 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
 
   let hora = HORAS.manha; let clima = CLIMA.sol; let tempo = 0; let forca = 1; let raioEm = 6; let clarao = 0; let trovao = null; let expo = 0.8; const olho = new V3(); const alvo = new V3(); let camPronta = false; let modoAnt = ''; let qual = 1; let W = 1; let H = 1; let pr = 1; let caixasAbordo = 0;
   function montar({ hora: h = 'manha', tempo: tp = 'sol', semente: s = 1 } = {}) {
+    vestir();
     hora = HORAS[h] ?? HORAS.manha; clima = CLIMA[tp] ?? CLIMA.sol; forca = mundo.TEMPOS.find((t) => t.id === tp)?.onda ?? 1; const { az, el } = hora.sol; const dir = new V3(Math.sin(az * RAD) * Math.cos(el * RAD), Math.sin(el * RAD), -Math.cos(az * RAD) * Math.cos(el * RAD)); const noite = !!hora.noite;
     const cz = clima.cinza ? new THREE.Color(clima.cinza).multiplyScalar(noite ? 0.12 : 1) : null; const mx = (c) => { const q = new THREE.Color(c); return cz ? q.lerp(cz, clima.mistura) : q; }; const topo = mx(hora.ceu[0]); const meio = mx(hora.ceu[1]); const hor = mx(hora.ceu[2]); const nev = mx(hora.nevoa);
     if (!clima.sol) { hor.copy(nev); meio.lerp(nev, 0.7); topo.lerp(nev, 0.3); }
@@ -229,7 +238,7 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   }
   const corDe = (sem, k) => CORES_CAIXA[Math.floor(mundo.semente(sem * 31 + k)() * CORES_CAIXA.length)];
   // Quantas caixas estão no navio (e a que está no ar, presa no guindaste).
-  function porCarga(n, sem, cores) { caixasAbordo = n; for (let k = 0; k < n; k++) { const l = LUGARES[k]; carga.setMatrixAt(k, M(l.x, l.y, l.z)); carga.setColorAt(k, tmpC.set(k % 3 ? cores : corDe(sem, k))); } carga.count = n; carga.instanceMatrix.needsUpdate = true; carga.instanceColor.needsUpdate = true; ux.uCarga.value = n > 12 ? 6.8 : n > 0 ? 3.6 : 0; }
+  function porCarga(n, sem, cores) { caixasAbordo = n; for (let k = 0; k < n; k++) { const l = LUGARES[k]; carga.setMatrixAt(k, M(l.x, l.y, l.z)); carga.setColorAt(k, tmpC.set(k % 3 ? cores : corDe(sem, k))); } carga.count = n; carga.instanceMatrix.needsUpdate = true; carga.instanceColor.needsUpdate = true; ux.uCarga.value = n > LUGARES.length / 2 ? 6.8 : n > 0 ? 3.6 : 0; }
   function porGuindaste(portoId, g, k, sem, cores) {
     const p = mundo.porto(portoId); const bal = g && !reduzirMovimento ? Math.sin(tempo * 1.7) * 0.16 : 0; if (g) portos[portoId].guindaste.por(g, bal); solta.count = g?.leva ? 1 : 0;
     if (g?.leva) { const q = mundo.doPorto(p, g.f + bal, g.a); solta.setMatrixAt(0, M(q.x, g.y - 1.65, q.z, 0, p.s > 0 ? 0 : Math.PI)); solta.setColorAt(0, tmpC.set(k % 3 ? cores : corDe(sem, k))); solta.instanceMatrix.needsUpdate = true; solta.instanceColor.needsUpdate = true; }
@@ -244,15 +253,16 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     navio.position.set(n.x, n.y, n.z); navio.rotation.set(n.arfa, -n.rumo, -n.joga); navio.userData.radar.rotation.y = tempo * 1.6; navio.updateMatrixWorld(true);
     ux.uNavio.value.set(n.x, n.z, s, c); ux.uAndando.value = Math.min(1, Math.abs(n.vel) / 10); mar.position.set(Math.round(n.x / 4) * 4, 0, Math.round(n.z / 4) * 4); fundo.position.x = n.x; fundo.position.z = n.z;
     // borrifo na proa e fumaça da chaminé
-    const an = Math.abs(n.vel) / 13; if (dt > 0) { if (n.vel > 3 && Math.random() < dt * 60 * (0.3 + an * 0.7)) for (const l of [-1, 1]) { const q = navio.localToWorld(tmp.set(l * (1 + Math.random() * 1.6), 0.2, -29 + Math.random() * 4)); const f = 1 + forca * 0.35 * Math.max(0, -n.arfa * 9); borrifo.soltar({ x: q.x, y: q.y + 0.2, z: q.z, vx: c * l * (2.6 + Math.random() * 2) * an + s * n.vel * 0.45, vz: s * l * (2.6 + Math.random() * 2) * an - c * n.vel * 0.45, vy: (1.6 + Math.random() * 2.4) * f * an, g: 5.5, r0: 0.35, r1: 1.5 * f, vida: 1.1 + Math.random() * 0.5 }); } if (Math.random() < dt * (3 + an * 9)) { const q = navio.localToWorld(tmp.set(...navio.userData.chamine)); fumaca.soltar({ x: q.x, y: q.y, z: q.z, vx: 1.4 + Math.random(), vz: 0.5, vy: 2.2 + Math.random(), g: 0.12, r0: 0.45, r1: 3.6, vida: 3.6 }); } }
+    const an = Math.abs(n.vel) / 13; if (dt > 0) { if (n.vel > 3 && Math.random() < dt * 60 * (0.3 + an * 0.7)) for (const l of [-1, 1]) { const q = navio.localToWorld(tmp.set(l * (1 + Math.random() * 1.6), 0.2, 2 - NAVIO.comprimento / 2 + Math.random() * 4)); const f = 1 + forca * 0.35 * Math.max(0, -n.arfa * 9); borrifo.soltar({ x: q.x, y: q.y + 0.2, z: q.z, vx: c * l * (2.6 + Math.random() * 2) * an + s * n.vel * 0.45, vz: s * l * (2.6 + Math.random() * 2) * an - c * n.vel * 0.45, vy: (1.6 + Math.random() * 2.4) * f * an, g: 5.5, r0: 0.35, r1: 1.5 * f, vida: 1.1 + Math.random() * 0.5 }); } if (Math.random() < dt * (3 + an * 9)) { const q = navio.localToWorld(tmp.set(...navio.userData.chamine)); fumaca.soltar({ x: q.x, y: q.y, z: q.z, vx: 1.4 + Math.random(), vz: 0.5, vy: 2.2 + Math.random(), g: 0.12, r0: 0.45, r1: 3.6, vida: 3.6 }); } }
     rastro.atualizar(n, dt, tempo, forca); boias.forEach((b, k) => { const a = mundo.abrigo(b.position.x, b.position.z) * forca; b.position.y = mundo.alturaDaOnda(b.position.x, b.position.z, tempo, a); b.rotation.set(Math.sin(tempo * 0.9 + k) * 0.07 * (1 + a), 0, Math.cos(tempo * 0.7 + k) * 0.07 * (1 + a)); });
 
     // câmera
     const modo = op.porto ? 'porto' : op.camera ?? 'perto'; const g = op.giro ?? 0; const al = op.alto ?? 0; let duro = false; let fov = 50; const alta = H > W; const D = new V3(); const A = new V3();
-    const emVolta = (dist, el, az, ay) => { const a = n.rumo + az + g; const e = Math.max(0.04, Math.min(1.45, el + al)); D.set(n.x - Math.sin(a) * Math.cos(e) * dist, ay + Math.sin(e) * dist, n.z + Math.cos(a) * Math.cos(e) * dist); A.set(n.x, ay, n.z); };
-    if (modo === 'porto') { const p = mundo.porto(op.porto); const k = op.giroPorto ?? 0; const q = mundo.doPorto(p, (alta ? 92 : 62) * Math.cos(k + g), -(alta ? 72 : 60) + 82 * Math.sin(k + g)); D.set(q.x, (alta ? 44 : 27) + al * 60, q.z); const w = mundo.doPorto(p, -6, 2); A.set(w.x, alta ? 15 : 12, w.z); }
+    const porte = (NAVIO.comprimento / 62) ** 0.8; const emVolta = (dist0, el, az, ay) => { const dist = dist0 * porte; const a = n.rumo + az + g; const e = Math.max(0.04, Math.min(1.45, el + al)); D.set(n.x - Math.sin(a) * Math.cos(e) * dist, ay + Math.sin(e) * dist, n.z + Math.cos(a) * Math.cos(e) * dist); A.set(n.x, ay, n.z); };
+    if (modo === 'porto' && op.mao) { const p = mundo.porto(op.porto); const q = mundo.doPorto(p, 8 - g * 20, op.mao.a + (alta ? 78 : 52)); D.set(q.x, (alta ? 44 : 38) + al * 60, q.z); const w = mundo.doPorto(p, alta ? 1 : 2, op.mao.a); A.set(w.x, alta ? 6 : -5, w.z); }
+    else if (modo === 'porto') { const p = mundo.porto(op.porto); const k = op.giroPorto ?? 0; const q = mundo.doPorto(p, (alta ? 92 : 62) * Math.cos(k + g), -(alta ? 72 : 60) + 82 * Math.sin(k + g)); D.set(q.x, (alta ? 44 : 27) + al * 60, q.z); const w = mundo.doPorto(p, -6, 2); A.set(w.x, alta ? 15 : 12, w.z); }
     else if (modo === 'longe') emVolta(alta ? 230 : 180, 0.27, 0, 12); else if (modo === 'lado') emVolta(alta ? 130 : 84, 0.1, -1.45, 8); else if (modo === 'cima') emVolta(alta ? 300 : 230, 1.25, 0, 0);
-    else if (modo === 'ponte' || modo === 'proa') { duro = true; const q = modo === 'ponte' ? navio.userData.ponte : [0, 10.5, -22]; navio.localToWorld(D.set(...q)); const a = n.rumo + g; A.set(D.x + Math.sin(a) * 100, D.y - (modo === 'ponte' ? 9 : 5) + al * 80 + n.arfa * 60, D.z - Math.cos(a) * 100); fov = 62; }
+    else if (modo === 'ponte' || modo === 'proa') { duro = true; const q = modo === 'ponte' ? navio.userData.ponte : [0, 10.5, 9 - NAVIO.comprimento / 2]; navio.localToWorld(D.set(...q)); const a = n.rumo + g; A.set(D.x + Math.sin(a) * 100, D.y - (modo === 'ponte' ? 9 : 5) + al * 80 + n.arfa * 60, D.z - Math.cos(a) * 100); fov = 62; }
     else emVolta(alta ? 128 : 96, 0.2, 0, 11);
     if (!duro) { const chao = Math.max(mundo.altura(D.x, D.z), 0) + 3 + mundo.alturaDaOnda(D.x, D.z, tempo, forca * 0.7); if (D.y < chao) D.y = chao; }
     if (!camPronta || modo !== modoAnt || duro) { olho.copy(D); alvo.copy(A); camPronta = true; modoAnt = modo; } else { const k = 1 - Math.exp(-dt * (Math.abs(g) + Math.abs(al) > 0.001 ? 9 : 2.6)); olho.lerp(D, k); alvo.lerp(A, 1 - Math.exp(-dt * 6)); }
@@ -275,7 +285,7 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     const cd = camera.getWorldDirection(tmp); return { evento: ev, rumoCamera: ((Math.atan2(cd.x, -cd.z) / RAD) + 360) % 360 };
   }
   return {
-    montar, quadro, porCarga, porGuindaste, mudarQualidade, soltarCamera() { camPronta = false; },
+    montar, quadro, porCarga, porGuindaste, porAlvo, mudarQualidade, soltarCamera() { camPronta = false; },
     redimensionar(w, h, dpr) { W = Math.max(1, w); H = Math.max(1, h); renderer.setSize(W, H, false); fluidez.tamanho(W, H, dpr); camera.aspect = W / H; camera.updateProjectionMatrix(); },
     info: () => ({ desenhos: renderer.info.render.calls, triangulos: renderer.info.render.triangles, qual, pr, arvores: arvores.total, caixasAbordo }),
     destruir() { ambiente.destruir(); relevo.destruir(); descartar(cena); for (const x of desc) x.dispose?.(); renderer.dispose(); renderer.forceContextLoss?.(); },

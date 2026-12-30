@@ -3,7 +3,14 @@ import * as M from './navio-mundo.js';
 
 const limitar = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const NOS = 1.35; // nós mostrados na tela por metro por segundo
-export const NAVIO = { nome: 'Gaivota', comprimento: 62, boca: 14, calado: 3.6, vmax: 13, lugares: 24 };
+// Os navios da frota. fila × lado × 2 andares dá os lugares; giro e arranque dizem como ele responde.
+export const NAVIOS = [
+  { id: 'marola', nome: 'Marola', tipo: 'Barco ligeiro', icone: '🚤', preco: 150, texto: 'Pequeno e rápido: vira e freia num instante. Bom para carga com prazo.', comprimento: 44, boca: 11, calado: 2.6, vmax: 17, giro: 1.45, arranque: 0.65, fila: 2, lado: 2, lugares: 8, cores: { casco: '#1f6b57', fundo: '#8e2a22', chamine: '#f0e6d2', faixa: '#1f6b57' } },
+  { id: 'gaivota', nome: 'Gaivota', tipo: 'Navio das ilhas', icone: '🚢', preco: 0, texto: 'O navio com que todo capitão começa. Faz de tudo um pouco.', comprimento: 62, boca: 14, calado: 3.6, vmax: 13, giro: 1, arranque: 1, fila: 4, lado: 3, lugares: 24, cores: { casco: '#1d3350', fundo: '#8e2a22', chamine: '#e8a31f', faixa: '#1d3350' } },
+  { id: 'baleia', nome: 'Baleia', tipo: 'Cargueiro', icone: '🛳️', preco: 400, texto: 'Grandão: leva até 40 caixas e ganha muito mais. Demora para virar e parar.', comprimento: 78, boca: 17, calado: 4.6, vmax: 12.5, giro: 0.78, arranque: 1.35, fila: 5, lado: 4, lugares: 40, cores: { casco: '#3a4149', fundo: '#7a2430', chamine: '#2f77c9', faixa: '#fbf9f3' } },
+];
+export const navioDe = (id) => NAVIOS.find((q) => q.id === id) ?? NAVIOS[1];
+export let NAVIO = NAVIOS[1]; // o navio em uso: todos os módulos veem a troca
 
 export const EMPRESAS = [
   { id: 'frutas', nome: 'Frutas Sol', icone: '🍍', cor: '#e8892b', carga: 'frutas geladas', jeito: 'gelada', dica: 'Gelada: tem prazo para chegar.' },
@@ -18,11 +25,13 @@ const inteiro = (v) => Math.max(0, Math.floor(Number(v)) || 0);
 export function normalizarDados(d) {
   const x = d && typeof d === 'object' ? d : {};
   const id = (lista, v, padrao) => (lista.some((o) => o.id === v) ? v : padrao);
-  return { porto: id(M.PORTOS, x.porto, 'azul'), viagens: inteiro(x.viagens), estrelas: inteiro(x.estrelas), caixas: inteiro(x.caixas), hora: x.hora === 'sortear' ? 'sortear' : id(M.HORAS, x.hora, 'manha'), tempo: x.tempo === 'sortear' ? 'sortear' : id(M.TEMPOS, x.tempo, 'sol'), camera: typeof x.camera === 'string' ? x.camera : 'perto' };
+  const so = (lista, v) => lista.map((o) => o.id).filter((o) => Array.isArray(v) && v.includes(o)); const navios = so(NAVIOS, [...(Array.isArray(x.navios) ? x.navios : []), 'gaivota']);
+  return { porto: id(M.PORTOS, x.porto, 'azul'), viagens: inteiro(x.viagens), estrelas: inteiro(x.estrelas), caixas: inteiro(x.caixas), hora: x.hora === 'sortear' ? 'sortear' : id(M.HORAS, x.hora, 'manha'), tempo: x.tempo === 'sortear' ? 'sortear' : id(M.TEMPOS, x.tempo, 'sol'), camera: typeof x.camera === 'string' ? x.camera : 'perto',
+    navio: navios.includes(x.navio) ? x.navio : 'gaivota', navios, feitas: so(CONQUISTAS, x.feitas), portos: so(M.PORTOS, x.portos), perfeitas: inteiro(x.perfeitas), noite: inteiro(x.noite) };
 }
 export function mesclarDados(a, b) {
   const x = normalizarDados(a); const y = normalizarDados(b);
-  return { ...x, viagens: Math.max(x.viagens, y.viagens), estrelas: Math.max(x.estrelas, y.estrelas), caixas: Math.max(x.caixas, y.caixas) };
+  return { ...x, viagens: Math.max(x.viagens, y.viagens), estrelas: Math.max(x.estrelas, y.estrelas), caixas: Math.max(x.caixas, y.caixas), perfeitas: Math.max(x.perfeitas, y.perfeitas), noite: Math.max(x.noite, y.noite), ...Object.fromEntries(['navios', 'feitas', 'portos'].map((k) => [k, [...new Set([...x[k], ...y[k]])]])) };
 }
 
 // Três ofertas por vez; mudam a cada viagem e são sempre as mesmas para a mesma viagem.
@@ -31,7 +40,7 @@ export function ofertas(portoId, viagens) {
   // três destinos diferentes, e um deles é sempre um dos dois portos mais perto
   const longe = (p) => Math.hypot(p.x - eu.x, p.z - eu.z); const outros = M.PORTOS.filter((p) => p !== eu).sort((a, b) => longe(a) - longe(b)); const dest = [outros.splice(viagens === 0 ? 0 : Math.floor(r() * 2), 1)[0]]; while (dest.length < 3) dest.push(outros.splice(Math.floor(r() * outros.length), 1)[0]);
   return es.map((e, k) => {
-    const caixas = 8 + Math.floor(r() * 9); const extra = { gelada: 10, pesada: 8, fragil: 12 }[e.jeito]; const km = (longe(dest[k]) * 1.12) / 1000;
+    const caixas = Math.round((8 + Math.floor(r() * 9)) * (NAVIO.lugares === 24 ? 1 : NAVIO.lugares / 16)); const extra = { gelada: 10, pesada: 8, fragil: 12 }[e.jeito]; const km = (longe(dest[k]) * 1.12) / 1000;
     return { empresa: e.id, de: portoId, para: dest[k].id, km, caixas: Math.min(NAVIO.lugares, caixas), paga: Math.round(6 + caixas + extra + km * 4), prazo: e.jeito === 'gelada' ? Math.round((180 + km * 115) / 30) * 30 : 0 };
   });
 }
@@ -46,10 +55,15 @@ export function pagamento(contrato, { batidas = 0, tempo = 0 } = {}) {
 }
 
 // ---------- Lugares da carga ----------
-// 4 fileiras ao longo do navio × 3 de lado × 2 andares; carrega de baixo para cima e do meio para fora.
+// fileiras ao longo do navio × lado × 2 andares; carrega de baixo para cima e do meio para fora.
 export const CAIXA = { comp: 8, larg: 3.2, alto: 3.3 };
-export const LUGARES = [];
-for (let andar = 0; andar < 2; andar++) for (const b of [1, 2, 0, 3]) for (const c of [0, -1, 1]) LUGARES.push({ x: c * (CAIXA.larg + 0.25), y: 4.75 + andar * CAIXA.alto + CAIXA.alto / 2, z: -20.5 + b * (CAIXA.comp + 0.7) });
+const doMeio = (q) => Array.from({ length: q }, (_, k) => k).sort((a, b) => Math.abs(a - (q - 1) / 2) - Math.abs(b - (q - 1) / 2) || a - b);
+export const filaZ = (nv, b) => nv.comprimento / 2 - 16.7 - (nv.fila - b) * (CAIXA.comp + 0.7); // o meio de cada fileira, a contar da ponte
+export function lugaresDe(nv) { const l = []; for (let andar = 0; andar < 2; andar++) for (const b of doMeio(nv.fila)) for (const c of doMeio(nv.lado)) l.push({ x: (c - (nv.lado - 1) / 2) * (CAIXA.larg + 0.25), y: 4.75 + andar * CAIXA.alto + CAIXA.alto / 2, z: filaZ(nv, b) }); return l; }
+export let LUGARES = lugaresDe(NAVIO);
+const pontosDe = (nv) => { const l = nv.comprimento / 2; const b = nv.boca / 2 - 0.5; return [[-l + 2, 0], [-l * 0.58, b * 0.77], [-l * 0.58, -b * 0.77], [0, b], [0, -b], [l * 0.65, b], [l * 0.65, -b], [l - 1, 0]]; }; // proa em -z
+let PONTOS = pontosDe(NAVIO);
+export function usarNavio(id) { NAVIO = navioDe(id); LUGARES = lugaresDe(NAVIO); PONTOS = pontosDe(NAVIO); return NAVIO; }
 
 // O ciclo do guindaste para a caixa k: t vai de 0 a 1. Fora do navio a caixa fica em f = -13 (caminhão).
 // Devolve a posição da ponta no sistema do porto (f, a, y) e se leva caixa. Descarregar é o mesmo caminho ao contrário.
@@ -67,12 +81,52 @@ export function guindaste(k, t, descarga = false, total = LUGARES.length) {
   return { f, y, a, leva: q >= 0.18 && q < 0.82, pousou: q >= 0.82 };
 }
 
+// ---------- O guindaste na mão do capitão ----------
+// Cinco caixas por vez: o guindaste já traz a caixa no ar e a pessoa leva o carrinho até o alvo e solta.
+export const NA_MAO = 5; export const GANCHO = { min: -16, max: 24, alto: 21 };
+const ALVO_CAIS = -13;
+export function novoGancho(k, descarga = false) { const l = LUGARES[k]; const nav = NAVIO.boca / 2 + 2.2 + l.x; return { k, descarga, f: descarga ? nav : ALVO_CAIS, v: 0, a: l.z, alvo: descarga ? ALVO_CAIS : nav, base: descarga ? 6.3 : l.y + CAIXA.alto / 2, de: descarga ? l.y + CAIXA.alto / 2 : 6.3, y: 0, fase: 'pega', t: 0, nota: null, erro: 0 }; }
+// lado: -1, 0 ou 1 (o botão apertado). Devolve 'pegou', 'nota' ou 'pousou' quando acontece.
+export function moverGancho(g, lado, dt) {
+  g.t += dt; const mole = (w) => { const q = limitar(w, 0, 1); return q * q * (3 - 2 * q); };
+  if (g.fase === 'pega') { const q = g.t / 1.5; const era = g.pegou; g.pegou = q > 0.4; g.y = q < 0.4 ? GANCHO.alto + (g.de - GANCHO.alto) * mole(q / 0.4) : g.de + (GANCHO.alto - g.de) * mole((q - 0.4) / 0.6); if (q >= 1) { g.fase = 'leva'; g.t = 0; } return g.pegou && !era ? 'pegou' : null; }
+  if (g.fase === 'leva') { g.y = GANCHO.alto; g.v += (lado * 9 - g.v) * Math.min(1, dt * (lado ? 3.2 : 4.5)); g.f = limitar(g.f + g.v * dt, GANCHO.min, GANCHO.max); if (g.f === GANCHO.min || g.f === GANCHO.max) g.v = 0; return null; }
+  if (g.fase === 'desce') { const q = g.t / 1.1; g.f = g.solto + (g.alvo - g.solto) * mole((q - 0.35) / 0.5); g.y = GANCHO.alto + (g.base - GANCHO.alto) * mole(q); if (q >= 1) { g.fase = 'fim'; g.t = 0; return 'pousou'; } return null; }
+  g.y = g.base + (GANCHO.alto - g.base) * mole(g.t / 0.7); return null;
+}
+export const NOTAS = [{ id: 'perfeito', ate: 0.6, moedas: 2 }, { id: 'bom', ate: 1.7, moedas: 1 }, { id: 'quase', ate: Infinity, moedas: 0 }];
+export function soltarGancho(g) { if (g.fase !== 'leva') return null; g.erro = Math.abs(g.f + g.v * 0.12 - g.alvo); g.solto = g.f; g.nota = NOTAS.find((q) => g.erro <= q.ate); g.fase = 'desce'; g.t = 0; return g.nota; }
+
+// ---------- Missões e conquistas ----------
+// v: a viagem que acabou (contrato, km, estrelas, batidas, hora, clima, navio, perfeitos no guindaste); d: os dados já somados.
+const semBater = (v) => v.batidas === 0;
+export const CONQUISTAS = [
+  { id: 'primeira', tipo: 'missao', icone: '⚓', nome: 'Primeira viagem', texto: 'Entregue a primeira carga.', moedas: 10, ok: () => true },
+  { id: 'cristal', tipo: 'missao', icone: '🧸', nome: 'Mãos de algodão', texto: 'Entregue carga frágil sem nenhuma batida.', moedas: 15, ok: (v) => empresa(v.empresa).jeito === 'fragil' && semBater(v) },
+  { id: 'gelo', tipo: 'missao', icone: '🍍', nome: 'Chegou geladinho', texto: 'Entregue carga gelada com 1 minuto de sobra.', moedas: 15, ok: (v) => v.prazo > 0 && v.tempo < v.prazo - 60 },
+  { id: 'lua', tipo: 'missao', icone: '🌙', nome: 'Capitão da noite', texto: 'Faça uma viagem à noite sem bater.', moedas: 15, ok: (v) => v.hora === 'noite' && semBater(v) },
+  { id: 'trovao', tipo: 'missao', icone: '⛈️', nome: 'Amigo do trovão', texto: 'Atravesse uma tempestade sem bater.', moedas: 25, ok: (v) => v.clima === 'tempestade' && semBater(v) },
+  { id: 'fogo', tipo: 'missao', icone: '🌋', nome: 'Rumo ao Vulcão', texto: 'Leve uma carga ao Porto do Vulcão.', moedas: 15, ok: (v) => v.para === 'vulcao' },
+  { id: 'travessia', tipo: 'missao', icone: '🧭', nome: 'Grande travessia', texto: 'Faça uma viagem de mais de 5 quilômetros.', moedas: 20, ok: (v) => v.km > 5 },
+  { id: 'mira', tipo: 'missao', icone: '🏗️', nome: 'Olho de guindaste', texto: 'Acerte 5 caixas perfeitas na mesma viagem, com o guindaste na mão.', moedas: 20, ok: (v) => v.perfeitos >= 5 },
+  { id: 'foguete', tipo: 'missao', icone: '🚤', nome: 'Entrega relâmpago', texto: 'Entregue carga com prazo usando o barco Marola.', moedas: 15, ok: (v) => v.navio === 'marola' && v.prazo > 0 && v.tempo < v.prazo },
+  { id: 'cheio', tipo: 'missao', icone: '🛳️', nome: 'Navio lotado', texto: 'Leve 30 caixas ou mais de uma vez no Baleia.', moedas: 25, ok: (v) => v.caixas >= 30 },
+  { id: 'mapa', tipo: 'conquista', icone: '🗺️', nome: 'Volta ao arquipélago', texto: 'Entregue carga nos seis portos.', moedas: 40, de: (d) => [d.portos.length, M.PORTOS.length] },
+  { id: 'dez', tipo: 'conquista', icone: '🎖️', nome: 'Capitão de verdade', texto: 'Faça 10 viagens.', moedas: 25, de: (d) => [d.viagens, 10] },
+  { id: 'trinta', tipo: 'conquista', icone: '🏅', nome: 'Lobo do mar', texto: 'Faça 30 viagens.', moedas: 60, de: (d) => [d.viagens, 30] },
+  { id: 'estrelas', tipo: 'conquista', icone: '⭐', nome: 'Céu de estrelas', texto: 'Junte 45 estrelas.', moedas: 40, de: (d) => [d.estrelas, 45] },
+  { id: 'montanha', tipo: 'conquista', icone: '📦', nome: 'Montanha de caixas', texto: 'Entregue 300 caixas.', moedas: 40, de: (d) => [d.caixas, 300] },
+  { id: 'mestre', tipo: 'conquista', icone: '🎯', nome: 'Mestre do guindaste', texto: 'Acerte 40 caixas perfeitas.', moedas: 40, de: (d) => [d.perfeitas, 40] },
+  { id: 'frota', tipo: 'conquista', icone: '🚢', nome: 'Dono da frota', texto: 'Tenha os três navios.', moedas: 30, de: (d) => [d.navios.length, NAVIOS.length] },
+];
+// Marca o que foi cumprido agora e devolve a lista (as moedas são somadas por quem chama).
+export function conferirConquistas(d, v = null) { const novas = CONQUISTAS.filter((c) => !d.feitas.includes(c.id) && (c.de ? c.de(d)[0] >= c.de(d)[1] : v && c.ok(v))); for (const c of novas) d.feitas.push(c.id); return novas; }
+
 // ---------- O navio no mar ----------
 export function novoNavio(portoId) {
   const v = M.vaga(M.porto(portoId), NAVIO.boca);
   return { x: v.x, z: v.z, rumo: v.rumo, vel: 0, giro: 0, y: 0, arfa: 0, joga: 0, incl: 0, batidas: 0, descanso: 0, peso: 0 };
 }
-const PONTOS = [[-29, 0], [-18, 5], [-18, -5], [0, 6.5], [0, -6.5], [20, 6.5], [20, -6.5], [30, 0]]; // proa em -z
 // quantos metros o casco entrou em algo duro (praia rasa, cais ou quebra-mar)
 export function invasao(x, z, rumo) {
   const s = Math.sin(rumo); const c = Math.cos(rumo); let pior = 0;
@@ -83,11 +137,11 @@ export function invasao(x, z, rumo) {
 export function passo(n, comando, dt, ondaForca = 1, t = 0) {
   const ev = []; const maq = limitar(comando.maquina, -1, 1); const leme = limitar(comando.leme, -1, 1);
   const lento = 1 / (1 + 0.3 * n.peso); const alvo = (maq >= 0 ? maq : maq * 0.4) * NAVIO.vmax * lento;
-  const inercia = (Math.abs(alvo) > Math.abs(n.vel) && alvo * n.vel >= 0 ? 8 : 6) * (1 + 0.5 * n.peso);
+  const inercia = (Math.abs(alvo) > Math.abs(n.vel) && alvo * n.vel >= 0 ? 8 : 6) * (1 + 0.5 * n.peso) * NAVIO.arranque;
   n.vel += ((alvo - n.vel) * dt) / inercia;
   // o leme precisa de água passando; bem devagar, o hélice lateral da proa ajuda um pouco
   const forca = 0.3 + 0.7 * Math.min(1, Math.abs(n.vel) / 6); const re = n.vel < -0.4 ? -1 : 1;
-  n.giro += (((leme * 0.15 * forca * re) / (1 + 0.25 * n.peso) - n.giro) * dt) / 1.8;
+  n.giro += (((leme * 0.15 * NAVIO.giro * forca * re) / (1 + 0.25 * n.peso) - n.giro) * dt) / 1.8;
   const nr = n.rumo + n.giro * dt; const nx = n.x + Math.sin(nr) * n.vel * dt; const nz = n.z - Math.cos(nr) * n.vel * dt;
   const antes = invasao(n.x, n.z, n.rumo); const depois = invasao(nx, nz, nr);
   n.descanso = Math.max(0, n.descanso - dt);
@@ -106,10 +160,10 @@ export function passo(n, comando, dt, ondaForca = 1, t = 0) {
 export function balancar(n, dt, forca, t) {
   const s = Math.sin(n.rumo); const c = Math.cos(n.rumo); const k = M.abrigo(n.x, n.z) * forca;
   const em = (l, b) => M.alturaDaOnda(n.x - s * l + c * b, n.z + c * l + s * b, t, k);
-  const pr = em(-22, 0); const po = em(22, 0); const bb = em(0, -7); const be = em(0, 7); const m = Math.min(1, dt * 1.6);
+  const L = NAVIO.comprimento * 0.355; const B = NAVIO.boca / 2; const pr = em(-L, 0); const po = em(L, 0); const bb = em(0, -B); const be = em(0, B); const m = Math.min(1, dt * 1.6);
   n.y += ((pr + po + bb + be) / 4 * 0.8 - n.y) * m;
-  n.arfa += (Math.atan2(pr - po, 44) * 0.85 - n.arfa) * m;
-  n.joga += (Math.atan2(be - bb, 14) * 0.45 + n.giro * n.vel * 0.05 - n.joga) * m;
+  n.arfa += (Math.atan2(pr - po, 2 * L) * 0.85 - n.arfa) * m;
+  n.joga += (Math.atan2(be - bb, 2 * B) * 0.45 + n.giro * n.vel * 0.05 - n.joga) * m;
 }
 export const nos = (n) => Math.abs(n.vel) * NOS;
 export const graus = (n) => ((n.rumo * 180) / Math.PI + 360) % 360;
@@ -188,4 +242,8 @@ export const FALAS = {
   raso: 'Atenção, água rasa ou muro à frente! Vire o leme ou diminua a máquina.',
   boa: 'Velocidade boa! Toque em atracar.',
   devagar: 'Capitão, mais devagar para atracar.',
+  naMao: 'Agora é com você, capitão! Leve a caixa até o alvo verde e toque em soltar.',
+  perfeito: 'Perfeito!', bom: 'Muito bom!', quase: 'Quase! Eu ajeito para você.',
+  resto: 'Obrigado, capitão! Pode deixar que eu termino o resto.',
+  missao: 'Missão cumprida, capitão! Parabéns!',
 };

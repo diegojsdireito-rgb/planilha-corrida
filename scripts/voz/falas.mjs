@@ -25,7 +25,7 @@ export function navio() {
   for (const p of M.PORTOS) { por(F.contratos(p.id), 'radio'); por(F.bemVindo(p.id), 'radio'); por(F.pronto(p.id), 'radio'); por(F.chegando(p.id), 'radio'); por(F.seuNavio(p.id, true), 'bordo'); }
   for (const e of N.EMPRESAS) for (let q = 1; q <= 40; q++) if (q >= 3) por(F.fechado(q, e.id), 'radio');
   for (let m = 5; m <= 140; m++) { por(F.entregue(m, true), 'radio'); por(F.entregue(m, false), 'radio'); }
-  for (const k of ['rebocador', 'encostar']) por(F[k], 'radio'); for (const k of ['encostou', 'raso', 'boa', 'devagar']) por(F[k], 'bordo');
+  for (const k of ['rebocador', 'encostar']) por(F[k], 'radio'); for (const k of ['encostou', 'raso', 'boa', 'devagar', 'missao']) por(F[k], 'bordo'); for (const k of ['naMao', 'perfeito', 'bom', 'quase', 'resto']) por(F[k], 'radio');
 }
 export function voo(aviso = false) {
   const tira = (s) => s.replace(/\\'/g, "'").replace(/\\n/g, ' ');
