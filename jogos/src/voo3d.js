@@ -5,6 +5,7 @@
 // o nariz para -z.
 import { THREE, textura, texturaPura, toon, descartar } from './3d/base.js';
 import { uniformesDoCeu, criarCeu, criarAmbiente, criarSombraDoRelevo, materialDaAgua, aliviar, naturalizar, pbr, criarTufos } from './3d/natureza.js';
+import { criarFluidez } from './3d/fluidez.js';
 import * as mundo from './voo-mundo.js';
 import { juntar, M, UP, FORMAS, texLuz } from './voo3d-pecas.js';
 import { criarTerreno, montarAguaDoce, montarEstradas, criarArvores, montarEnfeites } from './voo3d-terreno.js';
@@ -281,12 +282,13 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
 
   let hora = HORAS.manha; let clima = CLIMA.sol; let tempoId = 'sol'; let semente = 1;
   const corNevoa = new THREE.Color(); const branco = new THREE.Color('#eef2f6');
-  let largura = 1; let altura = 1; let razaoPixel = 1; let dprMax = 1;
-  let somaQuadros = 0; let nQuadros = 0; let ultimoAjuste = 0; let tempo = 0; let qualidade = 1;
+  let largura = 1; let altura = 1; let razaoPixel = 1;
+  let tempo = 0; let qualidade = 1;
   // cada degrau tira o que mais pesa: detalhe fino da pedra e montanhas refletidas na água, depois árvores e nuvens
   function mudarQualidade(q) {
     qualidade = q; terreno.detalhe(q); arvores.alcance(2400 * q); nuvens.alcance(q); aliviar(matMar, q < 0.9);
   }
+  const fluidez = criarFluidez('voo', (p, q) => { if (p !== razaoPixel || renderer.getPixelRatio() !== p) { razaoPixel = p; renderer.setPixelRatio(p); aplicarPixel(); } if (q !== qualidade) mudarQualidade(q); });
   let dentroNuvem = 0;
   let ehNoite = false;
 
@@ -410,18 +412,7 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     renderer.render(cena, camera);
 
     // aparelho sofrendo: baixa a resolução e o detalhe aos poucos
-    somaQuadros += dtReal; nQuadros++;
-    if (nQuadros > 20 && tempo - ultimoAjuste > (somaQuadros / nQuadros > 0.05 ? 1 : 3)) {
-      const media = somaQuadros / nQuadros;
-      if (media > 0.036) {
-        if (razaoPixel > 0.75) { razaoPixel = Math.max(0.75, razaoPixel - 0.25); renderer.setPixelRatio(razaoPixel); aplicarPixel(); }
-        else if (qualidade > 0.45) mudarQualidade(qualidade - 0.2);
-      } else if (media < 0.02) {
-        if (qualidade < 1) mudarQualidade(Math.min(1, qualidade + 0.2));
-        else if (razaoPixel < dprMax) { razaoPixel = Math.min(dprMax, razaoPixel + 0.25); renderer.setPixelRatio(razaoPixel); aplicarPixel(); }
-      }
-      somaQuadros = 0; nQuadros = 0; ultimoAjuste = tempo;
-    }
+    fluidez.medir(dtReal);
     return { nuvem: dentroNuvem, chovendo: tempoId === 'chuva' && cp.y < mundo.TEMPOS.chuva.base + 200, proaCamera: proaDaCamera() };
   }
   function aplicarPixel() { for (const a of aeroportos) a.tamanhoLuzes(5.5 * renderer.getPixelRatio()); }
@@ -569,10 +560,7 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
 
   function redimensionar(w, h, dpr) {
     largura = Math.max(1, w); altura = Math.max(1, h);
-    dprMax = Math.min(2, dpr || 1);
-    razaoPixel = dprMax;
-    renderer.setPixelRatio(razaoPixel);
-    renderer.setSize(largura, altura, false);
+    renderer.setSize(largura, altura, false); fluidez.tamanho(largura, altura, dpr);
     camera.aspect = largura / altura;
     camera.updateProjectionMatrix();
     aplicarPixel();

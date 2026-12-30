@@ -2,6 +2,7 @@
 // As coordenadas são as da lógica (castelos.js): x de um castelo ao outro, y para cima, z para a tela.
 import { THREE, textura, texBrilho, descartar } from './3d/base.js';
 import { uniformesDoCeu, criarCeu, criarAmbiente, criarSombraDoRelevo, materialDaAgua, naturalizar, aliviar, pbr, criarTufos, texFumaca } from './3d/natureza.js';
+import { criarFluidez } from './3d/fluidez.js';
 import { modelosDeArvore } from './voo3d-arvores.js';
 import { cristas } from './voo-mundo.js';
 import * as CANNON from '../vendor/cannon-es.js';
@@ -1686,7 +1687,7 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
   }
 
   // ---------- Quadro ----------
-  let ultimoAjuste = 0; let somaQuadros = 0; let nQuadros = 0; let razaoPixel = 1; let dprMax = 2;
+  const fluidez = criarFluidez('castelos', (px, q) => { if (renderer.getPixelRatio() !== px) renderer.setPixelRatio(px); if (leve !== q < 0.9) aliviarCena(q < 0.9); });
   // aparelho lento: menos detalhe na pedra, rio sem reflexo das montanhas, sombra menor e pouco capim
   function aliviarCena(sim) {
     leve = sim;
@@ -1744,24 +1745,12 @@ export function criarBatalha(canvas, { som = () => {}, reduzirMovimento = false 
     quadroN++; if (quadroN % (leve ? 3 : 2) === 1) renderer.shadowMap.needsUpdate = true;
     renderer.render(cena, camera);
     // se o aparelho estiver sofrendo, diminui a resolução
-    somaQuadros += dtReal; nQuadros++;
-    if (nQuadros > 20 && tempo - ultimoAjuste > (somaQuadros / nQuadros > 0.05 ? 1 : 3)) {
-      const media = somaQuadros / nQuadros;
-      if (media > 0.034) {
-        if (razaoPixel > 1) { razaoPixel = Math.max(1, razaoPixel - 0.25); renderer.setPixelRatio(razaoPixel); }
-        else if (!leve) aliviarCena(true);
-        else if (razaoPixel > 0.75) { razaoPixel = 0.75; renderer.setPixelRatio(razaoPixel); }
-      }
-      somaQuadros = 0; nQuadros = 0; ultimoAjuste = tempo;
-    }
+    fluidez.medir(dtReal);
   }
 
   function redimensionar(w, h, dpr) {
     largura = Math.max(1, w); altura = Math.max(1, h);
-    dprMax = Math.min(2, dpr || 1);
-    razaoPixel = dprMax;
-    renderer.setPixelRatio(razaoPixel);
-    renderer.setSize(largura, altura, false);
+    renderer.setSize(largura, altura, false); fluidez.tamanho(largura, altura, dpr);
     camera.aspect = largura / altura;
     camera.fov = largura / altura < 0.8 ? 52 : 45;
     camera.updateProjectionMatrix();

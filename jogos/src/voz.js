@@ -1,6 +1,7 @@
 // Voz em português para o rádio, o prático e o instrutor. Usa a voz do próprio aparelho, então
 // funciona sem internet e nada é enviado para fora. Uma fala de cada vez: o rádio passa na frente.
 import { prefs, guardar } from './dados.js';
+import { contextoDeAudio } from './som.js';
 
 const sint = () => (typeof window !== 'undefined' && 'speechSynthesis' in window && typeof SpeechSynthesisUtterance === 'function' ? window.speechSynthesis : null);
 const NUM = ['zero', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove'];
@@ -28,7 +29,7 @@ function proxima() {
   const s = sint(); if (!s || atual || !fila.length) return; const f = fila.shift(); atual = f;
   const u = new SpeechSynthesisUtterance(f.texto); f.u = u; u.lang = 'pt-BR'; const v = melhorVoz(s.getVoices()); if (v) { u.voice = v; u.lang = v.lang; } Object.assign(u, TOM[f.papel] ?? {});
   f.ate = performance.now() + 2500 + f.texto.length * 110; // se o aparelho não avisar que acabou, a fila anda assim mesmo
-  const fim = () => { if (atual !== f) return; atual = null; clearTimeout(relogio); proxima(); };
+  const fim = () => { contextoDeAudio(); if (atual !== f) return; atual = null; /* a voz pode ter pausado o som do jogo */ clearTimeout(relogio); proxima(); };
   u.onend = fim; u.onerror = fim; clearTimeout(relogio); relogio = setTimeout(fim, f.ate - performance.now());
   try { s.resume(); s.speak(u); } catch { fim(); }
 }

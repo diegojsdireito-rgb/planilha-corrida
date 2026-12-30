@@ -4,6 +4,7 @@ import { prefs } from './dados.js';
 let ctx = null;
 let liberado = false;
 let audioMudo = null;
+let presoDesde = 0; let jaTocou = false; let relogio = { t: -1, em: 0 };
 
 function contexto() {
   if (!prefs.som) return null;
@@ -36,6 +37,10 @@ function silencioEmLaco() {
 // Chamado a cada toque: o iPhone só libera o áudio dentro de um gesto da pessoa.
 export function destravar() {
   if (!prefs.som) return;
+  // às vezes, depois de uma ligação ou da voz do aparelho, o áudio do iPhone não volta mais: com a
+  // pessoa tocando na tela e nada de som por 2 segundos, começa um contexto novo
+  if (ctx && ctx.state === 'running') presoDesde = 0;
+  else if (ctx && jaTocou) { const a = performance.now(); presoDesde ||= a; if (a - presoDesde > 2000) { try { ctx.close().catch(() => {}); } catch { /* já fechado */ } ctx = null; liberado = jaTocou = false; presoDesde = 0; } }
   // Safari 16.4 em diante: som do jogo como mídia, que toca mesmo no modo silencioso
   try { if (navigator.audioSession && navigator.audioSession.type !== 'playback') navigator.audioSession.type = 'playback'; } catch { /* sem suporte */ }
   const c = contexto();
@@ -50,11 +55,17 @@ export function destravar() {
     src.start(0);
   } catch { /* nada */ }
   if (!navigator.audioSession) silencioEmLaco().play().catch(() => {});
-  liberado = c.state === 'running';
+  liberado = c.state === 'running'; jaTocou ||= liberado;
 }
 
 // Para os jogos que montam o próprio som contínuo (o motor do Céu Aberto): o contexto já destravado.
-export const contextoDeAudio = () => contexto();
+// Chamado várias vezes por segundo enquanto o som contínuo toca: se o áudio parou, manda voltar.
+export function contextoDeAudio() {
+  const c = contexto(); if (!c) return null; const a = performance.now();
+  if (c.currentTime !== relogio.t) relogio = { t: c.currentTime, em: a };
+  else if (c.state === 'running' && a - relogio.em > 1500) { relogio.em = a; c.suspend?.().then(() => c.resume()).catch(() => {}); } // diz que toca, mas o relógio parou
+  return c;
+}
 
 // Para conferir em testes e no aparelho.
 export const estadoDoAudio = () => ({ ligado: prefs.som, contexto: ctx?.state ?? 'nenhum', sessao: navigator.audioSession?.type ?? 'sem suporte' });
