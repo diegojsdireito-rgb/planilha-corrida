@@ -4,7 +4,7 @@
 // desenho só para cada efeito). Mesmos eixos da física: x direita, y para cima, nariz para -z; as
 // rodas (e os flutuadores) ficam onde voo.js põe os pontos de contato.
 import { THREE } from './3d/base.js';
-import { pbr } from './3d/natureza.js';
+import { pbr, texFumaca } from './3d/natureza.js';
 import { juntar, M, UP } from './voo3d-pecas.js';
 
 const RAD = Math.PI / 180;
@@ -542,16 +542,6 @@ export function criarEfeitos(guardar) {
   };
 }
 // A fumaça tem cor por partícula: guarda a cor junto e escreve na ordem das vivas.
-// Um puf de fumaça: bolotas suaves sobrepostas, desmanchando nas bordas.
-function texFumaca() {
-  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
-  for (let k = 0; k < 34; k++) {
-    const a = k * 2.4; const d = Math.sqrt(k / 34) * 34; const px = 64 + Math.cos(a) * d; const py = 64 + Math.sin(a) * d; const raio = 27 - (k / 34) * 9; const g = x.createRadialGradient(px, py - 4, 0, px, py, raio); const v = 255 - Math.round(((py - 30) / 68) * 60);
-    g.addColorStop(0, `rgba(${v},${v},${v},.3)`); g.addColorStop(1, `rgba(${v},${v},${v},0)`); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
-  }
-  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-
 function criarParticulasCor(guardar, n) {
   const mat = guardar(new THREE.MeshBasicMaterial({ color: '#ffffff', map: guardar(texFumaca()), transparent: true, opacity: 0.62, depthWrite: false }));
   const malha = new THREE.InstancedMesh(guardar(new THREE.PlaneGeometry(3, 3)), mat, n);

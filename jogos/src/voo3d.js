@@ -4,7 +4,7 @@
 // voo3d-aeroportos.js. Os eixos são os mesmos da física: x leste, y para cima, z sul; o avião aponta
 // o nariz para -z.
 import { THREE, textura, toon, texBrilho, descartar } from './3d/base.js';
-import { uniformesDoCeu, criarCeu, criarAmbiente, criarSombraDoRelevo, materialDaAgua, aliviar, naturalizar, pbr, GLSL_CEU } from './3d/natureza.js';
+import { uniformesDoCeu, criarCeu, criarAmbiente, criarSombraDoRelevo, materialDaAgua, aliviar, naturalizar, pbr, criarTufos } from './3d/natureza.js';
 import * as mundo from './voo-mundo.js';
 import { juntar, M, UP, FORMAS, texLuz } from './voo3d-pecas.js';
 import { criarTerreno, montarAguaDoce, montarEstradas, criarArvores, montarEnfeites } from './voo3d-terreno.js';
@@ -609,54 +609,11 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
 // ---------- Nuvens ----------
 // Montadas a partir da cobertura do tempo (a mesma função que diz se o avião está dentro da nuvem).
 // Só as que estão a uns 14 km da câmera entram no desenho.
-// Cada nuvem é um cacho de "tufos": quadrados virados para a câmera, com a borda desfiada pelo ruído e
-// iluminados como bolas (topo claro, base escura, contorno aceso quando o sol está atrás).
+// As nuvens do mundo, com os tufos de natureza.js nos lugares que a física conhece.
 function criarNuvens(guardar, u) {
   const grupo = new THREE.Group();
   const MAX = 3000; const RAIO = 14000;
-  const geo = guardar(new THREE.InstancedBufferGeometry());
-  geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); geo.setIndex([0, 1, 2, 0, 2, 3]);
-  const lugar = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); const jeito = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 2), 2);
-  lugar.setUsage(THREE.DynamicDrawUsage); jeito.setUsage(THREE.DynamicDrawUsage);
-  geo.setAttribute('lugar', lugar); geo.setAttribute('jeito', jeito); geo.instanceCount = 0;
-  const cores = { uClara: { value: new THREE.Color() }, uEscura: { value: new THREE.Color() }, uPerto: { value: 1 }, uLonge: { value: 26000 }, uFogo: { value: new THREE.Color() } };
-  const mat = guardar(new THREE.ShaderMaterial({
-    uniforms: { ...u, ...cores }, transparent: true, depthWrite: false,
-    vertexShader: `attribute vec4 lugar; attribute vec2 jeito; varying vec2 vQ; varying vec2 vJ; varying vec3 vP; varying vec3 vR; varying vec3 vU; varying float vD;
-#include <common>
-#include <logdepthbuf_pars_vertex>
-void main() { vQ = position.xy; vJ = jeito;
-  vec3 f = normalize(cameraPosition - lugar.xyz); vR = normalize(cross(vec3(0.0, 1.0, 0.0), f) + vec3(1e-4, 0.0, 0.0)); vU = cross(f, vR);
-  vP = lugar.xyz + (vR * position.x + vU * position.y * mix(0.62, 1.0, abs(f.y))) * lugar.w;
-  vec4 mv = viewMatrix * vec4(vP, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv;
-#include <logdepthbuf_vertex>
-}`,
-    fragmentShader: `varying vec2 vQ; varying vec2 vJ; varying vec3 vP; varying vec3 vR; varying vec3 vU; varying float vD; uniform vec3 uClara, uEscura, uFogo; uniform float uPerto, uLonge; uniform sampler2D uRuido; uniform float uTempo;
-#include <common>
-#include <logdepthbuf_pars_fragment>
-${GLSL_CEU}
-void main() {
-  float r = length(vQ); if (r > 1.0) discard;
-#include <logdepthbuf_fragment>
-  vec4 n1 = texture2D(uRuido, vQ * 0.17 + vJ); vec4 n2 = texture2D(uRuido, vQ * 0.5 + vJ.yx + uTempo * 0.0012);
-  float n = n1.r * 0.62 + n2.r * 0.38;
-  float a = smoothstep(0.05, 0.5, (1.0 - r) * 1.15 + (n - 0.5) * 1.1 - 0.12) * smoothstep(1.0, 0.8, r);
-  a *= smoothstep(25.0, 260.0, vD); // perto da câmera ela se desfaz (por dentro, quem manda é a névoa)
-  if (a < 0.01) discard;
-  vec3 f = normalize(cameraPosition - vP); float z = sqrt(max(0.0, 1.0 - r * r));
-  vec3 nn = normalize(vR * (vQ.x + (n1.g - 0.5) * 1.6 + (n2.g - 0.5)) + vU * (vQ.y + (n1.b - 0.5) * 1.6 + (n2.b - 0.5)) + f * (z + 0.25));
-  float luz = clamp(dot(nn, uSolDir) * 0.5 + 0.5, 0.0, 1.0); float topo = clamp(nn.y * 0.5 + 0.55, 0.0, 1.0);
-  vec3 c = mix(uEscura, uClara, smoothstep(0.12, 0.9, luz * 0.6 + topo * 0.42 + (n - 0.5) * 0.35));
-  c += uHalo * uSol * pow(max(dot(-f, uSolDir), 0.0), 10.0) * (1.0 - a) * 1.2;
-  float nv = smoothstep(uPerto, uLonge, vD); nv *= mix(1.0, nv, step(9000.0, uLonge));
-  c = mix(c, uFogo, uLonge > 9000.0 ? 0.0 : 0.35 * smoothstep(0.0, uLonge * 0.5, vD));
-  c = mix(c, uLonge > 9000.0 ? corDaNevoa(-f) : uFogo, max(nv, uLonge > 9000.0 ? 1.0 - exp(-max(0.0, vD - 1500.0) / 38000.0) : 0.0));
-  gl_FragColor = vec4(c, a * 0.93 * (1.0 - smoothstep(0.75, 1.0, nv)));
-#include <tonemapping_fragment>
-#include <colorspace_fragment>
-}`,
-  }));
-  const malha = new THREE.Mesh(geo, mat); malha.frustumCulled = false; malha.renderOrder = 3;
+  const { geo, mat, malha, lugar, jeito, cores } = criarTufos(u, MAX); guardar(geo); guardar(mat);
   grupo.add(malha);
   let todas = new Float32Array(0); let n = 0; let ultimo = null;
   function montar(tempoId, s, cinza, noite = false) {

@@ -135,7 +135,7 @@ export function criarSombraDoRelevo({ x0, x1, z0, z1 }, passo, altura) {
   const dados = new Uint16Array(nx * nz * 4); const meio = THREE.DataUtils.toHalfFloat;
   const tex = new THREE.DataTexture(dados, nx, nz, THREE.RGBAFormat, THREE.HalfFloatType);
   tex.magFilter = THREE.LinearFilter; tex.minFilter = THREE.LinearFilter;
-  const u = { uRelevo: { value: tex }, uRelevoCaixa: { value: new THREE.Vector4(x0 - passo / 2, z0 - passo / 2, 1 / (nx * passo), 1 / (nz * passo)) }, uSombra: { value: 1 } };
+  const u = { uRelevo: { value: tex }, uRelevoCaixa: { value: new THREE.Vector4(x0 - passo / 2, z0 - passo / 2, 1 / (nx * passo), 1 / (nz * passo)) }, uSombra: { value: 1 }, uMacio: { value: passo / 80 } }; // uMacio: penumbra na escala do mapa
   function medir() {
     H = new Float32Array(nx * nz); aberto = new Float32Array(nx * nz);
     for (let j = 0; j < nz; j++) for (let i = 0; i < nx; i++) H[j * nx + i] = altura(x0 + i * passo, z0 + j * passo);
@@ -176,9 +176,9 @@ export function criarSombraDoRelevo({ x0, x1, z0, z1 }, passo, altura) {
   };
 }
 export const GLSL_RELEVO = `
-uniform sampler2D uRelevo; uniform vec4 uRelevoCaixa; uniform float uSombra;
+uniform sampler2D uRelevo; uniform vec4 uRelevoCaixa; uniform float uSombra, uMacio;
 vec4 relevoEm(vec2 p) { return texture2D(uRelevo, clamp((p - uRelevoCaixa.xy) * uRelevoCaixa.zw, 0.0, 1.0)); }
-float solDe(float s, vec3 p) { return mix(1.0, smoothstep(-10.0, 14.0, p.y - s), uSombra); }
+float solDe(float s, vec3 p) { return mix(1.0, smoothstep(-10.0 * uMacio, 14.0 * uMacio, p.y - s), uSombra); }
 float solEm(vec3 p) { return solDe(relevoEm(p.xz).g, p); }`;
 
 // ---------- Materiais PBR ----------
@@ -221,24 +221,85 @@ export const pbr = (cor, extra = {}) => new THREE.MeshStandardMaterial({ color: 
 
 // Água: ondas em movimento, reflexo do céu e das montanhas (o raio refletido anda sobre o mapa de
 // alturas), brilho do sol e transparência no raso.
-export function materialDaAgua(u, nome, { cor = '#1f6fa8', ondas = 1, opacidade = 0.8, reflexo = 8 } = {}) {
+export function materialDaAgua(u, nome, { cor = '#1f6fa8', ondas = 1, opacidade = 0.8, reflexo = 8, escala = 1 } = {}) {
+  const e = (v) => (v * escala).toFixed(4); const f = (v) => (v / escala).toFixed(4); // escala: 1 = mundo do Céu Aberto; menor = cena pequena
   const m = new THREE.MeshStandardMaterial({ color: cor, roughness: 0.16, metalness: 0, transparent: true, opacity: opacidade, });
   return naturalizar(m, u, `agua-${nome}`, {
     decl: `vec3 ondaN = vec3(0.0, 1.0, 0.0);
 vec3 refletido(vec3 p, vec3 r) {
-  vec3 c = corDoCeu(r); float t = 30.0;
+  vec3 c = corDoCeu(r); float t = ${e(30)};
 #ifndef LEVE
-  for (int i = 0; i < ${reflexo}; i++) { vec3 q = p + r * t; float h = relevoEm(q.xz).r; if (h > max(q.y, 3.0)) { vec3 mo = mix(vec3(0.05, 0.085, 0.035), vec3(0.16, 0.15, 0.14), smoothstep(300.0, 700.0, q.y)) * (0.5 + 0.8 * solEm(q)); return mix(mo, corDaNevoa(r), 1.0 - exp(-t / 14000.0)); } t *= 1.75; }
+  for (int i = 0; i < ${reflexo}; i++) { vec3 q = p + r * t; float h = relevoEm(q.xz).r; if (h > max(q.y, ${e(3)})) { vec3 mo = mix(vec3(0.05, 0.085, 0.035), vec3(0.16, 0.15, 0.14), smoothstep(${e(300)}, ${e(700)}, q.y)) * (0.5 + 0.8 * solEm(q)); return mix(mo, corDaNevoa(r), 1.0 - exp(-t / ${e(14000)})); } t *= 1.75; }
 #endif
   return c; }`,
-    normal: `{ float dist = length(vMundo - cameraPosition); float perto = 1.0 / (1.0 + dist / 900.0);
-  vec2 a = texture2D(uRuido, vMundo.xz * 0.011 + uTempo * vec2(0.012, 0.007)).gb - 0.5;
-  vec2 b = texture2D(uRuido, vMundo.zx * 0.0043 - uTempo * vec2(0.004, 0.006)).gb - 0.5;
-  vec2 g = texture2D(uRuido, vMundo.xz * 0.043 + uTempo * vec2(-0.03, 0.022)).gb - 0.5;
+    normal: `{ float dist = length(vMundo - cameraPosition); float perto = 1.0 / (1.0 + dist / ${e(900)});
+  vec2 a = texture2D(uRuido, vMundo.xz * ${f(0.011)} + uTempo * vec2(0.012, 0.007)).gb - 0.5;
+  vec2 b = texture2D(uRuido, vMundo.zx * ${f(0.0043)} - uTempo * vec2(0.004, 0.006)).gb - 0.5;
+  vec2 g = texture2D(uRuido, vMundo.xz * ${f(0.043)} + uTempo * vec2(-0.03, 0.022)).gb - 0.5;
   vec2 o = (a * 0.3 + b * 0.32 + g * 0.22 * perto) * ${ondas.toFixed(2)} * mix(0.35, 1.0, perto);
   ondaN = normalize(vec3(o.x, 1.0, o.y)); normal = normalize((viewMatrix * vec4(ondaN, 0.0)).xyz); }`,
     fim: `{ vec3 v = normalize(vMundo - cameraPosition); vec3 r = reflect(v, ondaN); r.y = abs(r.y) + 0.01; r = normalize(r);
   float f = 0.03 + 0.97 * pow(1.0 - max(dot(-v, ondaN), 0.0), 5.0); f = min(f, 0.82);
   outgoingLight = mix(outgoingLight, f > 0.07 ? refletido(vMundo, r) : corDoCeu(r), f); diffuseColor.a = mix(diffuseColor.a, 1.0, f); }`,
   });
+}
+
+// ---------- Nuvens e fumaça ----------
+// Cada nuvem é um cacho de "tufos": quadrados virados para a câmera, com a borda desfiada pelo ruído e
+// iluminados como bolas (topo claro, base escura, contorno aceso quando o sol está atrás).
+export function criarTufos(u, MAX, escala = 1) {
+  const geo = new THREE.InstancedBufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); geo.setIndex([0, 1, 2, 0, 2, 3]);
+  const lugar = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); const jeito = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 2), 2);
+  lugar.setUsage(THREE.DynamicDrawUsage); jeito.setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('lugar', lugar); geo.setAttribute('jeito', jeito); geo.instanceCount = 0;
+  const cores = { uClara: { value: new THREE.Color() }, uEscura: { value: new THREE.Color() }, uPerto: { value: 1 }, uLonge: { value: 26000 }, uFogo: { value: new THREE.Color() } };
+  const mat = new THREE.ShaderMaterial({
+    uniforms: { ...u, ...cores }, transparent: true, depthWrite: false,
+    vertexShader: `attribute vec4 lugar; attribute vec2 jeito; varying vec2 vQ; varying vec2 vJ; varying vec3 vP; varying vec3 vR; varying vec3 vU; varying float vD;
+#include <common>
+#include <logdepthbuf_pars_vertex>
+void main() { vQ = position.xy; vJ = jeito;
+  vec3 f = normalize(cameraPosition - lugar.xyz); vR = normalize(cross(vec3(0.0, 1.0, 0.0), f) + vec3(1e-4, 0.0, 0.0)); vU = cross(f, vR);
+  vP = lugar.xyz + (vR * position.x + vU * position.y * mix(0.62, 1.0, abs(f.y))) * lugar.w;
+  vec4 mv = viewMatrix * vec4(vP, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv;
+#include <logdepthbuf_vertex>
+}`,
+    fragmentShader: `varying vec2 vQ; varying vec2 vJ; varying vec3 vP; varying vec3 vR; varying vec3 vU; varying float vD; uniform vec3 uClara, uEscura, uFogo; uniform float uPerto, uLonge; uniform sampler2D uRuido; uniform float uTempo;
+#include <common>
+#include <logdepthbuf_pars_fragment>
+${GLSL_CEU}
+void main() {
+  float r = length(vQ); if (r > 1.0) discard;
+#include <logdepthbuf_fragment>
+  vec4 n1 = texture2D(uRuido, vQ * 0.17 + vJ); vec4 n2 = texture2D(uRuido, vQ * 0.5 + vJ.yx + uTempo * 0.0012);
+  float n = n1.r * 0.62 + n2.r * 0.38;
+  float a = smoothstep(0.05, 0.5, (1.0 - r) * 1.15 + (n - 0.5) * 1.1 - 0.12) * smoothstep(1.0, 0.8, r);
+  a *= smoothstep(${(25 * escala).toFixed(2)}, ${(260 * escala).toFixed(2)}, vD); // perto da câmera ela se desfaz (por dentro, quem manda é a névoa)
+  if (a < 0.01) discard;
+  vec3 f = normalize(cameraPosition - vP); float z = sqrt(max(0.0, 1.0 - r * r));
+  vec3 nn = normalize(vR * (vQ.x + (n1.g - 0.5) * 1.6 + (n2.g - 0.5)) + vU * (vQ.y + (n1.b - 0.5) * 1.6 + (n2.b - 0.5)) + f * (z + 0.25));
+  float luz = clamp(dot(nn, uSolDir) * 0.5 + 0.5, 0.0, 1.0); float topo = clamp(nn.y * 0.5 + 0.55, 0.0, 1.0);
+  vec3 c = mix(uEscura, uClara, smoothstep(0.12, 0.9, luz * 0.6 + topo * 0.42 + (n - 0.5) * 0.35));
+  c += uHalo * uSol * pow(max(dot(-f, uSolDir), 0.0), 10.0) * (1.0 - a) * 1.2;
+  float nv = smoothstep(uPerto, uLonge, vD); nv *= mix(1.0, nv, step(9000.0, uLonge));
+  c = mix(c, uFogo, uLonge > 9000.0 ? 0.0 : 0.35 * smoothstep(0.0, uLonge * 0.5, vD));
+  c = mix(c, uLonge > 9000.0 ? corDaNevoa(-f) : uFogo, max(nv, uLonge > 9000.0 ? 1.0 - exp(-max(0.0, vD - 1500.0) / 38000.0) : 0.0));
+  gl_FragColor = vec4(c, a * 0.93 * (1.0 - smoothstep(0.75, 1.0, nv)));
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}`,
+  });
+  const malha = new THREE.Mesh(geo, mat); malha.frustumCulled = false; malha.renderOrder = 3;
+  return { geo, mat, malha, lugar, jeito, cores };
+}
+
+// Um puf de fumaça: bolotas suaves sobrepostas, desmanchando nas bordas.
+export function texFumaca() {
+  const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+  for (let k = 0; k < 34; k++) {
+    const a = k * 2.4; const d = Math.sqrt(k / 34) * 34; const px = 64 + Math.cos(a) * d; const py = 64 + Math.sin(a) * d; const raio = 27 - (k / 34) * 9; const g = x.createRadialGradient(px, py - 4, 0, px, py, raio); const v = 255 - Math.round(((py - 30) / 68) * 60);
+    g.addColorStop(0, `rgba(${v},${v},${v},.3)`); g.addColorStop(1, `rgba(${v},${v},${v},0)`); x.fillStyle = g; x.fillRect(0, 0, 128, 128);
+  }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
