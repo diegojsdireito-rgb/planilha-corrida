@@ -49,15 +49,17 @@ function corDoChao(c, x, z, h) {
 
 // O chão em PBR: a cor de cada vértice diz o que é o lugar (areia, grama, plantação, bosque); aqui, em
 // cada pontinho da tela, entram a pedra nas ladeiras, a neve nos picos, a textura de perto e as normais.
-function materialDoChao(u) {
-  return naturalizar(pbr('#ffffff', { vertexColors: true, roughness: 0.95 }), u, 'chao', {
+// neve: a altura (em metros) onde a montanha começa a ficar branca
+export function materialDoChao(u, neve = 820) {
+  const m = (v) => (neve + v).toFixed(1);
+  return naturalizar(pbr('#ffffff', { vertexColors: true, roughness: 0.95 }), u, neve === 820 ? 'chao' : `chao-${neve}`, {
     decl: 'float pedraAqui = 0.0; float neveAqui = 0.0; float asperoAqui = 0.95; vec2 inclina = vec2(0.0); vec3 lascaN = vec3(0.0);',
     cor: `{ vec3 n = normalize(vNormalMundo); float dist = length(vMundo - cameraPosition);
   float fino = 1.0 / (1.0 + dist / 260.0); float medio = 1.0 / (1.0 + dist / 2600.0);
   vec4 g1 = texture2D(uRuido, vMundo.xz * 0.0016); vec4 g2 = texture2D(uRuido, vMundo.xz * 0.013); vec4 g3 = vec4(0.5); if (dist < 1800.0) g3 = texture2D(uRuido, vMundo.xz * 0.11);
   float ladeira = 1.0 - n.y + (g2.r - 0.5) * 0.16 + (g1.r - 0.5) * 0.1;
-  pedraAqui = max(smoothstep(0.2, 0.34, ladeira), smoothstep(620.0, 860.0, vMundo.y + (g1.a - 0.5) * 260.0)) * smoothstep(6.0, 26.0, vMundo.y);
-  neveAqui = smoothstep(820.0, 960.0, vMundo.y + (g1.r - 0.5) * 260.0 + (g2.r - 0.5) * 90.0) * (1.0 - smoothstep(0.3, 0.52, ladeira));
+  pedraAqui = max(smoothstep(0.2, 0.34, ladeira), smoothstep(${m(-200)}, ${m(40)}, vMundo.y + (g1.a - 0.5) * 260.0)) * smoothstep(6.0, 26.0, vMundo.y);
+  neveAqui = smoothstep(${m(0)}, ${m(140)}, vMundo.y + (g1.r - 0.5) * 260.0 + (g2.r - 0.5) * 90.0) * (1.0 - smoothstep(0.3, 0.52, ladeira));
   vec3 pedra = vec3(0.0); vec4 pa = vec4(0.5); vec4 pb = vec4(0.5);
   if (pedraAqui > 0.01) {
   // a pedra é pintada pelos lados, para não esticar nos paredões

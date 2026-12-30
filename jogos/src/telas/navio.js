@@ -1,0 +1,185 @@
+// Tela do Rota dos Portos: a tela inicial, os contratos, o guindaste carregando, a viagem e a entrega.
+import { el, MOEDA } from '../comum.js';
+import { prefs, guardar } from '../dados.js';
+import * as N from '../navio.js';
+import * as M from '../navio-mundo.js';
+import * as voz from '../voz.js';
+
+export const INFO = {
+  id: 'navio', nome: 'Rota dos Portos', descricao: 'Carregue o navio e leve a carga entre as ilhas', solo: true, semNivel: true, rotuloNovo: '🎲 Viagem surpresa',
+  regras: [
+    'Você é o capitão do navio Gaivota. Em cada porto, as empresas oferecem três contratos: escolha um. O cartão mostra a carga, quantas caixas são e quanto paga.',
+    'O guindaste pega as caixas no cais e põe no navio. Use 1×, 2× ou 4× para acelerar, ou "Pular" para terminar na hora.',
+    'Para navegar, gire o leme (arraste para os lados) e empurre a máquina para cima. Para baixo da linha tracejada é marcha a ré. Navio é pesado: ele demora para andar, virar e parar.',
+    'A seta e o minimapa mostram para que lado fica o porto. O botão 2× faz a viagem passar mais depressa. No computador: setas ou WASD, C troca a câmera e B toca a buzina.',
+    'Chegando ao porto, passe entre as boias, diminua a máquina e chegue perto do cais devagar. Quando aparecer "Atracar", toque: o prático encosta o navio para você.',
+    'Carga gelada tem prazo de 7 minutos. Carga pesada deixa o navio mais lento. Carga frágil estraga mais se bater. Bater só arranha o navio e diminui o pagamento; ninguém se machuca.',
+    'Escolha a hora e o tempo. Com chuva e, principalmente, com tempestade as ondas ficam grandes e balançam o navio. Dentro dos portos o mar é calmo.',
+    'O rádio do porto, o prático e o imediato falam em voz alta, em português. Para desligar a voz, toque em pausar.',
+    'Arraste o dedo no mar para olhar em volta. O botão Câmera troca a vista, até a de dentro da ponte de comando.',
+  ],
+};
+export const ICONE = '<svg viewBox="0 0 12 12"><defs><linearGradient id="nav-ic" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#5fb4f0"/><stop offset="1" stop-color="#ffe3b0"/></linearGradient></defs><rect width="12" height="12" rx="2.4" fill="url(#nav-ic)"/><path d="M5.5 7L9 3l3 3.4V7Z" fill="#5f8f6a"/><path d="M0 7h12v2.6a2.4 2.4 0 0 1-2.4 2.4H2.4A2.4 2.4 0 0 1 0 9.600Z" fill="#1a6f97"/><g><rect x="4" y="5" width="1.9" height="1.300" fill="#d9483b"/><rect x="6" y="5" width="1.900" height="1.300" fill="#e8a31f"/><rect x="4" y="3.600" width="1.900" height="1.300" fill="#2f9d6a"/><rect x="2" y="3" width="1.700" height="3.300" fill="#fffdf7"/><rect x="2.300" y="3.400" width="1.100" height=".7" fill="#33506e"/><path d="M1.400 6.300h8.800L9.200 8.700H2.200Z" fill="#23324a"/><path d="M1.900 7.700h7.600l-.4 1H2.200Z" fill="#c23a30"/></g><path d="M0 9.200q1.500-.8 3 0t3 0 3 0 3 0" stroke="#dff4ff" stroke-width=".5" fill="none"/></svg>';
+const dados = () => (prefs.navio = N.normalizarDados(prefs.navio));
+export function resumo() {
+  const d = N.normalizarDados(prefs.navio);
+  return { cartao: d.viagens ? `<b>${d.viagens}</b> ${d.viagens === 1 ? 'viagem' : 'viagens'} · ${d.estrelas} ★` : 'Novo! Seja o capitão', placar: `<span class="lado"><span class="avatar voce">🚢</span>Viagens <span class="num">${d.viagens}</span></span><span class="x">·</span><span class="lado">Estrelas <span class="num">${d.estrelas}</span></span>`, painel: { valor: String(d.viagens), rotulo: d.viagens === 1 ? 'viagem' : 'viagens', sub: `${d.caixas} caixas entregues` } };
+}
+const HEROI = `<svg viewBox="0 0 320 150" aria-hidden="true"><defs><linearGradient id="nav-ceu" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2f7fd6"/><stop offset=".7" stop-color="#bfe0f5"/><stop offset="1" stop-color="#ffe9c0"/></linearGradient><linearGradient id="nav-mar" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3aa0b8"/><stop offset="1" stop-color="#0c4568"/></linearGradient></defs><rect width="320" height="92" fill="url(#nav-ceu)"/><g fill="#fff" opacity=".9"><ellipse cx="60" cy="30" rx="26" ry="7"/><circle cx="52" cy="25" r="9"/><circle cx="66" cy="22" r="11"/><ellipse cx="150" cy="20" rx="18" ry="5"/></g><path d="M190 92l32-36 14 12 24-36 28 34 32 26Z" fill="#5f8f6a"/><path d="M260 32l-12 18 8-3 5 6 6-7 7 3Z" fill="#fff"/><path d="M260 32l28 34 32 26h-52Z" fill="#000" opacity=".12"/><rect y="91" width="320" height="59" fill="url(#nav-mar)"/><g stroke="#e8a31f" stroke-width="3" fill="none"><path d="M20 92V38M46 92V38M10 38h92M30 38V22l68 16M30 22L10 38"/><path d="M20 70l26-32M46 70L20 38" stroke-width="1.400"/></g><rect y="88" width="62" height="10" fill="#8b9097"/><path d="M84 40v16M94 40v16" stroke="#333"/><rect x="80" y="56" width="18" height="9" fill="#2f77c9"/><g transform="translate(76 104)"><rect x="24" y="-10" width="18" height="9" fill="#d9483b"/><rect x="43" y="-10" width="18" height="9" fill="#e8a31f"/><rect x="62" y="-10" width="18" height="9" fill="#2f9d6a"/><rect x="24" y="-20" width="18" height="9" fill="#7b56b8"/><rect x="43" y="-20" width="18" height="9" fill="#2f77c9"/><rect x="2" y="-30" width="18" height="30" fill="#fffdf7"/><rect x="0" y="-36" width="23" height="8" fill="#f4f1ea"/><path d="M3-32h17" stroke="#33506e" stroke-width="3"/><rect x="6" y="-46" width="8" height="10" fill="#e8a31f"/><path d="M-4-1h138l-12 20H6Z" fill="#23324a"/><path d="M0 9h126l-6 10H6Z" fill="#a8322b"/></g><path d="M60 122q20-6 40 0t40 0 40 0 40 0M0 138q26-7 52 0t52 0 52 0 52 0 52 0 60 0" stroke="#dff4ff" stroke-width="2" fill="none" opacity=".7"/></svg>`;
+const RODA = `<svg viewBox="-50 -50 100 100"><g data-roda>${[0, 45, 90, 135, 180, 225, 270, 315].map((a) => `<g transform="rotate(${a})"><path d="M0-10V-40" stroke="#8a5a2f" stroke-width="5"/><path d="M0-40V-47" stroke="${a ? '#b47a42' : '#ffd34d'}" stroke-width="7" stroke-linecap="round"/></g>`).join('')}<circle r="32" fill="none" stroke="#a86f3b" stroke-width="8"/><circle r="32" fill="none" stroke="#e0b57e" stroke-width="1.500"/><circle r="11" fill="#e8a31f" stroke="#8a5a2f" stroke-width="2"/></g></svg>`;
+const fmtT = (s) => `${Math.floor(Math.max(0, s) / 60)}:${String(Math.floor(Math.max(0, s) % 60)).padStart(2, '0')}`;
+
+export function montar(area, ctl) {
+  const raiz = el('div', 'navio'); const inicio = el('div'); const palco = el('div', 'nv-palco'); palco.hidden = true; raiz.append(inicio, palco); area.append(raiz);
+  palco.innerHTML = `<canvas class="nv-3d" role="img" aria-label="Navio de carga no mar"></canvas>
+    <div class="nv-topo"><button class="botao-icone" data-sair aria-label="Sair">‹</button><div class="nv-pil nv-hud" data-hud></div><div class="nv-pil" data-prazo hidden></div><button class="botao-icone" data-mapa aria-label="Mapa">🗺️</button><button class="botao-icone" data-pausa aria-label="Pausar">Ⅱ</button></div>
+    <div class="nv-rota nv-pil" data-rota hidden><svg class="nv-seta" viewBox="-12 -12 24 24" aria-hidden="true"><path d="M0-10L8 8 0 4-8 8Z" fill="#ffd34d"/></svg><span></span></div><canvas class="nv-mini" width="208" height="208" data-mini hidden aria-hidden="true"></canvas>
+    <div class="nv-msg" role="status" aria-live="polite"></div>
+    <div data-ctl hidden><button class="nv-leme" data-leme aria-label="Leme: arraste para os lados">${RODA}</button><div class="nv-maq" data-maq role="slider" aria-label="Máquina" aria-valuemin="-100" aria-valuemax="100" aria-valuenow="0"><span style="top:5px">FRENTE</span><hr><span style="bottom:5px">RÉ</span><i></i></div>
+      <div class="nv-bts"><button data-rapido aria-pressed="false"><b>⏩</b>2×</button><button data-cam><b>🎥</b>Câmera</button><button data-buz><b>📯</b>Buzina</button></div></div>
+    <button class="nv-grande" data-grande hidden></button><div class="nv-obra" data-obra hidden></div><div class="nv-camada" data-camada hidden></div>`;
+  const $ = (q) => palco.querySelector(q); const tela = $('.nv-3d'); const camada = $('[data-camada]'); const msgEl = $('.nv-msg'); const grande = $('[data-grande]'); const obra = $('[data-obra]'); const mini = $('[data-mini]');
+  const reduzir = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let cena = null; let som = null; let n = null; let fase = 'fora'; let ct = null; let ondas = 1; let tempoAtual = 'sol'; let horaAtual = 'manha'; let t = 0; let viagem = 0; let rodando = false; let pausado = false; let ant = 0; let geracao = 0; let fundoMini = null; let vista = {}; const cmd = { maquina: 0, leme: 0 }; const teclas = new Set();
+  let trab = null; let man = null; let rapido = false; let velObra = 1; const olhar = { giro: 0, alto: 0, dedo: null, solto: 0 }; let msgAte = 0; let msgT = ''; let avisoRaso = 0; let hudAte = 0; let chegando = false; let podeJa = false; let devagarJa = false;
+
+  // ---------- Tela inicial ----------
+  function desenharInicio() {
+    const d = dados(); const op = (nome, lista, val) => `<div class="nv-op" role="radiogroup" aria-label="${nome}">${[...lista, { id: 'sortear', nome: 'Sortear', icone: '🎲' }].map((o) => `<button role="radio" data-${nome}="${o.id}" aria-checked="${o.id === val}"><i>${o.icone}</i>${o.nome}</button>`).join('')}</div>`;
+    inicio.innerHTML = `<div class="nv-heroi">${HEROI}</div><div class="nv-fichas"><span>⚓ <b>${M.porto(d.porto).nome}</b></span><span>🚢 <b>${d.viagens}</b> ${d.viagens === 1 ? 'viagem' : 'viagens'}</span><span>⭐ <b>${d.estrelas}</b></span><span>${MOEDA} <b>${(prefs.carteira?.moedas ?? 0).toLocaleString('pt-BR')}</b></span></div><h3 class="nv-t">Hora</h3>${op('hora', M.HORAS, d.hora)}<h3 class="nv-t">Tempo</h3>${op('tempo', M.TEMPOS, d.tempo)}<button class="botao nv-ir" data-ir>⚓ Ir para o porto</button>`;
+    for (const k of ['hora', 'tempo']) for (const b of inicio.querySelectorAll(`[data-${k}]`)) b.onclick = () => { ctl.som('clique'); dados()[k] = b.dataset[k]; guardar(); desenharInicio(); };
+    inicio.querySelector('[data-ir]').onclick = () => { ctl.som('clique'); entrar(); };
+  }
+  const sortear = (lista, v) => (v === 'sortear' ? lista[Math.floor(Math.random() * lista.length)].id : v);
+  async function entrar() {
+    if (fase !== 'fora') return; voz.liberarVoz(); const g = ++geracao; fase = 'carregando'; palco.hidden = false; inicio.hidden = true; document.documentElement.classList.add('jogo-tela-cheia'); abrir('<h2>⚓ Preparando o porto…</h2><p>Enchendo o mar e acendendo o farol.</p>');
+    som ??= (await import('../navio-som.js')).criarSomDoNavio(); som.ligar();
+    try { const m3 = await import('../navio3d.js'); vista.cameras = m3.CAMERAS; await new Promise((r) => setTimeout(r, 60)); if (g !== geracao) return; cena ??= m3.criarCena(tela3, { reduzirMovimento: reduzir }); } catch { cena = null; }
+    if (g !== geracao) return;
+    if (!cena) { abrir('<h2>Não deu para abrir o 3D</h2><p>Este aparelho não conseguiu montar o cenário. Feche outros aplicativos e tente de novo.</p>', [['Voltar', sair]]); return; }
+    medir(); montarMini(); ambiente(); noPorto(); rodando = true; ant = performance.now(); requestAnimationFrame(quadro);
+  }
+  function ambiente() { const d = dados(); horaAtual = sortear(M.HORAS, d.hora); tempoAtual = sortear(M.TEMPOS, d.tempo); ondas = M.TEMPOS.find((q) => q.id === tempoAtual).onda; cena.montar({ hora: horaAtual, tempo: tempoAtual, semente: d.viagens + 1 }); }
+  function abrir(html, bts = []) { camada.innerHTML = ''; const c = el('div', 'nv-caixa', html); if (bts.length) { const l = el('div', 'linha'); bts.forEach(([tx, f], k) => { const b = el('button', k ? '' : 'p', tx); b.onclick = () => { ctl.som('clique'); f(); }; l.append(b); }); c.append(l); } camada.append(c); camada.hidden = false; return c; }
+  const fechar = () => { camada.hidden = true; camada.innerHTML = ''; };
+  // quem fala: o rádio do porto, o prático (os dois pelo rádio) ou o imediato, que está na ponte
+  function dizer(tx, seg = 5, quem = null) {
+    if (tx === msgT && performance.now() < msgAte) return; msgT = tx; msgEl.textContent = ''; if (quem) msgEl.append(el('small', '', `${quem === 'Imediato' ? '🧑‍✈️' : '📻'} ${quem}`)); msgEl.append(tx); msgEl.classList.add('ver'); msgAte = performance.now() + Math.max(seg, quem ? 2.5 + tx.length * 0.07 : 0) * 1000;
+    if (quem) { const r = quem !== 'Imediato'; if (r && prefs.som) som.radio(); voz.falar(tx, r ? 'radio' : 'bordo'); }
+  }
+  const radioDe = (id) => `Rádio ${M.porto(id).nome}`;
+
+  // ---------- No porto ----------
+  function noPorto() {
+    const d = dados(); fase = 'porto'; ct = null; trab = null; n = N.novoNavio(d.porto); cmd.maquina = cmd.leme = 0; olhar.giro = olhar.alto = 0; rapido = false; cena.porCarga(0, 1, '#fff'); cena.porGuindaste(d.porto, N.guindaste(0, 0), 0, 1, '#fff'); cena.soltarCamera(); mostrar(); contratos();
+  }
+  function contratos() {
+    const d = dados(); const P = M.porto(d.porto); const c = abrir(`<h2>📋 Contratos em ${P.nome}</h2><p>Qual carga o ${N.NAVIO.nome} vai levar?</p><div data-l></div>`, [['Sair do porto', sair]]); c.querySelector('.linha button').className = ''; som.radio(); voz.falar(`${N.NAVIO.nome}, aqui é a ${radioDe(d.porto)}. Temos três contratos. Qual carga você vai levar?`, 'radio');
+    for (const o of N.ofertas(d.porto, d.viagens)) { const e = N.empresa(o.empresa); const b = el('button', 'nv-ct', `<span class="ic" style="background:${e.cor}33">${e.icone}</span><span><b>${e.nome}</b><small>${o.caixas} caixas de ${e.carga} → ${M.porto(o.para).nome}</small><small class="d">${e.dica}</small></span><span class="pg">+${o.paga} ${MOEDA}</span>`); b.dataset.contrato = o.empresa; b.onclick = () => { ctl.som('clique'); ct = o; fechar(); trabalhar(false); }; c.querySelector('[data-l]').append(b); }
+  }
+  function trabalhar(descarga) { fase = descarga ? 'descarregar' : 'carregar'; trab = { descarga, k: descarga ? ct.caixas - 1 : 0, feitas: 0, t: 0, pousou: false }; cena.porCarga(descarga ? ct.caixas : 0, dados().viagens, N.empresa(ct.empresa).cor); cena.soltarCamera(); mostrar(); desenharObra(); dizer(descarga ? `Bem-vindo a ${M.porto(ct.para).nome}! O guindaste vai levar a carga para o galpão.` : `${N.NAVIO.nome}, contrato fechado! O guindaste vai carregar ${ct.caixas} caixas de ${N.empresa(ct.empresa).carga}.`, 4, radioDe(dados().porto)); }
+  // os botões ficam sempre os mesmos (só o texto e a barra mudam), para nenhum toque se perder
+  obra.innerHTML = `<b></b><div class="nv-barra"><i></i></div><div class="nv-vel">${[1, 2, 4].map((v) => `<button data-v="${v}">${v}×</button>`).join('')}<button data-v="0">Pular ⏭</button></div>`;
+  for (const b of obra.querySelectorAll('button')) b.onclick = () => { if (!trab) return; ctl.som('clique'); const v = Number(b.dataset.v); if (v) { velObra = v; desenharObra(); } else fimDaObra(); };
+  function desenharObra() {
+    const e = N.empresa(ct.empresa); obra.querySelector('b').textContent = `${e.icone} ${trab.descarga ? 'Descarregando' : 'Carregando'}: ${trab.feitas} de ${ct.caixas}`; obra.querySelector('i').style.width = `${(trab.feitas / ct.caixas) * 100}%`;
+    for (const b of obra.querySelectorAll('button')) b.setAttribute('aria-pressed', String(Number(b.dataset.v) === velObra));
+  }
+  function andarObra(dt) {
+    trab.t += (dt * velObra) / N.SEGUNDOS_POR_CAIXA; const g = N.guindaste(trab.k, trab.t, trab.descarga, ct.caixas); const cor = N.empresa(ct.empresa).cor; const v = dados().viagens;
+    if (trab.descarga && g.leva && !trab.pegou) { trab.pegou = true; cena.porCarga(trab.k, v, cor); som.golpe(0.25); }
+    if (g.pousou && !trab.pousou) { trab.pousou = true; trab.feitas++; if (!trab.descarga) cena.porCarga(trab.k + 1, v, cor); som.golpe(0.45); desenharObra(); }
+    cena.porGuindaste(dados().porto, g, trab.k, v, cor);
+    if (trab.t >= 1) { trab.k += trab.descarga ? -1 : 1; trab.t = 0; trab.pousou = trab.pegou = false; if (trab.feitas >= ct.caixas) fimDaObra(); }
+  }
+  function fimDaObra() {
+    const cor = N.empresa(ct.empresa).cor; const desc = trab.descarga; trab = null; cena.porCarga(desc ? 0 : ct.caixas, dados().viagens, cor); cena.porGuindaste(dados().porto, N.guindaste(0, 0), 0, 1, cor); som.golpe(0.6);
+    if (desc) return entregar(); fase = 'pronto'; mostrar(); grande.textContent = '⚓ Zarpar!'; grande.disabled = false; grande.hidden = false; dizer(`${N.NAVIO.nome}, tudo a bordo! Pode zarpar para ${M.porto(ct.para).nome}. Boa viagem!`, 8, radioDe(ct.de));
+  }
+  function zarpar() { const P = M.porto(ct.de); som.buzina(); fase = 'saindo'; n.peso = N.pesoDaCarga(ct, ct.caixas); man = { de: { x: n.x, z: n.z, rumo: n.rumo }, para: N.saida(P), t: 0, dura: 7 }; viagem = 0; chegando = podeJa = devagarJa = false; mostrar(); cena.soltarCamera(); dizer('Aqui é o prático. O rebocador está afastando o navio do cais.', 6, 'Prático'); }
+  function atracar() { const P = M.porto(ct.para); som.buzina(); fase = 'chegando'; const v = M.vaga(P, N.NAVIO.boca); man = { de: { x: n.x, z: n.z, rumo: n.rumo }, para: v, t: 0, dura: 6 + Math.hypot(v.x - n.x, v.z - n.z) / 14 }; mostrar(); dizer('Pode deixar comigo, capitão. Vou encostar o navio no cais.', 5, 'Prático'); }
+  function entregar() {
+    const d = dados(); const p = N.pagamento(ct, { batidas: n.batidas, tempo: viagem }); d.viagens++; d.estrelas += p.estrelas; d.caixas += ct.caixas; prefs.carteira = { ...prefs.carteira, moedas: (prefs.carteira?.moedas ?? 0) + p.moedas }; guardar(); fase = 'entregue'; mostrar(); ctl.som('vitoria'); voz.falar(p.estrelas === 3 ? `Entrega perfeita! Você ganhou ${p.moedas} moedas. Parabéns, capitão!` : `Entrega feita! Você ganhou ${p.moedas} moedas.`, 'radio');
+    const e = N.empresa(ct.empresa); abrir(`<h2>📦 Entrega feita!</h2><div class="nv-est">${[1, 2, 3].map((k) => (k <= p.estrelas ? '⭐' : '<span>⭐</span>')).join('')}</div><div class="nv-ganho">+${p.moedas} ${MOEDA}</div><ul class="nv-lista"><li>${e.icone} ${ct.caixas} caixas de ${e.carga} para ${e.nome}</li><li>⏱️ Viagem de ${fmtT(viagem)}${p.atrasou ? ' (passou do prazo)' : ct.prazo ? ' (dentro do prazo)' : ''}</li><li>${n.batidas ? `🩹 ${n.batidas} ${n.batidas === 1 ? 'batida' : 'batidas'}: chegou ${Math.round(p.firme * 100)}% da carga` : '✨ Carga perfeita, sem nenhuma batida'}</li></ul>`, [['Próximo contrato', () => { fechar(); ambiente(); noPorto(); }], ['Sair', sair]]);
+  }
+
+  // ---------- O que aparece em cada momento ----------
+  function mostrar() { const mar = fase === 'mar'; $('[data-ctl]').hidden = !mar; $('[data-rota]').hidden = !mar; mini.hidden = !mar; $('[data-mapa]').hidden = !mar; $('[data-prazo]').hidden = !(mar && ct?.prazo); obra.hidden = !(fase === 'carregar' || fase === 'descarregar'); if (fase !== 'pronto') grande.hidden = true; if (!mar) { rapido = false; $('[data-rapido]').setAttribute('aria-pressed', 'false'); } hud(); desenharCmd(); }
+  function hud() { const d = dados(); const card = ['N', 'NE', 'L', 'SE', 'S', 'SO', 'O', 'NO'][Math.round(N.graus(n) / 45) % 8]; $('[data-hud]').textContent = fase === 'mar' || fase === 'saindo' || fase === 'chegando' ? `🧭 ${card}  ⚡ ${Math.round(N.nos(n))} nós  📦 ${ct.caixas}${n.batidas ? `  🩹 ${n.batidas}` : ''}` : `⚓ ${M.porto(d.porto).nome}`; }
+  function desenharCmd() { $('[data-roda]').setAttribute('transform', `rotate(${(cmd.leme * 130).toFixed(1)})`); $('[data-maq] i').style.top = `${cmd.maquina >= 0 ? 71.4 - cmd.maquina * 63 : 71.4 - cmd.maquina * 21}%`; $('[data-maq]').setAttribute('aria-valuenow', String(Math.round(cmd.maquina * 100))); }
+  function montarMini() {
+    if (fundoMini) return; const { x0, x1, z0, z1 } = M.MAPA; const e = 0.12; const w = Math.round((x1 - x0) * e); const h = Math.round((z1 - z0) * e); fundoMini = document.createElement('canvas'); fundoMini.width = w; fundoMini.height = h; const x = fundoMini.getContext('2d'); const im = x.createImageData(w, h);
+    for (let j = 0; j < h; j++) for (let i = 0; i < w; i++) { const a = M.altura(x0 + i / e, z0 + j / e); const c = a < -18 ? [31, 109, 140] : a < 0 ? [74, 158, 176] : a < 3.6 ? [236, 217, 165] : a < 120 ? [126, 176, 98] : a < 430 ? [140, 130, 108] : [238, 242, 246]; im.data.set([...c, 255], (j * w + i) * 4); } x.putImageData(im, 0, 0);
+    fundoMini.e = e;
+  }
+  const noMapa = (x, z) => [(x - M.MAPA.x0) * fundoMini.e, (z - M.MAPA.z0) * fundoMini.e];
+  function desenharMini() {
+    const c = mini.getContext('2d'); const k = 0.62; c.setTransform(1, 0, 0, 1, 0, 0); c.fillStyle = '#1f6d8c'; c.fillRect(0, 0, 208, 208); c.translate(104, 104); c.scale(k, k); c.rotate(-n.rumo); const [mx, my] = noMapa(n.x, n.z); c.translate(-mx, -my); c.drawImage(fundoMini, 0, 0);
+    const [dx, dy] = noMapa(M.porto(ct.para).x, M.porto(ct.para).z); c.strokeStyle = '#ffd34d'; c.lineWidth = 4; c.setLineDash([12, 9]); c.beginPath(); c.moveTo(mx, my); c.lineTo(dx, dy); c.stroke(); c.setLineDash([]); c.fillStyle = '#e8453c'; c.beginPath(); c.arc(dx, dy, 10, 0, 7); c.fill();
+    c.setTransform(1, 0, 0, 1, 104, 104); c.fillStyle = '#fff'; c.strokeStyle = '#16324a'; c.lineWidth = 3; c.beginPath(); c.moveTo(0, -17); c.quadraticCurveTo(11, -2, 8, 15); c.lineTo(-8, 15); c.quadraticCurveTo(-11, -2, 0, -17); c.fill(); c.stroke(); c.rotate(-n.rumo); c.fillStyle = '#ff5a4a'; c.font = '800 22px sans-serif'; c.textAlign = 'center'; c.translate(0, -84); c.rotate(n.rumo); c.strokeStyle = '#fff'; c.lineWidth = 5; c.strokeText('N', 0, 8); c.fillText('N', 0, 8);
+  }
+  function mapa() {
+    if (fase !== 'mar') return; pausado = true; const c = abrir('<h2>🗺️ Mapa</h2>', [['Continuar', continuar]]); const m = el('canvas', 'nv-carta'); m.width = fundoMini.width; m.height = fundoMini.height; const x = m.getContext('2d'); x.drawImage(fundoMini, 0, 0); const a = noMapa(n.x, n.z); const b = noMapa(M.porto(ct.para).x, M.porto(ct.para).z); x.strokeStyle = '#ffd34d'; x.lineWidth = 5; x.setLineDash([14, 10]); x.beginPath(); x.moveTo(...a); x.lineTo(...b); x.stroke(); x.setLineDash([]); x.textAlign = 'center'; x.font = '800 30px sans-serif'; x.lineWidth = 6; x.strokeStyle = '#16405c'; x.fillStyle = '#fff';
+    for (const i of M.ILHAS) { const [px, py] = noMapa(i.x, i.id === 'pedras' ? i.z - i.raio - 90 : i.z + i.raio + 190); x.strokeText(i.nome, px, py); x.fillText(i.nome, px, py); } for (const p of M.PORTOS) { const [px, py] = noMapa(p.x, p.z); x.fillStyle = '#e8453c'; x.beginPath(); x.arc(px, py, 11, 0, 7); x.fill(); x.fillStyle = '#fff'; x.strokeText(`⚓ ${p.nome}`, px, py - 22); x.fillText(`⚓ ${p.nome}`, px, py - 22); }
+    x.translate(...a); x.rotate(n.rumo); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(0, -20); x.lineTo(10, 14); x.lineTo(-10, 14); x.closePath(); x.lineWidth = 4; x.stroke(); x.fill(); c.querySelector('h2').after(m);
+  }
+  function pausar() { if (pausado || !['carregar', 'descarregar', 'pronto', 'saindo', 'mar', 'chegando'].includes(fase)) return; pausado = true; voz.calar(); cartaoPausa(); }
+  function cartaoPausa() { abrir('<h2>⏸️ Pausado</h2><p>O navio espera por você.</p>', [['Continuar', continuar], ...(voz.temVoz() ? [[`🗣️ Voz: ${voz.vozLigada() ? 'ligada' : 'desligada'}`, () => { voz.trocarVoz(); cartaoPausa(); }]] : []), ['Sair do jogo', sair]]); }
+  function continuar() { pausado = false; fechar(); ant = performance.now(); }
+  function sair() {
+    geracao++; rodando = false; fase = 'fora'; pausado = false; voz.calar(); fechar(); som?.desligar(); cena?.destruir(); cena = null; palco.hidden = true; inicio.hidden = false; document.documentElement.classList.remove('jogo-tela-cheia'); desenharInicio();
+    trocarTela();
+  }
+  // o canvas perde o 3D ao sair; um novo entra no lugar para a próxima vez
+  let tela3 = tela; function trocarTela() { const c = tela3.cloneNode(false); tela3.replaceWith(c); tela3 = c; ligarOlhar(c); }
+
+  // ---------- A viagem ----------
+  function navegar(dt) {
+    const tec = (a, b) => (teclas.has(a) || teclas.has(b)); if (tec('ArrowLeft', 'a')) cmd.leme = Math.max(-1, cmd.leme - dt * 1.6); else if (tec('ArrowRight', 'd')) cmd.leme = Math.min(1, cmd.leme + dt * 1.6); else if (!leme.dedo) cmd.leme *= Math.exp(-dt * 1.5); if (tec('ArrowUp', 'w')) cmd.maquina = Math.min(1, cmd.maquina + dt * 0.7); if (tec('ArrowDown', 's')) cmd.maquina = Math.max(-1, cmd.maquina - dt * 0.7); if (Math.abs(cmd.leme) < 0.004) cmd.leme = 0;
+    for (const e of N.passo(n, cmd, dt, ondas, t)) if (e.tipo === 'batida') { som.golpe(1); if (!reduzir) palco.animate([{ transform: 'translate(0,0)' }, { transform: 'translate(-6px,3px)' }, { transform: 'translate(5px,-3px)' }, { transform: 'translate(0,0)' }], 320); try { navigator.vibrate?.(80); } catch { /* sem vibração */ } dizer('Opa, encostou! Dê ré e vire o leme para sair.', 5, 'Imediato'); }
+    viagem += dt; avisoRaso -= dt; const s = Math.sin(n.rumo); const c = Math.cos(n.rumo); const f = 55 + Math.abs(n.vel) * 9; if (avisoRaso < 0 && n.vel > 3 && (M.altura(n.x + s * f, n.z - c * f) > -5 || M.dentroDoMuro(n.x + s * f, n.z - c * f) > 0) && n.descanso === 0) { avisoRaso = 9; dizer('Atenção, água rasa ou muro à frente! Vire o leme ou diminua a máquina.', 3.5, 'Imediato'); }
+    const p = N.podeAtracar(n, ct.para); const r = N.ateOPorto(n, ct.para);
+    if (r.dist < 650 && !chegando) { chegando = true; if (rapido) trocarRapido(); dizer(`${N.NAVIO.nome}, aqui é ${M.porto(ct.para).nome}. Diminua a máquina, passe entre as boias e venha até o cais.`, 7, radioDe(ct.para)); }
+    if (p.ok && !podeJa) { podeJa = true; dizer('Velocidade boa! Toque em atracar.', 4, 'Imediato'); } else if (p.perto && !p.ok && !devagarJa) { devagarJa = true; dizer('Capitão, mais devagar para atracar.', 4, 'Imediato'); }
+    grande.hidden = !p.perto; grande.disabled = !p.ok; grande.textContent = p.ok ? '⚓ Atracar' : 'Mais devagar para atracar';
+  }
+  function trocarRapido() { rapido = !rapido; $('[data-rapido]').setAttribute('aria-pressed', String(rapido)); }
+  function trocarCamera() { const d = dados(); const L = vista.cameras; const k = (L.findIndex((q) => q.id === d.camera) + 1) % L.length; d.camera = L[k].id; guardar(); olhar.giro = olhar.alto = 0; dizer(`${L[k].icone} ${L[k].nome}`, 1.6); }
+  function avancar(dt) {
+    if (fase === 'mar') navegar(dt);
+    else {
+      if (man && (fase === 'saindo' || fase === 'chegando')) { man.t += dt / man.dura; N.manobra(n, man.de, man.para, Math.min(1, man.t)); if (man.t >= 1) { const era = fase; man = null; if (era === 'saindo') { fase = 'mar'; mostrar(); dizer(`O navio é seu, capitão! Empurre a máquina para cima e siga a seta até ${M.porto(ct.para).nome}.${ondas > 1.8 ? ' Cuidado com as ondas grandes!' : ''}`, 9, 'Imediato'); } else { dados().porto = ct.para; guardar(); trabalhar(true); } } }
+      else if (trab) andarObra(dt); N.balancar(n, dt, ondas, t);
+    }
+    t += dt;
+  }
+  function quadro(agora) {
+    if (!rodando) return; requestAnimationFrame(quadro); const real = Math.min(0.25, (agora - ant) / 1000); ant = agora; const vezes = pausado ? 0 : fase === 'mar' && rapido ? 2 : 1;
+    let resto = Math.min(real, 0.12) * vezes; while (resto > 1e-6) { const p = Math.min(resto, 1 / 30); avancar(p); resto -= p; if (!rodando) return; }
+    if (!olhar.dedo && (olhar.solto += real) > 3.5) { const k = Math.exp(-real * 1.8); olhar.giro *= k; olhar.alto *= k; }
+    const cais = ['porto', 'carregar', 'descarregar', 'pronto', 'entregue'].includes(fase); const d = dados();
+    const v = cena.quadro(n, pausado ? 0 : real * Math.max(1, vezes), { t, camera: fase === 'saindo' || fase === 'chegando' ? 'perto' : d.camera, porto: cais ? d.porto : null, giroPorto: Math.sin(t * 0.05) * 0.25, giro: olhar.giro, alto: olhar.alto }); if (v.evento === 'trovao') som.trovao();
+    if (fase === 'mar') { const r = N.ateOPorto(n, ct.para); $('.nv-seta').style.transform = `rotate(${(r.dir - v.rumoCamera).toFixed(1)}deg)`; if (agora > hudAte) { $('[data-rota] span').textContent = `${M.porto(ct.para).nome} · ${r.dist > 950 ? `${(r.dist / 1000).toFixed(1).replace('.', ',')} km` : `${Math.round(r.dist / 10) * 10} m`}`; if (ct.prazo) { const f = ct.prazo - viagem; const q = $('[data-prazo]'); q.textContent = f > 0 ? `⏱️ ${fmtT(f)}` : '⏱️ atrasou'; q.style.background = f < 60 ? '#a8322bcc' : ''; } desenharMini(); } desenharCmd(); }
+    if (agora > hudAte) { hudAte = agora + 160; hud(); som.atualizar({ maquina: fase === 'mar' ? cmd.maquina : man ? 0.3 : 0.05, vel: n.vel, onda: ondas * (cais ? 0.4 : 1), chuva: tempoAtual === 'tempestade' ? 1 : tempoAtual === 'chuva' ? 0.6 : 0, guindaste: trab && trab.t < 0.86 ? (trab.t > 0.36 && trab.t < 0.62 ? 0.6 : 1) : 0, mudo: pausado || !prefs.som }); }
+    if (agora > msgAte) msgEl.classList.remove('ver');
+  }
+
+  // ---------- Dedos e teclado ----------
+  const leme = { dedo: null }; const maq = { dedo: null };
+  const arrastar = (alvo, est, mover, soltar) => { alvo.addEventListener('pointerdown', (e) => { e.preventDefault(); est.dedo = { id: e.pointerId, x: e.clientX, y: e.clientY }; try { alvo.setPointerCapture(e.pointerId); } catch { /* evento de teste */ } est.ini?.(e); mover(e); }); alvo.addEventListener('pointermove', (e) => { if (est.dedo?.id === e.pointerId) mover(e); }); for (const f of ['pointerup', 'pointercancel']) alvo.addEventListener(f, (e) => { if (est.dedo?.id === e.pointerId) { est.dedo = null; soltar?.(); } }); };
+  const bLeme = $('[data-leme]'); leme.ini = () => { leme.de = cmd.leme; }; arrastar(bLeme, leme, (e) => { cmd.leme = Math.max(-1, Math.min(1, leme.de + (e.clientX - leme.dedo.x) / 75)); });
+  const bMaq = $('[data-maq]'); arrastar(bMaq, maq, (e) => { const r = bMaq.getBoundingClientRect(); const y = ((e.clientY - r.top) / r.height) * 100; let v = y < 71.4 ? (71.4 - y) / 63 : (71.4 - y) / 21; if (Math.abs(v) < 0.09) v = 0; cmd.maquina = Math.max(-1, Math.min(1, v)); desenharCmd(); });
+  function ligarOlhar(c) { arrastar(c, olhar, (e) => { olhar.giro = Math.max(-3.1, Math.min(3.1, olhar.giro - (e.clientX - olhar.dedo.x) * 0.006)); olhar.alto = Math.max(-0.2, Math.min(1, olhar.alto + (e.clientY - olhar.dedo.y) * 0.004)); olhar.dedo.x = e.clientX; olhar.dedo.y = e.clientY; }, () => { olhar.solto = 0; }); }
+  ligarOlhar(tela);
+  $('[data-sair]').onclick = () => { if (fase === 'porto' || fase === 'entregue' || fase === 'carregando') sair(); else pausar(); }; $('[data-pausa]').onclick = pausar; $('[data-mapa]').onclick = mapa; mini.onclick = mapa; $('[data-cam]').onclick = trocarCamera; $('[data-rapido]').onclick = () => { ctl.som('clique'); trocarRapido(); }; $('[data-buz]').onclick = () => som.buzina(); grande.onclick = () => { if (fase === 'pronto') zarpar(); else if (fase === 'mar' && N.podeAtracar(n, ct.para).ok) atracar(); };
+  const tecla = (e) => { if (fase === 'fora' || pausado) return; const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; if (e.type === 'keydown') { if (/^Arrow/.test(k)) e.preventDefault(); teclas.add(k); if (!e.repeat && fase === 'mar') { if (k === 'c') trocarCamera(); if (k === 'b') som.buzina(); } if (k === 'Escape') pausar(); } else teclas.delete(k); };
+  const some = () => { if (document.hidden) { teclas.clear(); pausar(); } }; const medir = () => { if (cena && !palco.hidden) cena.redimensionar(palco.clientWidth, palco.clientHeight, devicePixelRatio); };
+  document.addEventListener('keydown', tecla); document.addEventListener('keyup', tecla); document.addEventListener('visibilitychange', some); const obs = new ResizeObserver(medir); obs.observe(palco);
+  desenharInicio();
+  if (location.search.includes('demo')) window.navioDemo = { estado: () => ({ fase, n: { ...n }, ct, viagem, info: cena?.info(), rota: ct && n ? N.ateOPorto(n, ct.para) : null, cmd: { ...cmd } }), comando: (c) => Object.assign(cmd, c), mover: (o) => Object.assign(n, o), olhar: (o) => Object.assign(olhar, o, { solto: -99 }), adiantar(s) { for (let k = 0; k < s * 30; k++) avancar(1 / 30); } };
+  // ao sair do jogo pelo app, solta o 3D, os sons e os ouvintes
+  const vigia = setInterval(() => {
+    if (raiz.isConnected) return; clearInterval(vigia); voz.calar(); geracao++; rodando = false; document.removeEventListener('keydown', tecla); document.removeEventListener('keyup', tecla); document.removeEventListener('visibilitychange', some); obs.disconnect(); som?.desligar(); cena?.destruir(); cena = null; if (!document.querySelector('.tela-cheia, .nv-palco:not([hidden])')) document.documentElement.classList.remove('jogo-tela-cheia');
+  }, 1000);
+  return { reiniciar() { Object.assign(dados(), { hora: 'sortear', tempo: 'sortear' }); guardar(); desenharInicio(); entrar(); } };
+}
