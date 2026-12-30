@@ -1,5 +1,6 @@
 // Regras do Rota dos Portos: como o navio anda, os contratos das empresas, a carga e o pagamento.
 import * as M from './navio-mundo.js';
+import { normalizar as normalizarPesca, mesclar as mesclarPesca } from './pesca.js';
 
 const limitar = (v, a, b) => (v < a ? a : v > b ? b : v);
 export const NOS = 1.35; // nós mostrados na tela por metro por segundo
@@ -29,11 +30,11 @@ export function normalizarDados(d) {
   const id = (lista, v, padrao) => (lista.some((o) => o.id === v) ? v : padrao);
   const so = (lista, v) => lista.map((o) => o.id).filter((o) => Array.isArray(v) && v.includes(o)); const navios = so(NAVIOS, [...(Array.isArray(x.navios) ? x.navios : []), 'gaivota']);
   return { porto: id(M.PORTOS, x.porto, 'azul'), viagens: inteiro(x.viagens), estrelas: inteiro(x.estrelas), caixas: inteiro(x.caixas), hora: x.hora === 'sortear' ? 'sortear' : id(M.HORAS, x.hora, 'manha'), tempo: x.tempo === 'sortear' ? 'sortear' : id(M.TEMPOS, x.tempo, 'sol'), camera: typeof x.camera === 'string' ? x.camera : 'perto',
-    navio: navios.includes(x.navio) ? x.navio : 'gaivota', navios, feitas: so(CONQUISTAS, x.feitas), portos: so(M.PORTOS, x.portos), perfeitas: inteiro(x.perfeitas), noite: inteiro(x.noite), pesca: Object.fromEntries(['temporadas', 'caranguejos', 'estrelas', 'recorde', 'metas'].map((k) => [k, inteiro(x.pesca?.[k])])) };
+    navio: navios.includes(x.navio) ? x.navio : 'gaivota', navios, feitas: so(CONQUISTAS, x.feitas), portos: so(M.PORTOS, x.portos), perfeitas: inteiro(x.perfeitas), noite: inteiro(x.noite), pesca: normalizarPesca(x.pesca) };
 }
 export function mesclarDados(a, b) {
   const x = normalizarDados(a); const y = normalizarDados(b);
-  return { ...x, viagens: Math.max(x.viagens, y.viagens), estrelas: Math.max(x.estrelas, y.estrelas), caixas: Math.max(x.caixas, y.caixas), perfeitas: Math.max(x.perfeitas, y.perfeitas), noite: Math.max(x.noite, y.noite), pesca: Object.fromEntries(Object.keys(x.pesca).map((k) => [k, Math.max(x.pesca[k], y.pesca[k])])), ...Object.fromEntries(['navios', 'feitas', 'portos'].map((k) => [k, [...new Set([...x[k], ...y[k]])]])) };
+  return { ...x, viagens: Math.max(x.viagens, y.viagens), estrelas: Math.max(x.estrelas, y.estrelas), caixas: Math.max(x.caixas, y.caixas), perfeitas: Math.max(x.perfeitas, y.perfeitas), noite: Math.max(x.noite, y.noite), pesca: mesclarPesca(x.pesca, y.pesca), ...Object.fromEntries(['navios', 'feitas', 'portos'].map((k) => [k, [...new Set([...x[k], ...y[k]])]])) };
 }
 
 // Três ofertas por vez; mudam a cada viagem e são sempre as mesmas para a mesma viagem.

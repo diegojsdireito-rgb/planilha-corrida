@@ -6,7 +6,7 @@ import { juntar, M, FORMAS, texLuz } from './voo3d-pecas.js';
 import * as mundo from './navio-mundo.js';
 import { NAVIO } from './navio.js';
 import { casco, nomear, tinta } from './navio3d-pecas.js';
-import { GELO, COVOS, LOTACAO } from './pesca.js';
+import { GELO, COVOS as BASE, MAIS_COVOS, LOTACAO } from './pesca.js';
 
 const { caixa, cilindro, cilindro6, esfera } = FORMAS; const R90 = Math.PI / 2; const V3 = THREE.Vector3;
 const suave = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -14,10 +14,10 @@ const CONVES = 4.45; // altura do convés
 const RAMPA = { x: 4.3, y: 6.5, z: 1.5 }; // onde o covo fica antes de cair (a boreste)
 const MESA = { x: -0.9, y: 7.2, z: 1.5 };
 // lugares dos covos no convés, de cima da pilha para baixo (o último a ser guardado é o primeiro a sair)
-const PILHA = []; for (let y = 0; y < 2; y++) for (let z = 0; z < 3; z++) for (let x = 0; x < 2; x++) PILHA.push([-2.5 + x * 3.1, CONVES + 0.75 + y * 1.35, 8 + z * 3.1]);
+const COVOS = BASE + MAIS_COVOS; const PILHA = []; for (let y = 0; y < 3; y++) for (let z = 0; z < 3; z++) for (let x = 0; x < 2; x++) PILHA.push([-2.5 + x * 3.1, CONVES + 0.75 + y * 1.35, 8 + z * 3.1]);
 
-export function criarPesqueiro(u) {
-  const C = NAVIO.cores; const g = new THREE.Group(); const L2 = NAVIO.comprimento / 2;
+export function criarPesqueiro(u, C = NAVIO.cores, nome = NAVIO.nome) {
+  const g = new THREE.Group(); const L2 = NAVIO.comprimento / 2;
   const cx = (x, y, z, sx, sy, sz, cor, rx = 0, ry = 0, rz = 0) => ({ geo: caixa, matriz: M(x, y, z, rx, ry, rz, sx, sy, sz), cor });
   const tb = (x, y, z, r, h, cor, rx = 0, rz = 0, geo = cilindro6) => ({ geo, matriz: M(x, y, z, rx, 0, rz, r, h, r), cor });
   const p = casco({ ...C, conves: '#8a7a66' });
@@ -40,7 +40,7 @@ export function criarPesqueiro(u) {
   for (let q = -2; q <= 2; q++) { J(q * 1.34, 10.3, Z - 3.13, 1.16, 1.15, 0.08); J(q * 1.34, 10.3, Z + 3.73, 1.16, 1, 0.08); } for (const s of [-1, 1]) { for (let q = 0; q < 4; q++) J(s * 3.52, 10.3, Z - 2.1 + q * 1.6, 0.08, 1.15, 1.35); for (let q = 0; q < 4; q++) J(s * 4.03, 7, Z - 3.3 + q * 2.1, 0.06, 0.8, 0.8); }
   const janelas = new THREE.Mesh(juntar(jan), naturalizar(pbr('#16283a', { roughness: 0.12, metalness: 0.3 }), u, 'vidro-navio', { espelha: true })); g.add(janelas);
   const radar = new THREE.Mesh(juntar([cx(0, 0, 0, 2.6, 0.3, 0.3, '#fbf9f3'), tb(0, -0.4, 0, 0.16, 0.7, '#4a5560')]), corpo.material); radar.position.set(0, 12.8, Z - 0.8); g.add(radar);
-  nomear(g, -9, 3); g.traverse((o) => { if (o.isMesh) { o.castShadow = !o.material.transparent; o.receiveShadow = true; } }); g.rotation.order = 'YXZ';
+  nomear(g, -9, 3, nome); g.traverse((o) => { if (o.isMesh) { o.castShadow = !o.material.transparent; o.receiveShadow = true; } }); g.rotation.order = 'YXZ';
   g.userData = { radar, janelas, casa: Z, luzes: [['#ff3b3b', -4.4, 11.4, Z - 2], ['#34d058', 4.4, 11.4, Z - 2], ['#fff6da', 0, 18.8, Z + 1.4], ['#ffe9b8', -2.8, 16, Z + 1.6], ['#ffe9b8', 2.8, 16, Z + 1.6], ['#ffe2a0', 0, 9.6, L2 - 0.6]], ponte: [0, 10.9, Z - 3.4], proa: [0, 9.6, 5 - L2], chamine: [2.5, 15.2, Z + 4.4] };
   return g;
 }
@@ -73,6 +73,9 @@ export function criarPesca3d(guardar, u) {
   const piscas = inst(new THREE.PlaneGeometry(4, 4), guardar(new THREE.MeshBasicMaterial({ map: texLuz(), color: '#ffcf6a', transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })), COVOS, false); piscas.renderOrder = 5;
   const cabo = new THREE.Mesh(guardar(new THREE.CylinderGeometry(0.06, 0.06, 1, 5)), guardar(new THREE.MeshStandardMaterial({ color: '#2d3a42', roughness: 0.9 }))); cabo.visible = false; cabo.frustumCulled = false; grupo.add(cabo);
 
+  // O Vento Sul, o barco rival: igual ao nosso, mas azul, com os próprios covos no convés.
+  const rival = criarPesqueiro(u, { casco: '#1f5f9e', fundo: '#26333f', chamine: '#fbf9f3', faixa: '#fff' }, 'Vento Sul'); grupo.add(rival); const covosR = new THREE.InstancedMesh(covos.geometry, ferro, 8); for (let i = 0; i < 8; i++) covosR.setMatrixAt(i, M(...PILHA[i])); covosR.castShadow = true; rival.add(covosR); const luzR = new THREE.Sprite(guardar(new THREE.SpriteMaterial({ map: texLuz(), color: '#fff0c8', transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }))); luzR.position.set(0, 18.8, -8); luzR.scale.setScalar(5); rival.add(luzR); let rumoR = null;
+
   // Gelo: placas achatadas de borda quebrada e alguns blocos altos.
   const r = mundo.semente(404); const gelo = guardar(naturalizar(pbr('#ffffff', { vertexColors: true, roughness: 0.5, flatShading: true }), u, 'gelo', { cor: '{ vec4 a = texture2D(uRuido, vMundo.xz * 0.05 + vMundo.y * 0.07); diffuseColor.rgb *= 0.86 + 0.22 * a.r; diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.22, 0.56, 0.66), smoothstep(0.7, -0.6, vMundo.y) * 0.75); }' }));
   const placa = (lados, alto) => { const p = []; const c = []; const raio = Array.from({ length: lados }, () => 0.78 + r() * 0.26); const ang = (k) => (k / lados) * 6.283; const P = (k, y, f) => [Math.cos(ang(k)) * raio[k % lados] * f, y, Math.sin(ang(k)) * raio[k % lados] * f]; for (let k = 0; k < lados; k++) { p.push(0, alto * 1.06, 0, ...P(k + 1, alto, 0.93), ...P(k, alto, 0.93)); p.push(...P(k, alto, 0.93), ...P(k + 1, alto, 0.93), ...P(k + 1, -0.35, 1.04), ...P(k, alto, 0.93), ...P(k + 1, -0.35, 1.04), ...P(k, -0.35, 1.04)); for (let i = 0; i < 3; i++) c.push(1, 1, 1); for (let i = 0; i < 6; i++) c.push(0.78, 0.9, 0.96); } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3)); g.computeVertexNormals(); return g; };
@@ -86,7 +89,7 @@ export function criarPesca3d(guardar, u) {
   function montar(tempo, luz) { forcaNeve = { sol: 0.22, nuvens: 0.45, chuva: 0.75, tempestade: 1 }[tempo] ?? 0.2; matNeve.color.setScalar(Math.min(1, 0.25 + luz)); noiteB = luz < 0.3 ? 1 : 0; }
   // op: { abordo, boias: [{x, z}], cena: null | { tipo: 'lancar' | 'puxar', t, q, cor } }
   function quadro(n, navio, dt, { tempo, forca, frio, olho, op, soltar, dentro }) {
-    const P = op ?? { abordo: COVOS, boias: [], cena: null }; const a = P.cena; const naPilha = P.abordo; let k = 0; const mat = navio.matrixWorld; const local = (x, y, z, rz = 0, ry = 0) => { m4.compose(v0.set(x, y, z), q0.setFromEuler(e0.set(0, ry, rz)), um).premultiply(mat); covos.setMatrixAt(k, m4); redes.setMatrixAt(k++, m4); };
+    const P = op ?? { abordo: BASE, boias: [], cena: null }; const a = P.cena; const naPilha = P.abordo; let k = 0; const mat = navio.matrixWorld; const local = (x, y, z, rz = 0, ry = 0) => { m4.compose(v0.set(x, y, z), q0.setFromEuler(e0.set(0, ry, rz)), um).premultiply(mat); covos.setMatrixAt(k, m4); redes.setMatrixAt(k++, m4); };
     for (let i = 0; i < Math.min(naPilha, COVOS); i++) local(...PILHA[i]);
     bichos.count = 0; cabo.visible = false;
     if (a) {
@@ -101,6 +104,8 @@ export function criarPesca3d(guardar, u) {
     function respingo(x, z, q, f, y = 0) { for (let i = 0; i < q; i++) { const p = navio.localToWorld(v0.set(x + (Math.random() - 0.5) * 2.4, Math.max(0.4, y - 0.6), z + (Math.random() - 0.5) * 2.4)); soltar({ x: p.x, y: p.y, z: p.z, vx: (Math.random() - 0.5) * 7 * f, vz: (Math.random() - 0.5) * 7 * f, vy: (3 + Math.random() * 6) * f, g: 9, r0: 0.4, r1: 1.5 * f, vida: 0.9 + Math.random() * 0.5 }); } }
     covos.count = redes.count = k; covos.instanceMatrix.needsUpdate = redes.instanceMatrix.needsUpdate = true;
     boias.count = P.boias.length; piscas.count = noiteB ? P.boias.length : 0; P.boias.forEach((b, i) => { const y = mundo.alturaDaOnda(b.x, b.z, tempo, mundo.abrigo(b.x, b.z) * forca); por(boias, i, b.x, y, b.z, Math.sin(tempo * 1.1 + i) * 0.13, i, Math.cos(tempo * 0.9 + i) * 0.13, v1.set(1.25, 1.25, 1.25)); if (noiteB) { const s = 0.4 + 0.6 * Math.max(0, Math.sin(tempo * 3 + i)); piscas.setMatrixAt(i, m4.compose(v0.set(b.x, y + 5, b.z), q0.setFromAxisAngle(v1.set(0, 1, 0), Math.atan2(olho.x - b.x, olho.z - b.z)), v1.set(s, s, s))); } }); boias.instanceMatrix.needsUpdate = piscas.instanceMatrix.needsUpdate = true;
+    const R = P.rival; rival.visible = !!R && !R.noPorto && Math.hypot(R.x - olho.x, R.z - olho.z) < 4200; luzR.visible = noiteB > 0;
+    if (rival.visible) { const f = forca * mundo.abrigo(R.x, R.z); const d = rumoR === null ? 0 : Math.atan2(Math.sin(R.rumo - rumoR), Math.cos(R.rumo - rumoR)); rumoR = rumoR === null ? R.rumo : rumoR + d * Math.min(1, dt * 1.5); rival.position.set(R.x, mundo.alturaDaOnda(R.x, R.z, tempo, f) * 0.5, R.z); rival.rotation.set(Math.sin(tempo * 0.8) * 0.02 * (1 + f), -rumoR, Math.sin(tempo * 0.63 + 1) * 0.03 * (1 + f)); rival.userData.radar.rotation.y = tempo * 1.6; rival.userData.janelas.material.emissive.set(noiteB ? '#ffc56a' : '#000'); }
     const perto = frio > 0 || n.z < -2600; for (const f of formas) { f.im.count = 0; if (perto) for (const g of f.lista) { const d = Math.hypot(g.x - olho.x, g.z - olho.z); if (d > (g.grande ? 5000 : 1900)) continue; const y = d < 700 ? mundo.alturaDaOnda(g.x, g.z, tempo, forca * 0.75) * 0.6 : 0; const s = g.grande ? v1.set(g.r, g.r * (0.75 + g.tom * 0.5), g.r * 0.85) : v1.set(g.r, 2.2 + g.r * 0.35, g.r); por(f.im, f.im.count++, g.x, g.grande ? y * 0.3 - 1 : y, g.z, Math.sin(tempo * 0.6 + g.giro) * 0.03, g.giro + tempo * 0.004, Math.cos(tempo * 0.5 + g.giro) * 0.03, s); } f.im.instanceMatrix.needsUpdate = true; }
     neve.visible = frio > 0.15 && !dentro; if (neve.visible) { cai += dt; const q = Math.floor(N * forcaNeve * frio); gn.setDrawRange(0, q); for (let i = 0; i < q; i++) { pos[i * 3] = olho.x + w(base[i * 3] + cai * (3 + forcaNeve * 9) + Math.sin(cai + i) * 0.8 - olho.x); pos[i * 3 + 1] = olho.y + w(base[i * 3 + 1] - cai * (4 + (i % 7) * 0.4) - olho.y); pos[i * 3 + 2] = olho.z + w(base[i * 3 + 2] + Math.cos(cai * 0.8 + i) * 0.8 - olho.z); } gn.attributes.position.needsUpdate = true; }
   }

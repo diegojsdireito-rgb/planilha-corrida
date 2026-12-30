@@ -82,3 +82,6 @@
 @media (max-width: 520px) { .na-pesca .nv-msg { top: calc(var(--c) + 202px); } .na-pesca .nv-grande { font-size: 19px; padding: 12px 22px; bottom: calc(var(--b) + 250px); } .na-pesca .nv-carta { max-height: calc(100dvh - 270px); } }
 @media (max-height: 460px) { .nv-sonar { width: 135px; height: 86px; top: calc(var(--c) + 90px); } .com-mesa { width: min(760px, 100%); } .com-mesa .nv-mesa { grid-template-columns: repeat(8, 1fr); } .com-mapa .nv-leg { grid-column: 2; font-size: 11.5px; } .na-pesca .com-mapa { grid-template-columns: auto 200px; } .na-pesca .com-mapa .nv-carta { grid-row: 1 / 4; } }
 @media (max-height: 460px) { .na-pesca .nv-msg { top: var(--c); max-width: calc(100% - 430px); padding: 6px 12px; font-size: 13.5px; } }
+.nv-cont { margin-top: 12px; background: #1f6d9c; color: #fff; } .nv-cont small { display: block; font-family: var(--texto-fonte, inherit); font-size: 13.5px; font-weight: 600; opacity: .92; }
+.nv-compra { border: 0; border-radius: 999px; background: #ffd34d; color: #26313f; font-weight: 800; font-size: 14px; padding: 9px 12px; min-height: 42px; white-space: nowrap; }
+.nv-ct.trancado { opacity: .62; background: #eee5d2; border-style: dashed; }
