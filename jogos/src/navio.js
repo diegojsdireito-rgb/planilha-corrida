@@ -27,11 +27,12 @@ export function mesclarDados(a, b) {
 
 // Três ofertas por vez; mudam a cada viagem e são sempre as mesmas para a mesma viagem.
 export function ofertas(portoId, viagens) {
-  const r = M.semente(viagens * 97 + (portoId === 'azul' ? 5 : 61)); const es = [...EMPRESAS]; const destino = M.PORTOS.find((p) => p.id !== portoId).id;
-  es.splice(Math.floor(r() * 4), 1);
+  const eu = M.porto(portoId); const r = M.semente(viagens * 97 + 5 + M.PORTOS.indexOf(eu) * 56); const es = [...EMPRESAS]; es.splice(Math.floor(r() * es.length), 1);
+  // três destinos diferentes, e um deles é sempre um dos dois portos mais perto
+  const longe = (p) => Math.hypot(p.x - eu.x, p.z - eu.z); const outros = M.PORTOS.filter((p) => p !== eu).sort((a, b) => longe(a) - longe(b)); const dest = [outros.splice(viagens === 0 ? 0 : Math.floor(r() * 2), 1)[0]]; while (dest.length < 3) dest.push(outros.splice(Math.floor(r() * outros.length), 1)[0]);
   return es.map((e, k) => {
-    const caixas = 8 + Math.floor(r() * 9) + k * 0; const extra = { gelada: 10, pesada: 8, fragil: 12 }[e.jeito];
-    return { empresa: e.id, de: portoId, para: destino, caixas: Math.min(NAVIO.lugares, caixas), paga: 14 + caixas + extra, prazo: e.jeito === 'gelada' ? 420 : 0 };
+    const caixas = 8 + Math.floor(r() * 9); const extra = { gelada: 10, pesada: 8, fragil: 12 }[e.jeito]; const km = (longe(dest[k]) * 1.12) / 1000;
+    return { empresa: e.id, de: portoId, para: dest[k].id, km, caixas: Math.min(NAVIO.lugares, caixas), paga: Math.round(6 + caixas + extra + km * 4), prazo: e.jeito === 'gelada' ? Math.round((180 + km * 115) / 30) * 30 : 0 };
   });
 }
 export const pesoDaCarga = (contrato, abordo) => (contrato ? (abordo / NAVIO.lugares) * (empresa(contrato.empresa).jeito === 'pesada' ? 1.8 : 1) : 0);
@@ -129,3 +130,43 @@ export function manobra(n, de, para, t) {
   n.x = de.x + (para.x - de.x) * w; n.z = de.z + (para.z - de.z) * w; n.rumo = de.rumo + d * w; n.vel = 0; n.giro = 0;
 }
 export const saida = (p) => ({ ...M.doPorto(p, 62, -10), rumo: p.s > 0 ? 0.35 : Math.PI + 0.35 });
+
+// ---------- A rota ----------
+// O mar vira uma grade: cada quadrado diz se o navio passa ali com folga. O caminho mais curto entre os
+// portos sai dela (A*) e depois é esticado, para ficar só com as curvas que importam.
+const PASSO = 80; let grade = null;
+export function prepararRotas() {
+  if (grade) return grade; const { x0, x1, z0, z1 } = M.MAPA; const nx = Math.ceil((x1 - x0) / PASSO); const nz = Math.ceil((z1 - z0) / PASSO); const livre = new Uint8Array(nx * nz);
+  const ruim = (x, z) => M.altura(x, z) > -10 || M.dentroDoMuro(x, z) > 0;
+  for (let j = 1; j < nz - 1; j++) for (let i = 1; i < nx - 1; i++) { const x = x0 + i * PASSO; const z = z0 + j * PASSO; let ok = !ruim(x, z); for (let k = 0; ok && k < 12; k++) { const a = (k * Math.PI) / 6; const r = k % 2 ? 115 : 60; ok = !ruim(x + Math.cos(a) * r, z + Math.sin(a) * r); } livre[j * nx + i] = ok ? 1 : 0; }
+  grade = { nx, nz, livre }; return grade;
+}
+const casa = (x, z) => { const g = prepararRotas(); return [limitar(Math.round((x - M.MAPA.x0) / PASSO), 0, g.nx - 1), limitar(Math.round((z - M.MAPA.z0) / PASSO), 0, g.nz - 1)]; };
+export function caminhoLivre(a, b) {
+  const g = prepararRotas(); const d = Math.hypot(b.x - a.x, b.z - a.z); const n = Math.ceil(d / 30);
+  for (let k = 0; k <= n; k++) { const [i, j] = casa(a.x + ((b.x - a.x) * k) / Math.max(1, n), a.z + ((b.z - a.z) * k) / Math.max(1, n)); if (!g.livre[j * g.nx + i]) return false; } return true;
+}
+const entrada = (p) => M.doPorto(p, 460, -50);
+export function tracarRota(de, id) {
+  const g = prepararRotas(); const fim = entrada(M.porto(id)); const pts = []; let ini = { x: de.x, z: de.z };
+  // saindo de um porto: primeiro passa entre as boias
+  for (const p of M.PORTOS) { const q = M.noPorto(p, de.x, de.z); if (q.f > -20 && q.f < 400 && Math.abs(q.a) < 420) { if (p.id === id) { if (Math.abs(q.a) < 260) return []; continue; } ini = entrada(p); pts.push(ini); } }
+  const perto = (x, z) => { const [ci, cj] = casa(x, z); for (let r = 0; r < 14; r++) for (let j = -r; j <= r; j++) for (let i = -r; i <= r; i++) { if (Math.max(Math.abs(i), Math.abs(j)) !== r) continue; const a = ci + i; const b = cj + j; if (a >= 0 && b >= 0 && a < g.nx && b < g.nz && g.livre[b * g.nx + a]) return b * g.nx + a; } return -1; };
+  const s = perto(ini.x, ini.z); const f = perto(fim.x, fim.z); if (s < 0 || f < 0) return [...pts, fim];
+  const T = g.nx * g.nz; const custo = new Float32Array(T).fill(Infinity); const pai = new Int32Array(T).fill(-1); const fx = f % g.nx; const fz = Math.floor(f / g.nx); const reta = (c) => Math.hypot((c % g.nx) - fx, Math.floor(c / g.nx) - fz);
+  // fila em baldes de um passo: simples e rápida
+  const baldes = []; const por = (c) => { const k = Math.floor(custo[c] + reta(c)); (baldes[k] ??= []).push(c); }; custo[s] = 0; por(s); let achou = false;
+  for (let k = 0; k < baldes.length && !achou; k++) while (baldes[k]?.length) { const c = baldes[k].pop(); if (c === f) { achou = true; break; } const i = c % g.nx; const j = Math.floor(c / g.nx); for (let b = -1; b <= 1; b++) for (let a = -1; a <= 1; a++) { if (!a && !b) continue; const o = (j + b) * g.nx + i + a; if (i + a < 0 || i + a >= g.nx || o < 0 || o >= T || !g.livre[o]) continue; const nv = custo[c] + (a && b ? 1.4142 : 1); if (nv < custo[o] - 1e-4) { custo[o] = nv; pai[o] = c; por(o); if (Math.floor(nv + reta(o)) < k) baldes[k].push(o); } } }
+  if (!achou) return [...pts, fim]; const lista = []; for (let c = f; c >= 0; c = pai[c]) lista.unshift({ x: M.MAPA.x0 + (c % g.nx) * PASSO, z: M.MAPA.z0 + Math.floor(c / g.nx) * PASSO });
+  let k = 0; while (k < lista.length - 1) { let m = lista.length - 1; while (m > k + 1 && !caminhoLivre(lista[k], lista[m])) m--; if (m < lista.length - 1) pts.push(lista[m]); k = m; }
+  return [...pts, fim];
+}
+// O que a seta mostra: a próxima curva da rota e quanto falta. Se o navio sair do caminho, traça outra.
+export function guiar(n, id, dt = 0) {
+  let R = n.rota; if (!R || R.id !== id) R = n.rota = { id, pts: tracarRota(n, id), ver: 0 };
+  R.ver -= dt; const P = R.pts; const longe = (p) => Math.hypot(p.x - n.x, p.z - n.z); if (P.length && longe(P[0]) < 150) P.shift(); else if (P.length > 1 && R.ver <= 0) { R.ver = 1; if (caminhoLivre(n, P[1])) P.shift(); }
+  const f = ateOPorto(n, id); const eixo = Math.abs(M.noPorto(M.porto(id), n.x, n.z).a); if (P.length === 1 && f.dist < longe(P[0]) && eixo < 230) P.shift(); else if (!P.length && eixo > 300) R.pts = [entrada(M.porto(id))];
+  if (P.length > 0 && R.refaz === undefined) R.refaz = 6; if (P.length && (R.refaz -= dt) <= 0) { R.refaz = 6; const [i, j] = casa(n.x, n.z); if (grade.livre[j * grade.nx + i] && !caminhoLivre(n, P[0])) R.pts = tracarRota(n, id); }
+  const q = R.pts; if (!q.length) return { ...f, pts: q }; let dist = longe(q[0]); for (let k = 1; k < q.length; k++) dist += Math.hypot(q[k].x - q[k - 1].x, q[k].z - q[k - 1].z);
+  const dir = Math.atan2(q[0].x - n.x, -(q[0].z - n.z)); const d = dir - n.rumo; return { dist: dist + 460, dir: (dir * 180) / Math.PI, lado: (Math.atan2(Math.sin(d), Math.cos(d)) * 180) / Math.PI, pts: q };
+}

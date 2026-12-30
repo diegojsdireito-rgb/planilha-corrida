@@ -6,7 +6,7 @@ import { modelosDeArvore } from './voo3d-arvores.js';
 import { materialDoChao } from './voo3d-terreno.js';
 import { M, texLuz } from './voo3d-pecas.js';
 import * as mundo from './navio-mundo.js';
-import { criarNavio, criarCaixas, montarPorto, montarVila, criarBoia, CORES_CAIXA } from './navio3d-pecas.js';
+import { criarNavio, criarCaixas, montarPorto, montarVila, criarBoia, criarFarol, CORES_CAIXA } from './navio3d-pecas.js';
 import { LUGARES, NAVIO } from './navio.js';
 
 const RAD = Math.PI / 180; const V3 = THREE.Vector3; const tmp = new V3(); const tmpC = new THREE.Color();
@@ -53,7 +53,7 @@ vec3 refletido(vec3 p, vec3 r) {
     if (uCarga > 0.0 && caixaEm(pl, rl, vec3(0.0, 4.6 + uCarga * 0.5, -7.5), vec3(5.2, uCarga * 0.5, 17.0)) > 0.0) return uCasco * vec3(0.55, 0.3, 0.2) * luz;
   }
 #ifndef LEVE
-  for (int i = 0; i < 7; i++) { vec3 q = p + r * t; float h = relevoEm(q.xz).r; if (h > max(q.y, 3.0)) { vec3 mo = mix(vec3(0.05, 0.085, 0.035), vec3(0.16, 0.15, 0.14), smoothstep(200.0, 420.0, q.y)) * (0.5 + 0.8 * solEm(q)); return mix(mo, corDaNevoa(r), 1.0 - exp(-t / 9000.0)); } t *= 1.8; }
+  for (int i = 0; i < 7; i++) { vec3 q = p + r * t; float h = relevoEm(q.xz).r; if (h > max(q.y, 3.0)) { vec3 mo = mix(vec3(0.05, 0.085, 0.035), vec3(0.16, 0.15, 0.14), smoothstep(200.0, 420.0, q.y)) * (0.5 + 0.8 * solEm(q)) * uEspuma; return mix(mo, corDaNevoa(r), 1.0 - exp(-t / 9000.0)); } t *= 1.8; }
 #endif
   return c; }`,
     cor: `{ float h = relevoEm(vMundo.xz).r; float raso = smoothstep(-15.0, -1.0, h); diffuseColor.rgb = mix(diffuseColor.rgb, uRaso, raso * 0.9); diffuseColor.a = mix(diffuseColor.a, 0.5, raso);
@@ -96,14 +96,17 @@ function gradeDoMar(n = 170) {
 
 // ---------- As ilhas ----------
 const COR = Object.fromEntries(Object.entries({ areia: '#e2cf9d', molhada: '#a8946a', raso: '#7f9a86', fundo: '#0d3344', grama: '#7f9b4a', seca: '#a3a456', mata: '#4c6e38' }).map(([k, v]) => [k, new THREE.Color(v)]));
+// cada ilha com a sua cor: areia clara nas dunas, terra escura no vulcão
+const DA_ILHA = Object.fromEntries(Object.entries({ dunas: { grama: '#e6c586', seca: '#efd59a', mata: '#d9b474' }, vulcao: { grama: '#6d8748', seca: '#7a7a4a', mata: '#37322f', areia: '#6b6258', molhada: '#453f3a' }, coqueiral: { grama: '#8db052', seca: '#b0b35e' }, farol: { grama: '#86a35a', seca: '#9aa368' } }).map(([k, v]) => [k, { ...COR, ...Object.fromEntries(Object.entries(v).map(([a, b]) => [a, new THREE.Color(b)])) }]));
 function geoDaIlha(i, passo) {
+  const COR_ = DA_ILHA[i.id] ?? COR;
   const R = i.raio * 1.28; const n = Math.ceil((2 * R) / passo); const N = n + 1; const x0 = Math.round((i.x - R) / passo) * passo; const z0 = Math.round((i.z - R) / passo) * passo;
   const E = N + 2; const H = new Float32Array(E * E); for (let b = 0; b < E; b++) for (let a = 0; a < E; a++) H[b * E + a] = mundo.altura(x0 + (a - 1) * passo, z0 + (b - 1) * passo);
   const pos = new Float32Array(N * N * 3); const nor = new Float32Array(N * N * 3); const cor = new Float32Array(N * N * 3); const idx = []; const c = new THREE.Color();
   for (let b = 0; b < N; b++) for (let a = 0; a < N; a++) {
     const k = (b * N + a) * 3; const o = (b + 1) * E + a + 1; const h = H[o]; const x = x0 + a * passo; const z = z0 + b * passo; const dx = (H[o + 1] - H[o - 1]) / (2 * passo); const dz = (H[o + E] - H[o - E]) / (2 * passo); const l = Math.hypot(dx, 1, dz);
     pos[k] = x; pos[k + 1] = h; pos[k + 2] = z; nor[k] = -dx / l; nor[k + 1] = 1 / l; nor[k + 2] = -dz / l;
-    if (h < 0) c.copy(COR.raso).lerp(COR.fundo, Math.min(1, -h / 14)); else { const q = 0.5 + 0.5 * Math.sin(x * 0.013 + Math.cos(z * 0.011) * 2); c.copy(COR.molhada).lerp(COR.areia, suave(0.2, 1.1, h)).lerp(tmpC.copy(COR.grama).lerp(COR.seca, q * 0.6), suave(2.6, 5, h)).lerp(COR.mata, suave(25, 160, h) * 0.75); }
+    if (h < 0) c.copy(COR.raso).lerp(COR.fundo, Math.min(1, -h / 14)); else { const q = 0.5 + 0.5 * Math.sin(x * 0.013 + Math.cos(z * 0.011) * 2); c.copy(COR_.molhada).lerp(COR_.areia, suave(0.2, 1.1, h)).lerp(tmpC.copy(COR_.grama).lerp(COR_.seca, q * 0.6), suave(2.6, 5, h)).lerp(COR_.mata, suave(25, 160, h) * 0.75); }
     cor[k] = c.r; cor[k + 1] = c.g; cor[k + 2] = c.b;
     if (a < n && b < n) { const p = b * N + a; if (Math.max(h, H[o + 1], H[o + E], H[o + E + 1]) > -20) idx.push(p, p + N, p + 1, p + 1, p + N, p + N + 1); }
   }
@@ -119,7 +122,7 @@ function criarArvores(guardar, u) {
   let ultimo = ''; let alcance = 1;
   return { grupo: g, total: lista.length, alcance(v) { alcance = v; ultimo = ''; }, atualizar(c) {
     const chave = `${Math.round(c.x / 60)},${Math.round(c.z / 60)}`; if (chave === ultimo) return; ultimo = chave;
-    for (const { itens, ims } of Object.values(T)) { ims[0].count = ims[1].count = 0; for (const a of itens) { const d = Math.hypot(a.x - c.x, a.z - c.z); if (d > 4200 * alcance) continue; const im = d < 330 * alcance && ims[0].count < ims[0].instanceMatrix.count ? ims[0] : ims[1]; im.setMatrixAt(im.count, a.m); im.setColorAt(im.count++, a.c); } for (const im of ims) { im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; } }
+    for (const { itens, ims } of Object.values(T)) { ims[0].count = ims[1].count = 0; for (const a of itens) { const d = Math.hypot(a.x - c.x, a.z - c.z); if (d > 3300 * alcance) continue; const im = d < 330 * alcance && ims[0].count < ims[0].instanceMatrix.count ? ims[0] : ims[1]; im.setMatrixAt(im.count, a.m); im.setColorAt(im.count++, a.c); } for (const im of ims) { im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; } }
   } };
 }
 
@@ -182,7 +185,9 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
 
   const matMar = guardar(materialDoMar(u, ux)); const mar = new THREE.Mesh(guardar(gradeDoMar()), matMar); mar.frustumCulled = false; mar.receiveShadow = true; mar.renderOrder = 1; cena.add(mar);
   const matFundo = guardar(naturalizar(pbr('#0a3346', { roughness: 1 }), u, 'fundo-navio')); const fundo = new THREE.Mesh(guardar(new THREE.PlaneGeometry(60000, 60000)), matFundo); fundo.rotation.x = -Math.PI / 2; fundo.position.y = mundo.FUNDO - 0.5; cena.add(fundo);
-  const matChao = guardar(materialDoChao(u, 430)); for (const i of mundo.ILHAS) { const m = new THREE.Mesh(guardar(geoDaIlha(i, i.raio > 500 ? 13 : 8)), matChao); m.receiveShadow = true; cena.add(m); }
+  const matChao = guardar(materialDoChao(u, 430)); const semNeve = guardar(materialDoChao(u, 3000));
+  // de longe, cada ilha grande usa um desenho mais leve
+  const ilhas = mundo.ILHAS.map((i) => { const mat = i.id === 'vulcao' ? semNeve : matChao; const [perto, longe] = (i.raio > 500 ? [15, 38] : [9]).map((p) => { const m = new THREE.Mesh(guardar(geoDaIlha(i, p)), mat); m.receiveShadow = true; cena.add(m); return m; }); return { i, perto, longe }; });
   const arvores = criarArvores(guardar, u); cena.add(arvores.grupo); const portos = Object.fromEntries(mundo.PORTOS.map((p) => { const q = montarPorto(p, { guardar, u }); cena.add(q.grupo); return [p.id, q]; })); const vila = montarVila({ guardar, u }); cena.add(vila.grupo);
   const boias = mundo.PORTOS.flatMap((p) => [[330, -210, '#c9402f'], [330, 130, '#2c8c5e'], [560, -230, '#c9402f'], [560, 110, '#2c8c5e']].map(([f, a, cor]) => { const m = criarBoia(u, cor); const q = mundo.doPorto(p, f, a); m.position.set(q.x, 0, q.z); cena.add(m); return m; }));
   const nuvens = criarNuvens(guardar, u); cena.add(nuvens.malha); const chuva = criarChuva(guardar, mundo.semente(5)); cena.add(chuva.linhas);
@@ -191,13 +196,18 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   // luzes da noite: pontos brilhantes no porto e na vila, faróis e as do navio
   const lz = [...Object.values(portos).flatMap((p) => p.luzes), ...vila.luzes, ...boias.map((b, k) => [b.position.x, 7, b.position.z, k % 2 ? '#4dffa0' : '#ff5a4a'])]; const gl = guardar(new THREE.BufferGeometry()); gl.setAttribute('position', new THREE.Float32BufferAttribute(lz.flatMap((l) => l.slice(0, 3)), 3)); gl.setAttribute('color', new THREE.Float32BufferAttribute(lz.flatMap((l) => tmpC.set(l[3]).toArray()), 3));
   const luzes = new THREE.Points(gl, guardar(new THREE.PointsMaterial({ size: 7, map: texLuz(), sizeAttenuation: true, vertexColors: true, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false }))); luzes.renderOrder = 5; luzes.frustumCulled = false; cena.add(luzes);
+  // o vulcão (calmo: só fumacinha e o brilho da lava) e o farol grande da ilha
+  const CR = mundo.CRATERA; const lava = new THREE.Mesh(guardar(new THREE.CircleGeometry(CR.raio + 6, 32)), guardar(new THREE.MeshBasicMaterial({ color: '#ff5a14' }))); lava.rotation.x = -Math.PI / 2; lava.position.set(CR.x, mundo.altura(CR.x, CR.z) + 5, CR.z); cena.add(lava);
+  const brasa = new THREE.Sprite(guardar(new THREE.SpriteMaterial({ map: texLuz(), color: '#ff5a1e', transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending, opacity: 0.8 }))); brasa.position.set(CR.x, lava.position.y + 70, CR.z); brasa.scale.setScalar(620); brasa.renderOrder = 5; cena.add(brasa);
+  const vapor = criarParticulas(guardar, u, 46); cena.add(vapor.malha); const soprar = () => { const a = Math.random() * 6.283; vapor.soltar({ x: CR.x + Math.cos(a) * 26, y: lava.position.y + 40, z: CR.z + Math.sin(a) * 26, vx: 7 + Math.random() * 4, vz: 2 + Math.random() * 2, vy: 13 + Math.random() * 5, g: 0.2, r0: 34, r1: 150, vida: 34 }); };
+  const pf = mundo.ILHAS.find((i) => i.id === 'farol').pico; const farolao = criarFarol(u, 46); guardar(farolao.geometry); guardar(farolao.material); farolao.position.set(pf.x, mundo.altura(pf.x, pf.z) - 2, pf.z); cena.add(farolao);
   const luzNavio = navio.userData.luzes.map(([cor, ...p]) => { const s = new THREE.Sprite(guardar(new THREE.SpriteMaterial({ map: texLuz(), color: cor, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }))); s.position.set(...p); s.scale.setScalar(2.2); s.renderOrder = 6; navio.add(s); return s; });
   const holofote = new THREE.SpotLight('#ffe9c0', 0, 260, 0.75, 0.7, 1.1); cena.add(holofote, holofote.target);
   // os refletores do cais: só dois, no porto mais perto do navio
   const refletores = [-70, 60].map((a) => { const l = new THREE.PointLight('#ffdca6', 0, 260, 1.35); l.userData.a = a; cena.add(l); return l; });
   const geoFacho = guardar(new THREE.CylinderGeometry(34, 1.2, 620, 20, 1, true)); geoFacho.translate(0, 310, 0); geoFacho.rotateX(Math.PI / 2);
-  const matFacho = guardar(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { f: { value: 0.3 } }, vertexShader: '#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying float vL; void main() { vL = position.z / 620.0; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n#include <logdepthbuf_vertex>\n}', fragmentShader: '#include <common>\n#include <logdepthbuf_pars_fragment>\nvarying float vL; uniform float f; void main() {\n#include <logdepthbuf_fragment>\n gl_FragColor = vec4(vec3(1.0, 0.93, 0.7), f * pow(1.0 - vL, 1.7)); }' }));
-  const fachos = Object.values(portos).map((p) => { const m = new THREE.Mesh(geoFacho, matFacho); m.position.set(...p.farol); m.renderOrder = 5; cena.add(m); return m; });
+  const matFacho = guardar(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { f: { value: 0.3 } }, vertexShader: '#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying float vL, vB; void main() { vL = position.z / 620.0; vec3 nv = normalize(normalMatrix * normal); vec3 pv = normalize((modelViewMatrix * vec4(position, 1.0)).xyz); vB = dot(nv, pv); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n#include <logdepthbuf_vertex>\n}', fragmentShader: '#include <common>\n#include <logdepthbuf_pars_fragment>\nvarying float vL, vB; uniform float f; void main() {\n#include <logdepthbuf_fragment>\n gl_FragColor = vec4(vec3(1.0, 0.93, 0.7), f * pow(1.0 - vL, 1.7)); float macio = smoothstep(0.0, 0.9, abs(vB)); gl_FragColor.a *= macio * macio * 0.75; }' }));
+  const fachos = [...Object.values(portos).map((p) => p.farol), [pf.x, farolao.position.y + 48, pf.z]].map((p, k, l) => { const m = new THREE.Mesh(geoFacho, matFacho); m.position.set(...p); if (k === l.length - 1) m.scale.setScalar(2.2); m.renderOrder = 5; cena.add(m); return m; });
 
   let hora = HORAS.manha; let clima = CLIMA.sol; let tempo = 0; let forca = 1; let raioEm = 6; let clarao = 0; let trovao = null; let expo = 0.8; const olho = new V3(); const alvo = new V3(); let camPronta = false; let modoAnt = ''; let qual = 1; let W = 1; let H = 1; let dprMax = 1; let pr = 1; let soma = 0; let nq = 0; let caixasAbordo = 0;
   function montar({ hora: h = 'manha', tempo: tp = 'sol', semente: s = 1 } = {}) {
@@ -205,14 +215,15 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     const cz = clima.cinza ? new THREE.Color(clima.cinza).multiplyScalar(noite ? 0.12 : 1) : null; const mx = (c) => { const q = new THREE.Color(c); return cz ? q.lerp(cz, clima.mistura) : q; }; const topo = mx(hora.ceu[0]); const meio = mx(hora.ceu[1]); const hor = mx(hora.ceu[2]); const nev = mx(hora.nevoa);
     if (!clima.sol) { hor.copy(nev); meio.lerp(nev, 0.7); topo.lerp(nev, 0.3); }
     u.uTopo.value.copy(topo); u.uMeio.value.copy(meio); u.uHor.value.copy(hor); u.uNevoa.value.copy(nev); u.uHalo.value.set(hora.halo); u.uSolDir.value.copy(dir); u.uSol.value = clima.sol ? (noite ? 0.12 : 1) : 0; u.uVeu.value = noite || !clima.sol ? 0 : 1;
-    relevo.iluminar(dir, clima.sol ? 0.9 : 0); ambiente.atualizar(new THREE.Color(noite ? '#05070a' : '#2f4650').multiplyScalar(0.8), hora.amb * (0.7 + 0.3 * clima.luz));
+    relevo.iluminar(dir, clima.sol ? (noite ? 0.3 : 0.9) : 0); ambiente.atualizar(new THREE.Color(noite ? '#05070a' : '#2f4650').multiplyScalar(0.8), hora.amb * (0.7 + 0.3 * clima.luz));
     cena.fog = new THREE.Fog(nev, clima.perto, clima.longe); sol.color.set(hora.luz); sol.intensity = hora.luzI * clima.luz * (clima.sol ? 1 : 0.55); sol.userData.dir = dir; expo = noite ? 0.95 : 0.8;
     const lz = (noite ? 0.13 : 1) * (0.45 + 0.55 * clima.luz); ux.uEspuma.value.set('#eef6f8').lerp(tmpC.set(hora.halo), noite ? 0 : 0.28).multiplyScalar(lz * (hora === HORAS.por ? 0.78 : 1)); ux.uCasco.value.set(hora.luz).multiplyScalar(lz * 0.9); ux.uForca.value = forca; ux.uChuva.value = clima.chuva ?? 0;
     matMar.color.set(hora.mar); ux.uRaso.value.set(hora.raso); if (cz) { matMar.color.lerp(cz, clima.mistura * 0.3); ux.uRaso.value.lerp(cz, clima.mistura * 0.5); } matFundo.color.copy(matMar.color).multiplyScalar(0.55);
     nuvens.montar(clima, cz, noite, mundo.semente(21 + s)); nuvens.cores.uPerto.value = clima.perto; nuvens.cores.uLonge.value = Math.max(clima.longe, 9500); nuvens.cores.uFogo.value.copy(nev);
-    for (const [p, cl, es] of [[fumaca, '#6f7176', '#34363a'], [borrifo, '#ffffff', '#b9d3de']]) { p.cores.uClara.value.set(cl).multiplyScalar(lz * 1.1); p.cores.uEscura.value.set(es).multiplyScalar(lz); p.cores.uPerto.value = clima.perto; p.cores.uLonge.value = clima.longe; p.cores.uFogo.value.copy(nev); p.limpar(); }
+    for (const [p, cl, es] of [[fumaca, '#6f7176', '#34363a'], [borrifo, '#ffffff', '#b9d3de'], [vapor, '#e4e1dd', '#8b8784']]) { p.cores.uClara.value.set(cl).multiplyScalar(lz * 1.1); p.cores.uEscura.value.set(es).multiplyScalar(lz); p.cores.uPerto.value = clima.perto; p.cores.uLonge.value = clima.longe; p.cores.uFogo.value.copy(nev); p.limpar(); }
     lua.visible = noite && clima.sol; estrelas.visible = lua.visible; const vS = clima.sol && !noite; raios.visible = vS && hora.raios > 0; raios.material.opacity = hora.raios * 0.42 * clima.luz; risco.visible = vS; risco.material.opacity = 0.32 * clima.luz; for (const q of [raios, risco]) q.material.color.set(hora.halo); raios.scale.setScalar(hora === HORAS.por ? 13000 : 10000);
     const acesa = noite || !!clima.raio; luzes.visible = acesa; for (const l of luzNavio) l.visible = acesa; for (const f of fachos) f.visible = acesa; matFacho.uniforms.f.value = noite ? 0.32 : 0.16; for (const j of [navio.userData.janelas, vila.janelas, ...Object.values(portos).map((p) => p.janelas)]) { j.material.emissive.set(acesa ? '#ffc56a' : '#000'); j.material.emissiveIntensity = noite ? 1.5 : 0.8; } holofote.intensity = acesa ? 900 : 0; for (const l of refletores) { l.visible = acesa; l.userData.i = noite ? 620 : 260; } holofote.visible = acesa;
+    brasa.visible = acesa; vapor.limpar(); for (let k = 0; k < 68; k++) { if (k % 2) soprar(); vapor.atualizar(0.5, CR); }
     chuva.linhas.visible = false; rastro.limpar(); camPronta = false; clarao = 0; raioEm = 5;
   }
   const corDe = (sem, k) => CORES_CAIXA[Math.floor(mundo.semente(sem * 31 + k)() * CORES_CAIXA.length)];
@@ -247,7 +258,9 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
 
     const cp = camera.position; ceu.position.copy(cp); estrelas.position.copy(cp); const dir = sol.userData.dir; for (const q of [lua, raios, risco]) q.position.copy(cp).addScaledVector(dir, 15000); raios.material.rotation = tempo * 0.012;
     const f = modo === 'porto' ? mundo.doPorto(mundo.porto(op.porto), 0, 0) : n; sol.target.position.set(f.x, 6, f.z); sol.position.copy(sol.target.position).addScaledVector(dir, 330); sol.target.updateMatrixWorld();
-    nuvens.atualizar(cp); arvores.atualizar(cp); fumaca.atualizar(dt, cp); borrifo.atualizar(dt, cp);
+    nuvens.atualizar(cp); arvores.atualizar(cp); fumaca.atualizar(dt, cp); borrifo.atualizar(dt, cp); if (Math.random() < dt) soprar(); vapor.atualizar(dt, cp);
+    for (const q of ilhas) if (q.longe) { const p = Math.hypot(q.i.x - cp.x, q.i.z - cp.z) < q.i.raio + 1500 * qual + 300; q.perto.visible = p; q.longe.visible = !p; }
+    for (const p of mundo.PORTOS) portos[p.id].grupo.visible = Math.hypot(p.x - cp.x, p.z - cp.z) < 3600; for (const b of boias) b.visible = Math.hypot(b.position.x - cp.x, b.position.z - cp.z) < 1800;
     if (clima.chuva && modo !== 'ponte') { chuva.linhas.visible = true; chuva.animar(cp, dt, clima.chuva); } else chuva.linhas.visible = false;
     fachos.forEach((q, k) => { q.rotation.y = tempo * 0.55 + k * 2; }); if (holofote.intensity) { holofote.position.set(n.x - s * 10, 24, n.z + c * 10); holofote.target.position.set(n.x + s * 40, 2, n.z - c * 40); holofote.target.updateMatrixWorld(); }
     if (refletores[0].visible) { const p = mundo.PORTOS.reduce((a, b) => (Math.hypot(a.x - n.x, a.z - n.z) < Math.hypot(b.x - n.x, b.z - n.z) ? a : b)); for (const l of refletores) { const q = mundo.doPorto(p, -26, l.userData.a); l.position.set(q.x, 25, q.z); l.intensity = l.userData.i; } }

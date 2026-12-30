@@ -8,13 +8,19 @@ export { semente };
 const suave = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
 const misturar = (a, b, t) => a + (b - a) * t;
 
-export const MAPA = { x0: -1800, x1: 5800, z0: -2500, z1: 1900 };
+export const MAPA = { x0: -1900, x1: 8400, z0: -3900, z1: 3900 };
 export const FUNDO = -26;
 // pico: onde fica a montanha, seu raio e a altura
 export const ILHAS = [
   { id: 'azul', nome: 'Ilha Azul', x: -300, z: 0, raio: 1000, fase: 0.7, pico: { x: -620, z: -230, raio: 760, topo: 300 } },
   { id: 'serrano', nome: 'Ilha Serrano', x: 4300, z: -700, raio: 1250, fase: 2.9, pico: { x: 4560, z: -900, raio: 980, topo: 820 } },
-  { id: 'coqueiral', nome: 'Coqueiral', x: 1750, z: 620, raio: 270, fase: 1.2, pico: { x: 1790, z: 640, raio: 210, topo: 34 } },
+  { id: 'coqueiral', nome: 'Coqueiral', x: 300, z: -2650, raio: 800, fase: 5.2, pico: { x: 60, z: -2760, raio: 480, topo: 70 } },
+  { id: 'dunas', nome: 'Ilha das Dunas', x: 1300, z: 2750, raio: 880, fase: 1.9, pico: { x: 1050, z: 2750, raio: 760, topo: 34 } },
+  { id: 'farol', nome: 'Ilha do Farol', x: 3050, z: -3050, raio: 660, fase: 0.4, pico: { x: 3260, z: -3080, raio: 430, topo: 190 } },
+  { id: 'vulcao', nome: 'Ilha do Vulcão', x: 6900, z: 1650, raio: 1050, fase: 3.6, pico: { x: 7130, z: 1650, raio: 900, topo: 620 } },
+  { id: 'verde', nome: 'Ilhota Verde', x: 1750, z: 620, raio: 270, fase: 1.2, pico: { x: 1790, z: 640, raio: 210, topo: 34 } },
+  { id: 'tartaruga', nome: 'Ilha Tartaruga', x: 3750, z: 2450, raio: 240, fase: 2.2, pico: { x: 3750, z: 2450, raio: 230, topo: 62 } },
+  { id: 'pinheiros', nome: 'Ilha dos Pinheiros', x: 6500, z: -2300, raio: 420, fase: 0.9, pico: { x: 6540, z: -2320, raio: 360, topo: 150 } },
   { id: 'pedras', nome: 'Pedra da Gaivota', x: 1500, z: -1250, raio: 120, fase: 4.1, pico: { x: 1500, z: -1250, raio: 120, topo: 60 } },
 ];
 
@@ -23,7 +29,13 @@ export const ILHAS = [
 export const PORTOS = [
   { id: 'azul', nome: 'Porto Azul', ilha: 'azul', x: 700, z: 0, s: 1, cor: '#2f77c9' },
   { id: 'serrano', nome: 'Porto Serrano', ilha: 'serrano', x: 3130, z: -700, s: -1, cor: '#c9564a' },
+  { id: 'coqueiral', nome: 'Porto Coqueiral', ilha: 'coqueiral', x: 960, z: -2650, s: 1, cor: '#2c8c5e' },
+  { id: 'dunas', nome: 'Porto das Dunas', ilha: 'dunas', x: 2080, z: 2750, s: 1, cor: '#d9952a' },
+  { id: 'farol', nome: 'Baía do Farol', ilha: 'farol', x: 2520, z: -3050, s: -1, cor: '#8a5fb8' },
+  { id: 'vulcao', nome: 'Porto do Vulcão', ilha: 'vulcao', x: 5990, z: 1650, s: -1, cor: '#d2572f' },
 ];
+// a cratera do vulcão: raio do fundo e altura do lago de lava
+export const CRATERA = { x: 7130, z: 1650, raio: 62, fundo: 432 };
 export const CAIS = { meio: 230, fundo: 250, alto: 3.2 }; // meia largura, profundidade da área plana e altura do piso
 export const MOLHE = { a: 330, f0: -90, f1: 250, meia: 11 }; // o quebra-mar, com o farol na ponta
 export const porto = (id) => PORTOS.find((p) => p.id === id);
@@ -44,7 +56,9 @@ export function altura(x, z) {
     else {
       hi = 3 * suave(0, 0.07, t) + suave(0.06, 0.3, t) * (6 + 4 * ondulacao(x * 2, z * 2)) * Math.min(1, i.raio / 700);
       const pk = i.pico; const q = 1 - Math.hypot(x - pk.x, z - pk.z) / pk.raio;
-      if (q > 0) hi += pk.topo * suave(0, 1, q) * (0.3 + 0.95 * cristas(x * 1.7 + pk.topo, z * 1.7)) * suave(0.02, 0.2, t);
+      if (i.id === 'dunas') { if (q > 0) hi += pk.topo * suave(0, 0.5, q) * (0.35 + 0.65 * (0.5 + 0.5 * Math.sin(x * 0.021 + z * 0.006 + ondulacao(x, z) * 2.4))) * suave(0.02, 0.2, t); }
+      else if (i.id === 'vulcao') { if (q > 0) { const rc = (1 - q) * pk.raio; hi += Math.min(pk.topo * (0.7 * q + 0.3 * q * q) * (0.84 + 0.24 * cristas(x * 1.5, z * 1.5)) * suave(0.02, 0.2, t), CRATERA.fundo + Math.max(0, rc - CRATERA.raio) * 1.1); } }
+      else if (q > 0) hi += pk.topo * suave(0, 1, q) * (0.3 + 0.95 * cristas(x * 1.7 + pk.topo, z * 1.7)) * suave(0.02, 0.2, t);
     }
     if (hi > h) h = hi;
   }
@@ -99,13 +113,13 @@ export const TEMPOS = [
 export function arvores() {
   const r = semente(41); const lista = [];
   for (const i of ILHAS) {
-    const n = i.id === 'pedras' ? 6 : i.id === 'coqueiral' ? 130 : 1500;
+    const n = { pedras: 6, dunas: 170, coqueiral: 1100, farol: 600, vulcao: 900, verde: 130, tartaruga: 90, pinheiros: 320 }[i.id] ?? 1500;
     for (let k = 0; k < n; k++) {
       const a = r() * 6.283; const d = Math.sqrt(r()) * i.raio; const x = i.x + Math.cos(a) * d; const z = i.z + Math.sin(a) * d; const h = altura(x, z); const s = r(); const g = r() * 6.283; const c = r();
-      if (h < 2.2 || h > 420) continue;
+      if (h < 2.2 || h > (i.id === 'vulcao' ? 190 : 420)) continue;
       if (Math.hypot(altura(x + 6, z) - h, altura(x, z + 6) - h) > 4.2) continue;
       if (PORTOS.some((p) => { const q = noPorto(p, x, z); return q.f > -CAIS.fundo - 130 && Math.abs(q.a) < CAIS.meio + 30; })) continue;
-      lista.push({ x, y: h - 0.3, z, tipo: h < 7 ? 'coqueiro' : i.id === 'serrano' && h > 90 - s * 50 ? 'pinheiro' : 'copa', escala: 0.85 + s * 0.7, giro: g, cor: c });
+      lista.push({ x, y: h - 0.3, z, tipo: h < 7 || i.id === 'coqueiral' || i.id === 'dunas' ? 'coqueiro' : (i.id === 'serrano' && h > 90 - s * 50) || i.id === 'pinheiros' || (i.id === 'farol' && s > 0.45) ? 'pinheiro' : 'copa', escala: 0.85 + s * 0.7, giro: g, cor: c });
     }
   }
   return lista;
