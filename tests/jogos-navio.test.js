@@ -1,0 +1,69 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as N from '../jogos/src/navio.js';
+import * as M from '../jogos/src/navio-mundo.js';
+
+test('navio: os portos têm cais plano, água funda na frente e vaga livre', () => {
+  for (const p of M.PORTOS) {
+    for (const [f, a] of [[-60, 0], [-150, 120], [-200, -180]]) { const q = M.doPorto(p, f, a); assert.ok(Math.abs(M.altura(q.x, q.z) - M.CAIS.alto) < 1, `${p.id} ${f} ${a}: ${M.altura(q.x, q.z)}`); }
+    for (const [f, a] of [[8, 0], [60, 100], [200, -200], [500, 0], [700, 60]]) { const q = M.doPorto(p, f, a); assert.ok(M.altura(q.x, q.z) < -8, `${p.id} raso em ${f} ${a}`); }
+    const v = M.vaga(p); assert.equal(N.invasao(v.x, v.z, v.rumo), 0); const s = N.saida(p); assert.equal(N.invasao(s.x, s.z, s.rumo), 0);
+  }
+});
+test('navio: anda, vira e para como um navio (devagar), e a carga pesada deixa mais lento', () => {
+  const n = N.novoNavio('azul'); n.x = 2000; n.z = -300; n.rumo = 0;
+  for (let k = 0; k < 60 * 40; k++) N.passo(n, { maquina: 1, leme: 0 }, 1 / 60);
+  assert.ok(n.vel > 12 && n.vel <= 13); const v = n.vel;
+  let d = 0; for (; n.vel > 1; d += n.vel / 60) N.passo(n, { maquina: 0, leme: 0 }, 1 / 60);
+  assert.ok(d > 40 && d < 150, `parou em ${d} m`);
+  const p = N.novoNavio('azul'); p.x = 2000; p.z = -300; p.rumo = 0; p.peso = N.pesoDaCarga({ empresa: 'madeira' }, 16);
+  for (let k = 0; k < 60 * 40; k++) N.passo(p, { maquina: 1, leme: 0 }, 1 / 60);
+  assert.ok(p.vel < v - 1.5);
+});
+test('navio: encalhar e bater no cais conta uma batida e dá para sair', () => {
+  const p = M.porto('azul'); const q = M.doPorto(p, 60, 0); const n = { ...N.novoNavio('azul'), x: q.x, z: q.z, rumo: -Math.PI / 2 }; let ev = [];
+  for (let k = 0; k < 60 * 15; k++) ev.push(...N.passo(n, { maquina: 0.5, leme: 0 }, 1 / 60));
+  assert.ok(ev.length >= 1 && ev.length <= 4, `${ev.length}`);
+  for (let k = 0; k < 60 * 25; k++) N.passo(n, { maquina: -1, leme: 0 }, 1 / 60);
+  assert.ok(M.noPorto(p, n.x, n.z).f > 70, 'saiu de ré');
+});
+test('navio: a viagem inteira dá certo seguindo a seta, nos dois sentidos, em todos os tempos, sem bater', () => {
+  for (const de of ['azul', 'serrano']) for (const tp of M.TEMPOS) {
+    const para = de === 'azul' ? 'serrano' : 'azul'; const n = N.novoNavio(de); Object.assign(n, N.saida(M.porto(de)), { peso: 1 }); let t = 0; let ok = false; let maxI = 0;
+    for (; t < 420 && !ok; t += 1 / 30) {
+      const r = N.ateOPorto(n, para);
+      N.passo(n, { maquina: r.dist > 420 ? 1 : r.dist > 190 ? 0.45 : 0.22, leme: Math.max(-1, Math.min(1, r.lado / 25)) }, 1 / 30, tp.onda, t);
+      maxI = Math.max(maxI, Math.abs(n.joga), Math.abs(n.arfa)); ok = N.podeAtracar(n, para).ok;
+    }
+    assert.ok(ok, `${de} ${tp.id}: não chegou (${n.x | 0},${n.z | 0})`); assert.equal(n.batidas, 0, `${de}: bateu`);
+    assert.ok(t > 100 && t < 400, `${t}`); assert.ok(maxI < 0.35, `inclinou ${maxI}`);
+  }
+});
+test('navio: contratos, pagamento e dados guardados', () => {
+  for (let v = 0; v < 60; v++) for (const p of M.PORTOS) {
+    const o = N.ofertas(p.id, v); assert.equal(o.length, 3); assert.deepEqual(o, N.ofertas(p.id, v));
+    for (const c of o) { assert.ok(c.para !== c.de && c.caixas >= 8 && c.caixas <= N.NAVIO.lugares && c.paga > 20); assert.equal(N.pagamento(c).moedas, c.paga); assert.equal(N.pagamento(c).estrelas, 3); assert.ok(N.pagamento(c, { batidas: 30, tempo: 9999 }).moedas >= c.paga / 3); }
+  }
+  assert.deepEqual(N.normalizarDados({ porto: 'x', viagens: -3, tempo: 'sortear' }), { porto: 'azul', viagens: 0, estrelas: 0, caixas: 0, hora: 'manha', tempo: 'sortear', camera: 'perto' });
+  assert.equal(N.mesclarDados({ viagens: 2 }, { viagens: 5 }).viagens, 5);
+});
+test('navio: o guindaste não dá saltos, e cada caixa tem o seu lugar', () => {
+  assert.equal(N.LUGARES.length, N.NAVIO.lugares); assert.equal(new Set(N.LUGARES.map((l) => `${l.x},${l.y},${l.z}`)).size, 24);
+  for (const desc of [false, true]) {
+    let ant = null; const total = 16;
+    for (let i = 0; i < total; i++) { const k = desc ? total - 1 - i : i; for (let t = 0; t <= 1; t += 0.01) { const g = N.guindaste(k, t, desc, total); if (ant) assert.ok(Math.hypot(g.f - ant.f, g.y - ant.y) < 5, `${desc} ${k} ${t}`); ant = g; } }
+  }
+});
+
+test('voz: o texto da tela vira texto de falar, e a voz brasileira vem primeiro', async () => {
+  const { paraFalar, melhorVoz } = await import('../jogos/src/voz.js');
+  assert.equal(paraFalar('Sabiá, livre decolagem pista 09. 🛫'), 'Sabiá, livre decolagem pista zero nove.');
+  assert.equal(paraFalar('segure o botão <b>MANIVELA</b> com 20°'), 'segure o botão manivela com 20 graus');
+  const v = (name, lang) => ({ name, lang, voiceURI: name });
+  assert.equal(melhorVoz([v('Samantha', 'en-US'), v('Joana', 'pt-PT'), v('Eddy', 'pt-BR'), v('Luciana', 'pt_BR')]).name, 'Luciana');
+  assert.equal(melhorVoz([v('Samantha', 'en-US')]), null);
+});
+test('dados do navio: entrada estranha vira padrão e a cópia não apaga o que já existe', () => {
+  const d = N.normalizarDados({ porto: 'lua', viagens: -3, estrelas: 'x', hora: 9 }); assert.ok(d.porto); assert.ok(d.viagens >= 0); assert.ok(Number.isFinite(d.estrelas));
+  assert.equal(N.mesclarDados(N.normalizarDados({ viagens: 8 }), { viagens: 3 }).viagens, 8);
+});

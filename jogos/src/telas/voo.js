@@ -7,6 +7,7 @@
 // inclinação do celular e o laço do jogo.
 import { el, MOEDA } from '../comum.js';
 import { prefs, guardar, perfilAtual } from '../dados.js';
+import * as voz from '../voz.js';
 import * as V from '../voo.js';
 import * as E from '../voo-escola.js';
 import * as A from '../voo-avioes.js';
@@ -420,6 +421,7 @@ export function montar(area, ctl) {
   // ---------- Começar o voo ----------
   async function voar(onde = null, licaoN = null, missaoId = null) {
     ctl.som('clique');
+    voz.liberarVoz();
     const minha = ++geracao;
     const o = opcoes();
     escola = licaoN ? { n: licaoN } : missaoId ? { n: null, missao: missaoId } : null;
@@ -565,6 +567,7 @@ export function montar(area, ctl) {
     if (!texto) escola.historico.push(t);
     escola.tFala = Math.max(2.6, t.length * 0.055);
     escola.idade = 0;
+    voz.falar(t, 'instrutor');
     const p = escolaEl.querySelector('.voo-esc-txt');
     p.textContent = t;
     if (!reduzir) { p.classList.remove('nova'); void p.offsetWidth; p.classList.add('nova'); }
@@ -578,7 +581,7 @@ export function montar(area, ctl) {
     if (p.classList.contains('velha') !== velha) p.classList.toggle('velha', velha);
     if (escola.falaPausada || !escola.falas.length) return;
     escola.tFala -= dt * (escola.falas.length > 3 ? 2 : 1);
-    if (escola.tFala <= 0) mostrarFala();
+    if (escola.tFala <= 0 && (escola.falas.length > 3 || !voz.falando('instrutor'))) mostrarFala(); // espera a voz terminar
   }
   function desenharEscola() {
     if (!escola?.L) return;
@@ -729,6 +732,7 @@ export function montar(area, ctl) {
 
   function sairDoVoo() {
     rodando = false; pausado = false;
+    voz.calar();
     palco.hidden = true;
     palco.classList.remove('tela-cheia');
     document.documentElement.classList.remove('jogo-tela-cheia');
@@ -838,8 +842,9 @@ export function montar(area, ctl) {
     torreEl.innerHTML = `<span class="ic">${/Rádio/.test(quem) ? '📻' : '🗼'}</span><span><b>${quem}:</b> “${texto}”</span>`;
     torreEl.classList.remove('mostra'); void torreEl.offsetWidth; torreEl.classList.add('mostra');
     som.radio();
+    voz.falar(texto, 'radio');
     clearTimeout(torreRelogio);
-    torreRelogio = setTimeout(() => torreEl.classList.remove('mostra'), 7000);
+    torreRelogio = setTimeout(() => torreEl.classList.remove('mostra'), Math.max(7000, 2500 + texto.length * 75));
   }
 
   // ---------- Pouso e pane ----------
@@ -1308,12 +1313,14 @@ export function montar(area, ctl) {
     pausaEl.setAttribute('aria-label', sim ? 'Continuar' : 'Pausar');
     som.pausar(sim);
     if (sim) {
+      voz.calar();
       const o = opcoes();
       const mini = { proa: 'girando com a proa', norte: 'norte para cima', oculto: 'escondido' }[o.minimapa];
       const opcoesCartao = [['Continuar', () => pausar(false)], [`Câmera: ${nomeCamera(camera)[1]}`, () => { trocarCamera(); pausar(true); }], [`Minimapa: ${mini}`, () => {
         const ord = ['proa', 'norte', 'oculto'];
         prefs.voo = { ...opcoes(), minimapa: ord[(ord.indexOf(opcoes().minimapa) + 1) % 3] }; guardar(); tempoMini = 1; pausar(true);
       }], ['🗺️ Mapa', () => { pausar(false); abrirMapa(); }]];
+      if (voz.temVoz()) opcoesCartao.push([`🗣️ Voz: ${voz.vozLigada() ? 'ligada' : 'desligada'}`, () => { voz.trocarVoz(); pausar(true); }]);
       if (entrada.inclinar) opcoesCartao.push(['Recentralizar a inclinação', () => { entrada.inclinar.zero = null; pausar(false); }]);
       const nomeAjuda = { facil: 'Fácil', medio: 'Médio', realista: 'Realista' }[o.ajuda];
       if (escola?.L) {

@@ -2,6 +2,7 @@
 // separados por perfil de jogador.
 import { normalizar, mesclarCarteiras } from './loja.js';
 import { mesclarDados as mesclarCastelos } from './castelos.js';
+import { mesclarDados as mesclarNavio } from './navio.js';
 import { mesclarDados as mesclarDoramas } from './doramas.js';
 import { normalizarDados as normalizarCera, mesclarDados as mesclarCera } from './cera.js';
 import { normalizarDados as normalizarSlime, mesclarDados as mesclarSlime } from './slime.js';
@@ -157,6 +158,7 @@ function montarPrefs(dados) {
   const p = {
     nivel: inicial.nivel ?? 'medio',
     som: inicial.som ?? true,
+    voz: inicial.voz ?? true, // rádio e instrutor falando em voz alta
     historico: inicial.historico ?? [],
     personagem: inicial.personagem ?? { pele: 1, roupa: 0 },
     carteira: normalizar(inicial.carteira),
@@ -167,6 +169,7 @@ function montarPrefs(dados) {
     detetive: inicial.detetive === 'ness' ? 'ness' : 'antonella', // quem investiga no Detetive pelo Mundo
     quebraTamanho: inicial.quebraTamanho ?? null, // peças do próximo quebra-cabeça
     bichinho: inicial.bichinho ?? null, // o bichinho virtual (null = ainda não adotou)
+    navio: inicial.navio ?? null, // Rota dos Portos: porto em que o navio está, viagens, estrelas e as escolhas de hora e tempo
     castelos: inicial.castelos ?? null, // Guerra dos Castelos: munições compradas, cenário, terreno e estrelas dos desafios
     doramas: inicial.doramas ?? null, // Quiz de Doramas: estrelas dos episódios, ajudas, temas, conquistas, figurinhas e recordes
     cera: inicial.cera ? normalizarCera(inicial.cera) : null, // Squishy de Cera: squishies e ceras comprados, estrelas das encomendas e a estante
@@ -239,7 +242,7 @@ export function montarCopia(jogos) {
     const s = lerSalvo(id);
     if (s) salvos[id] = s;
   }
-  return { app: MARCA, versao: 1, criada: Date.now(), perfil: perfilAtual().nome, nivel: prefs.nivel, som: prefs.som, personagem: prefs.personagem, carteira: prefs.carteira, perseguidorFloresta: prefs.perseguidorFloresta, bonusDocinhos: prefs.bonusDocinhos, bonusPescaria: prefs.bonusPescaria, bichinho: prefs.bichinho, castelos: prefs.castelos, doramas: prefs.doramas, voo: prefs.voo, cera: prefs.cera, slime: prefs.slime, salao: prefs.salao, historico: prefs.historico, salvos };
+  return { app: MARCA, versao: 1, criada: Date.now(), perfil: perfilAtual().nome, nivel: prefs.nivel, som: prefs.som, personagem: prefs.personagem, carteira: prefs.carteira, perseguidorFloresta: prefs.perseguidorFloresta, bonusDocinhos: prefs.bonusDocinhos, bonusPescaria: prefs.bonusPescaria, bichinho: prefs.bichinho, navio: prefs.navio, castelos: prefs.castelos, doramas: prefs.doramas, voo: prefs.voo, cera: prefs.cera, slime: prefs.slime, salao: prefs.salao, historico: prefs.historico, salvos };
 }
 
 const chaveDoRegistro = (h) => `${h.j}|${h.r}|${h.t}|${h.tempo ?? ''}`;
@@ -281,6 +284,7 @@ export function restaurarCopia(texto, jogos) {
   if (copia.bichinho && !prefs.bichinho) prefs.bichinho = copia.bichinho;
   if (copia.bonusDocinhos && !prefs.bonusDocinhos) prefs.bonusDocinhos = copia.bonusDocinhos;
   if (copia.bonusPescaria && !prefs.bonusPescaria) prefs.bonusPescaria = copia.bonusPescaria;
+  if (copia.navio) prefs.navio = mesclarNavio(prefs.navio, copia.navio);
   if (copia.castelos) prefs.castelos = mesclarCastelos(prefs.castelos, copia.castelos);
   if (copia.voo) prefs.voo = mesclarVoo(prefs.voo, copia.voo);
   if (copia.doramas) prefs.doramas = mesclarDoramas(prefs.doramas, copia.doramas);
