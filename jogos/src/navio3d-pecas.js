@@ -64,8 +64,8 @@ export function casco(C) {
   const dentro = tira(conves, (t) => conves(t) + 0.95); dentro.index.array.reverse(); dentro.computeVertexNormals(); p.push({ geo: dentro, matriz: M(0, 0, 0, 0, 0, 0, 0.985, 1, 0.997), cor: '#d9d5ca' }); return p;
 }
 // O nome do navio pintado nos dois lados da proa e na popa.
-export function nomear(g, z, y = 3.3) {
-  const nome = textura(512, 96, (c) => { c.clearRect(0, 0, 512, 96); c.fillStyle = '#fff'; c.font = `800 ${NAVIO.nome.length > 10 ? 46 : 78}px "Baloo 2", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(NAVIO.nome.toUpperCase(), 256, 52); });
+export function nomear(g, z, y = 3.3, escrito = NAVIO.nome) {
+  const nome = textura(512, 96, (c) => { c.clearRect(0, 0, 512, 96); c.fillStyle = '#fff'; c.font = `800 ${escrito.length > 10 ? 46 : 78}px "Baloo 2", sans-serif`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(escrito.toUpperCase(), 256, 52); });
   const mn = new THREE.MeshStandardMaterial({ map: nome, transparent: true, roughness: 0.6, polygonOffset: true, polygonOffsetFactor: -2, side: THREE.FrontSide });
   for (const s of [-1, 1]) { const m = new THREE.Mesh(new THREE.PlaneGeometry(8, 1.5), mn); m.position.set(s * (NAVIO.boca / 2 - 0.02), y, z); m.rotation.y = s * R90; g.add(m); }
   const pp = new THREE.Mesh(new THREE.PlaneGeometry(7, 1.3), mn); pp.position.set(0, 3.2, NAVIO.comprimento / 2 + 0.06); g.add(pp);

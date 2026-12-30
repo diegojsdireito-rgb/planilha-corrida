@@ -5,7 +5,8 @@ import * as N from '../navio.js';
 import * as M from '../navio-mundo.js';
 import * as voz from '../voz.js';
 import { criarPesca, HEROI_PESCA } from './navio-pesca.js';
-import { PORTO as P_PORTO } from '../pesca.js';
+import * as PC from '../pesca.js';
+const P_PORTO = PC.PORTO;
 
 export const INFO = {
   id: 'navio', nome: 'Rota dos Portos', descricao: 'Carregue o navio e leve a carga entre as ilhas', solo: true, semNivel: true, rotuloNovo: '🎲 Viagem surpresa',
@@ -20,6 +21,7 @@ export const INFO = {
     'São seis portos: Azul, Serrano, Coqueiral, Dunas, Baía do Farol e Vulcão. Viagem mais longa paga mais. Carga gelada tem prazo. Carga pesada deixa o navio mais lento. Carga frágil estraga mais se bater. Bater só arranha o navio e diminui o pagamento; ninguém se machuca.',
     'Temporada do Caranguejo: escolha qual caranguejo pescar e quantos precisa trazer em 4 dias. No mar gelado, o sonar mostra a profundidade, o tipo de fundo e sinais de bicho. Solte 3 ou 4 covos em lugares diferentes, espere umas 18 horas e puxe: o mapa guarda quantos vieram em cada um. Depois solte o resto no melhor lugar.',
     'Na mesa, só ficam os machos grandes da espécie do contrato. Fêmeas com ovos, pequenos e outras espécies voltam para o mar: separar certo dá bônus. Toque na placa da seta para ela mostrar o porto. Cada caranguejo tem a sua isca preferida.',
+    'O Vento Sul, o barco azul, disputa a temporada com você. Ele para em cima dos cardumes: dá para seguir! Pescar mais que ele dá 20 moedas. Batendo metas, você libera os caranguejos raros, e com moedas melhora o barco. A temporada fica guardada se você sair no meio.',
     'Escolha a hora e o tempo. Com chuva e, principalmente, com tempestade as ondas ficam grandes e balançam o navio. Dentro dos portos o mar é calmo.',
     'O rádio do porto, o prático e o imediato falam em voz alta, em português. Para desligar a voz, toque em pausar.',
     'Arraste o dedo no mar para olhar em volta. O botão Câmera troca a vista, até a de dentro da ponte de comando.',
@@ -53,11 +55,25 @@ export function montar(area, ctl) {
   // ---------- Tela inicial ----------
   function desenharInicio() {
     const d = dados(); const op = (nome, lista, val) => `<div class="nv-op" role="radiogroup" aria-label="${nome}">${[...lista, { id: 'sortear', nome: 'Sortear', icone: '🎲' }].map((o) => `<button role="radio" data-${nome}="${o.id}" aria-checked="${o.id === val}"><i>${o.icone}</i>${o.nome}</button>`).join('')}</div>`;
-    inicio.innerHTML = `<div class="nv-heroi">${HEROI}</div><div class="nv-fichas"><span>⚓ <b>${M.porto(d.porto).nome}</b></span><span>🚢 <b>${d.viagens}</b> ${d.viagens === 1 ? 'viagem' : 'viagens'}</span><span>⭐ <b>${d.estrelas}</b></span><span>${MOEDA} <b>${(prefs.carteira?.moedas ?? 0).toLocaleString('pt-BR')}</b></span></div><h3 class="nv-t">Seu navio</h3><div class="nv-frota">${N.NAVIOS.map((q) => { const tem = d.navios.includes(q.id); return `<button data-navio="${q.id}" aria-pressed="${q.id === d.navio}"><i>${q.icone}</i><b>${q.nome}</b><small>${q.tipo} · ${q.lugares} caixas</small><small>${q.texto}</small><span class="${tem ? '' : 'preco'}">${q.id === d.navio ? '✓ Em uso' : tem ? 'Usar' : `${q.preco} ${MOEDA}`}</span></button>`; }).join('')}</div><p class="nv-aviso" role="status" hidden></p><h3 class="nv-t">Hora</h3>${op('hora', M.HORAS, d.hora)}<h3 class="nv-t">Tempo</h3>${op('tempo', M.TEMPOS, d.tempo)}<button class="botao nv-ir" data-ir>⚓ Ir para o porto</button><button class="nv-pesca" data-ir-pesca>${HEROI_PESCA}<span><b>🦀 Temporada do Caranguejo</b><small>Vá ao mar gelado com sonar e covos e volte com a meta cumprida.${d.pesca.temporadas ? ` Já pescou ${d.pesca.caranguejos} caranguejos em ${d.pesca.temporadas} ${d.pesca.temporadas === 1 ? 'temporada' : 'temporadas'}.` : ''}</small></span></button><details class="nv-conq"${conqAberto ? ' open' : ''}><summary>🏆 Missões e conquistas <b>${d.feitas.length}/${N.CONQUISTAS.length}</b></summary>${[['missao', 'Missões', 'Cumpra numa viagem só.'], ['conquista', 'Conquistas', 'Vá juntando aos poucos.']].map(([tp, nome, sub]) => `<h4>${nome} <small>${sub}</small></h4>${N.CONQUISTAS.filter((c) => c.tipo === tp).map((c) => { const ok = d.feitas.includes(c.id); const [a, b] = c.de ? c.de(d) : [0, 0]; return `<div class="nv-cq${ok ? ' ok' : ''}"><i>${c.icone}</i><span><b>${c.nome}</b><small>${c.texto}${c.de && !ok ? ` <em>${Math.min(a, b)} de ${b}</em>` : ''}</small></span><span class="pg">${ok ? '✓' : `+${c.moedas} ${MOEDA}`}</span></div>`; }).join('')}`).join('')}</details>`;
+    inicio.innerHTML = `<div class="nv-heroi">${HEROI}</div><div class="nv-fichas"><span>⚓ <b>${M.porto(d.porto).nome}</b></span><span>🚢 <b>${d.viagens}</b> ${d.viagens === 1 ? 'viagem' : 'viagens'}</span><span>⭐ <b>${d.estrelas}</b></span><span>${MOEDA} <b>${(prefs.carteira?.moedas ?? 0).toLocaleString('pt-BR')}</b></span></div><h3 class="nv-t">Seu navio</h3><div class="nv-frota">${N.NAVIOS.map((q) => { const tem = d.navios.includes(q.id); return `<button data-navio="${q.id}" aria-pressed="${q.id === d.navio}"><i>${q.icone}</i><b>${q.nome}</b><small>${q.tipo} · ${q.lugares} caixas</small><small>${q.texto}</small><span class="${tem ? '' : 'preco'}">${q.id === d.navio ? '✓ Em uso' : tem ? 'Usar' : `${q.preco} ${MOEDA}`}</span></button>`; }).join('')}</div><p class="nv-aviso" role="status" hidden></p><h3 class="nv-t">Hora</h3>${op('hora', M.HORAS, d.hora)}<h3 class="nv-t">Tempo</h3>${op('tempo', M.TEMPOS, d.tempo)}<button class="botao nv-ir" data-ir>⚓ Ir para o porto</button>${oficina(d.pesca, 0)}<button class="nv-pesca" data-ir-pesca>${HEROI_PESCA}<span><b>🦀 Temporada do Caranguejo</b><small>Vá ao mar gelado com sonar e covos e volte com a meta cumprida.${d.pesca.temporadas ? ` Já pescou ${d.pesca.caranguejos} caranguejos em ${d.pesca.temporadas} ${d.pesca.temporadas === 1 ? 'temporada' : 'temporadas'}.` : ''}</small></span></button>${oficina(d.pesca, 1)}<details class="nv-conq"${conqAberto ? ' open' : ''}><summary>🏆 Missões e conquistas <b>${d.feitas.length}/${N.CONQUISTAS.length}</b></summary>${[['missao', 'Missões', 'Cumpra numa viagem só.'], ['conquista', 'Conquistas', 'Vá juntando aos poucos.']].map(([tp, nome, sub]) => `<h4>${nome} <small>${sub}</small></h4>${N.CONQUISTAS.filter((c) => c.tipo === tp).map((c) => { const ok = d.feitas.includes(c.id); const [a, b] = c.de ? c.de(d) : [0, 0]; return `<div class="nv-cq${ok ? ' ok' : ''}"><i>${c.icone}</i><span><b>${c.nome}</b><small>${c.texto}${c.de && !ok ? ` <em>${Math.min(a, b)} de ${b}</em>` : ''}</small></span><span class="pg">${ok ? '✓' : `+${c.moedas} ${MOEDA}`}</span></div>`; }).join('')}`).join('')}</details>`;
     inicio.querySelector('.nv-conq').ontoggle = (e) => { conqAberto = e.currentTarget.open; };
     for (const b of inicio.querySelectorAll('[data-navio]')) b.onclick = () => escolherNavio(b.dataset.navio);
     for (const k of ['hora', 'tempo']) for (const b of inicio.querySelectorAll(`[data-${k}]`)) b.onclick = () => { ctl.som('clique'); dados()[k] = b.dataset[k]; guardar(); desenharInicio(); };
-    inicio.querySelector('[data-ir]').onclick = () => { ctl.som('clique'); entrar(); }; inicio.querySelector('[data-ir-pesca]').onclick = () => { ctl.som('clique'); entrar(true); };
+    inicio.querySelector('[data-ir]').onclick = () => { ctl.som('clique'); entrar(); }; inicio.querySelector('[data-ir-pesca]').onclick = () => { ctl.som('clique'); entrar(true); }; const bc = inicio.querySelector('[data-continuar]'); if (bc) bc.onclick = () => { ctl.som('clique'); entrar(true, true); };
+    inicio.querySelector('.nv-of').ontoggle = (e) => { ofAberto = e.currentTarget.open; }; for (const b of inicio.querySelectorAll('[data-mel]')) b.onclick = () => melhorar(b.dataset.mel);
+  }
+  // a parte da pesca na tela inicial: continuar a temporada (antes do cartão) e, depois dele, melhorias e conquistas
+  let ofAberto = false; let msgOf = '';
+  function oficina(p, parte) {
+    if (!parte) { const q = p.salva; return q ? `<button class="botao nv-ir nv-cont" data-continuar>▶ Continuar a pesca<small>${PC.especie(q.especie).nome} · ${PC.relogio(q.hora)} · ${q.tanque} de ${q.alvo}</small></button>` : ''; }
+    return `<details class="nv-conq nv-of"${ofAberto ? ' open' : ''}><summary>🔧 Barco de pesca e prêmios <b>${p.mel.length + p.feitas.length}/${PC.MELHORIAS.length + PC.CONQUISTAS.length}</b></summary><h4>Melhorias <small>Valem a partir da próxima temporada.</small></h4>${msgOf ? `<p class="nv-aviso" style="margin:6px 0" role="status">${msgOf}</p>` : ''}${PC.MELHORIAS.map((m) => { const ok = p.mel.includes(m.id); return `<div class="nv-cq${ok ? ' ok' : ''}"><i style="filter:none;opacity:1">${m.icone}</i><span><b>${m.nome}</b><small>${m.texto}</small></span>${ok ? '<span class="pg">✓ No barco</span>' : `<button class="nv-compra" data-mel="${m.id}">${m.preco} ${MOEDA}</button>`}</div>`; }).join('')}${[['missao', 'Missões', 'Cumpra numa temporada só.'], ['conquista', 'Conquistas', 'Vá juntando aos poucos.']].map(([tp, nome, sub]) => `<h4>${nome} <small>${sub}</small></h4>${PC.CONQUISTAS.filter((c) => c.tipo === tp).map((c) => { const ok = p.feitas.includes(c.id); const [a, b] = c.de ? c.de(p) : [0, 0]; return `<div class="nv-cq${ok ? ' ok' : ''}"><i>${c.icone}</i><span><b>${c.nome}</b><small>${c.texto}${c.de && !ok ? ` <em>${Math.min(a, b)} de ${b}</em>` : ''}</small></span><span class="pg">${ok ? '✓' : `+${c.moedas} ${MOEDA}`}</span></div>`; }).join('')}`).join('')}</details>`;
+  }
+  function melhorar(id) {
+    const p = dados().pesca; const m = PC.MELHORIAS.find((q) => q.id === id); const tenho = prefs.carteira?.moedas ?? 0; if (p.mel.includes(id)) return;
+    if (tenho < m.preco) { ctl.som('erro'); msgOf = `Faltam ${m.preco - tenho} moedas para: ${m.nome}.`; certeza = null; }
+    else if (certeza !== `mel-${id}`) { certeza = `mel-${id}`; ctl.som('clique'); msgOf = `Comprar ${m.nome} por ${m.preco} moedas? Toque de novo para confirmar.`; }
+    else { certeza = null; p.mel.push(id); prefs.carteira = { ...prefs.carteira, moedas: tenho - m.preco }; const g = premiar(PC.conferir(p)); ctl.som('vitoria'); msgOf = `${m.nome}: instalado no Estrela do Norte!${g.length ? ` 🏆 ${g.map((c) => c.nome).join(', ')}!` : ''}`; }
+    ofAberto = true; guardar(); desenharInicio();
   }
   let conqAberto = false; let certeza = null;
   // Usar um navio que já é seu, ou comprar (com um segundo toque para confirmar).
@@ -71,13 +87,13 @@ export function montar(area, ctl) {
   }
   function premiar(novas) { const m = novas.reduce((a, c) => a + c.moedas, 0); if (m) prefs.carteira = { ...prefs.carteira, moedas: (prefs.carteira?.moedas ?? 0) + m }; return novas; }
   const sortear = (lista, v) => (v === 'sortear' ? lista[Math.floor(Math.random() * lista.length)].id : v);
-  async function entrar(pescar = false) {
+  async function entrar(pescar = false, continua = false) {
     if (fase !== 'fora') return; naPesca = pescar; voz.liberarVoz(); const g = ++geracao; fase = 'carregando'; voz.carregarFalas('navio'); palco.hidden = false; inicio.hidden = true; document.documentElement.classList.add('jogo-tela-cheia'); abrir('<h2>⚓ Preparando o porto…</h2><p>Enchendo o mar e acendendo o farol.</p>');
     som ??= (await import('../navio-som.js')).criarSomDoNavio(); som.ligar();
     try { const m3 = await import('../navio3d.js'); vista.cameras = m3.CAMERAS; await new Promise((r) => setTimeout(r, 60)); if (g !== geracao) return; cena ??= m3.criarCena(tela3, { reduzirMovimento: reduzir }); } catch { cena = null; }
     if (g !== geracao) return;
     if (!cena) { abrir('<h2>Não deu para abrir o 3D</h2><p>Este aparelho não conseguiu montar o cenário. Feche outros aplicativos e tente de novo.</p>', [['Voltar', sair]]); return; }
-    medir(); montarMini(); N.prepararRotas(); ambiente(); noPorto(); rodando = true; ant = performance.now(); requestAnimationFrame(quadro);
+    medir(); montarMini(); N.prepararRotas(); ambiente(); if (continua) voltarAPescar(); else noPorto(); rodando = true; ant = performance.now(); requestAnimationFrame(quadro);
   }
   function ambiente() { const d = dados(); N.usarNavio(naPesca ? N.PESQUEIRO.id : d.navio); horaAtual = naPesca ? 'manha' : sortear(M.HORAS, d.hora); tempoAtual = sortear(M.TEMPOS, d.tempo); ondas = M.TEMPOS.find((q) => q.id === tempoAtual).onda; pintar(); }
   const pintar = () => cena.montar({ hora: horaAtual, tempo: tempoAtual, semente: dados().viagens + 1, frio: naPesca });
@@ -89,13 +105,18 @@ export function montar(area, ctl) {
   // quem fala: o rádio do porto, o prático (os dois pelo rádio) ou o imediato, que está na ponte
   function dizer(tx, seg = 5, quem = null, soVoz = false) {
     if (soVoz) { if (prefs.som) som.radio(); voz.falar(tx, 'radio'); return; } if (tx === msgT && performance.now() < msgAte) return; msgT = tx; msgEl.textContent = ''; if (quem) msgEl.append(el('small', '', `${quem === 'Imediato' ? '🧑‍✈️' : '📻'} ${quem}`)); msgEl.append(tx); msgEl.classList.add('ver'); msgAte = performance.now() + Math.max(seg, quem ? 2.5 + tx.length * 0.07 : 0) * 1000;
-    if (quem) { const r = quem !== 'Imediato'; if (r && prefs.som) som.radio(); voz.falar(tx, r ? 'radio' : 'bordo'); }
+    if (quem) { const r = quem !== 'Imediato'; if (r && prefs.som) som.radio(); voz.falar(tx, quem === 'Vento Sul' ? 'mulher' : r ? 'radio' : 'bordo'); }
   }
   const radioDe = (id) => `Rádio ${M.porto(id).nome}`;
 
   // ---------- A temporada do caranguejo ----------
   let naPesca = false; const aqui = () => (naPesca ? P_PORTO : dados().porto);
-  const pesca = criarPesca({ $, dizer, dados, cmd, grande, abrir, fechar: () => fechar(), sair: () => sair(), trocarRapido: (v) => trocarRapido(v), periodo, atracar: () => atracar(), som: (q) => ctl.som(q), golpe: (f) => som.golpe(f), espirrar: () => som?.espirrar(), pancada: () => pancada(),
+  // volta para o meio da temporada guardada, no mesmo lugar e na mesma hora
+  function voltarAPescar() {
+    n = N.novoNavio(P_PORTO); trab = null; man = null; viagem = 0; cmd.maquina = cmd.leme = 0; olhar.giro = olhar.alto = 0; if (!pesca.continuar(n)) return noPorto();
+    const T = pesca.temporada(); tempoAtual = M.TEMPOS.some((q) => q.id === T.clima) ? T.clima : tempoAtual; ondas = M.TEMPOS.find((q) => q.id === tempoAtual).onda; horaAtual = PC.horaDoDia(T.hora); pintar(); ct = { de: P_PORTO, para: P_PORTO, caixas: 0, prazo: 1 }; cena.porCarga(0, 1, '#fff'); fase = 'mar'; fechar(); mostrar(); dizer(PC.FALAS.continua, 4, 'Imediato');
+  }
+  const pesca = criarPesca({ n: () => n, guardar, clima: () => tempoAtual, rival: (tx) => dizer(tx, 6, 'Vento Sul'), falaRival: (tx) => voz.falar(tx, 'mulher'), $, dizer, dados, cmd, grande, abrir, fechar: () => fechar(), sair: () => sair(), trocarRapido: (v) => trocarRapido(v), periodo, atracar: () => atracar(), som: (q) => ctl.som(q), golpe: (f) => som.golpe(f), espirrar: () => som?.espirrar(), pancada: () => pancada(),
     parar(v) { pausado = v; ant = performance.now(); }, pagar(m) { prefs.carteira = { ...prefs.carteira, moedas: (prefs.carteira?.moedas ?? 0) + m }; guardar(); }, denovo() { fechar(); ambiente(); noPorto(); },
     pronto() { ct = { de: P_PORTO, para: P_PORTO, caixas: 0, prazo: 1 }; fase = 'pronto'; mostrar(); grande.textContent = '⚓ Zarpar!'; grande.disabled = false; grande.hidden = false; } });
 
@@ -176,9 +197,10 @@ export function montar(area, ctl) {
     x.translate(...a); x.rotate(n.rumo); x.fillStyle = '#fff'; x.beginPath(); x.moveTo(0, -20); x.lineTo(10, 14); x.lineTo(-10, 14); x.closePath(); x.lineWidth = 4; x.stroke(); x.fill(); c.querySelector('h2').after(m);
   }
   function pausar() { if (pausado || !['carregar', 'descarregar', 'pronto', 'saindo', 'mar', 'chegando'].includes(fase)) return; pausado = true; voz.calar(); cartaoPausa(); }
-  function cartaoPausa() { abrir('<h2>⏸️ Pausado</h2><p>O navio espera por você.</p>', [['Continuar', continuar], ...(voz.temVoz() ? [[`🗣️ Voz: ${voz.vozLigada() ? 'ligada' : 'desligada'}`, () => { voz.trocarVoz(); cartaoPausa(); }]] : []), ['Sair do jogo', sair]]); }
+  function cartaoPausa() { abrir(`<h2>⏸️ Pausado</h2><p>${naPesca ? 'A temporada fica guardada: se sair, dá para continuar depois.' : 'O navio espera por você.'}</p>`, [['Continuar', continuar], ...(voz.temVoz() ? [[`🗣️ Voz: ${voz.vozLigada() ? 'ligada' : 'desligada'}`, () => { voz.trocarVoz(); cartaoPausa(); }]] : []), ['Sair do jogo', sair]]); }
   function continuar() { pausado = false; fechar(); ant = performance.now(); }
   function sair() {
+    if (naPesca && fase === 'mar') pesca.salvar(n);
     geracao++; rodando = false; fase = 'fora'; pausado = false; voz.calar(); fechar(); som?.desligar(); cena?.destruir(); cena = null; palco.hidden = true; inicio.hidden = false; document.documentElement.classList.remove('jogo-tela-cheia'); desenharInicio();
     trocarTela();
   }
@@ -227,7 +249,7 @@ export function montar(area, ctl) {
   ligarOlhar(tela);
   $('[data-sair]').onclick = () => { if (fase === 'porto' || fase === 'entregue' || fase === 'carregando') sair(); else pausar(); }; $('[data-pausa]').onclick = pausar; $('[data-mapa]').onclick = mapa; mini.onclick = mapa; $('[data-cam]').onclick = trocarCamera; $('[data-rapido]').onclick = () => { ctl.som('clique'); trocarRapido(); }; $('[data-buz]').onclick = () => som.buzina(); grande.onclick = () => { if (fase === 'pronto') zarpar(); else if (fase === 'mar' && naPesca) { if (!pausado) pesca.acao(n); } else if (fase === 'mar' && N.podeAtracar(n, ct.para).ok) atracar(); };
   const tecla = (e) => { if (fase === 'fora' || pausado) return; const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; if (e.type === 'keydown') { if (/^Arrow/.test(k)) e.preventDefault(); teclas.add(k); if (!e.repeat && fase === 'mar') { if (k === 'c') trocarCamera(); if (k === ' ' && naPesca) { e.preventDefault(); pesca.acao(n); } if (k === 'b') som.buzina(); } if (k === ' ' && trab?.mao) { e.preventDefault(); soltar(); } if (k === 'Escape') pausar(); } else teclas.delete(k); };
-  const some = () => { if (document.hidden) { teclas.clear(); pausar(); } }; const medir = () => { if (cena && !palco.hidden) cena.redimensionar(palco.clientWidth, palco.clientHeight, devicePixelRatio); };
+  const some = () => { if (document.hidden) { teclas.clear(); if (naPesca && fase === 'mar') pesca.salvar(n); pausar(); } }; const medir = () => { if (cena && !palco.hidden) cena.redimensionar(palco.clientWidth, palco.clientHeight, devicePixelRatio); };
   document.addEventListener('keydown', tecla); document.addEventListener('keyup', tecla); document.addEventListener('visibilitychange', some); const obs = new ResizeObserver(medir); obs.observe(palco);
   desenharInicio(); if (voz.vozLigada()) voz.carregarFalas('navio'); // a voz já vem vindo enquanto a pessoa escolhe
   if (location.search.includes('demo')) window.navioDemo = { anima: () => pesca.cena()?.cena?.t ?? 0, estado: () => ({ fase, trab: trab && { ...trab }, n: { ...n }, ct, viagem, info: cena?.info(), rota: ct && n ? (naPesca ? pesca.alvo(n) : N.guiar(n, ct.para)) : null, pesca: pesca.temporada(), cmd: { ...cmd } }), comando: (c) => Object.assign(cmd, c), mover: (o) => Object.assign(n, o), olhar: (o) => Object.assign(olhar, o, { solto: -99 }), adiantar(s) { for (let k = 0; k < s * 30; k++) avancar(1 / 30); } };
