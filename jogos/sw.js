@@ -91,6 +91,7 @@ const ARQUIVOS = [
   'icones/icone.svg',
   'index.html',
   'manifest.webmanifest',
+  // vozes/ (as falas gravadas do navio e do Céu Aberto) também: descem quando o jogo é aberto
   // modelos/dj.glb, modelos/ness.glb e os rostos deles ficam de fora: só são baixados (e guardados) quando alguém escolhe o personagem
   'modelos/antonella.glb',
   'modelos/rosto-antonella.webp',

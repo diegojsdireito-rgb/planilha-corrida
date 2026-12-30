@@ -79,3 +79,13 @@ test('fluidez: tablet desenha menos pontos por área, aparelho lento desce e o r
   const lento = roda('t-lento', (p, q) => 0.07 * (p / 1.2) ** 2 * (0.6 + 0.4 * q)); assert.ok(lento.final < 0.0225 && lento.trocas < 8);
   assert.equal(roda('t-energia', () => 0.01, 1 / 30).grau, 0); // travado em 30 por economia de energia: não estraga a imagem à toa
 });
+
+test('voz gravada: todas as falas do navio têm gravação, e os arquivos conferem', async () => {
+  const { readFileSync, statSync } = await import('node:fs'); const V = await import('../jogos/src/voz.js'); const base = new URL('../jogos/vozes/', import.meta.url);
+  const l = JSON.parse(readFileSync(new URL('navio.json', base), 'utf8')); const F = N.FALAS; const tem = (t, papel) => { for (const f of V.frasesDe(t, papel)) assert.ok(l[f.chave], `falta gravar: ${f.chave}`); };
+  for (const p of M.PORTOS) { for (const k of ['contratos', 'bemVindo', 'pronto', 'chegando']) tem(F[k](p.id), 'radio'); tem(F.seuNavio(p.id, true), 'bordo'); }
+  for (const p of M.PORTOS) for (let v = 0; v < 60; v++) for (const c of N.ofertas(p.id, v)) { tem(F.fechado(c.caixas, c.empresa), 'radio'); tem(F.entregue(c.paga, true), 'radio'); tem(F.entregue(N.pagamento(c, { batidas: 9, tempo: 9999 }).moedas, false), 'radio'); }
+  for (const k of ['rebocador', 'encostar']) tem(F[k], 'radio'); for (const k of ['encostou', 'raso', 'boa', 'devagar']) tem(F[k], 'bordo');
+  for (const j of ['navio', 'voo']) { const q = JSON.parse(readFileSync(new URL(`${j}.json`, base), 'utf8')); const tam = statSync(new URL(`${j}.bin`, base)).size; for (const [i, n] of Object.values(q)) assert.ok(n > 1000 && i + n <= tam); }
+  const voo = JSON.parse(readFileSync(new URL('voo.json', base), 'utf8')); for (const t of ['Sabiá, vento 080° 8 nós, livre decolagem pista 09.', 'Condor, vento calmo, livre pouso pista 27. Trem embaixo?']) for (const f of V.frasesDe(t, 'radio')) assert.ok(voo[f.chave], f.chave);
+});

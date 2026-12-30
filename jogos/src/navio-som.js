@@ -37,9 +37,9 @@ export function criarSomDoNavio() {
   let proxima = 0;
   return {
     ligar, gaivota,
-    atualizar({ maquina = 0, vel = 0, onda = 1, chuva = 0, guindaste = 0, vento = 0.4, gaivotas = 0, mudo = false }) {
+    atualizar({ maquina = 0, vel = 0, onda = 1, chuva = 0, guindaste = 0, vento = 0.4, gaivotas = 0, fala = false, mudo = false }) {
       const vivo = contextoDeAudio(); if (!vivo) { if (n) ir(n.mestre.gain, 0, 0.1); return; } if (n && vivo !== c) n = null; if (!n && !ligar()) return; // depois de uma ligação ou de sair do app, o iPhone deixa o som parado: aqui ele volta
-      const m = Math.abs(maquina); ir(n.mestre.gain, mudo ? 0 : 0.9, 0.15);
+      const m = Math.abs(maquina); ir(n.mestre.gain, mudo ? 0 : fala ? 0.42 : 0.9, 0.15);
       ir(n.g.gain, 0.05 + m * 0.13); ir(n.o1.frequency, 24 + m * 22, 0.7); ir(n.o2.frequency, 48.6 + m * 44, 0.7); ir(n.mar.fi.frequency, 480 + onda * 120);
       ir(n.mar.g.gain, 0.05 + onda * 0.035, 0.5); ir(n.chuva.g.gain, chuva * 0.06); const v = Math.min(1, Math.abs(vel) / 13);
       ir(n.agua.g.gain, 0.012 + v * 0.09); ir(n.onda1.g.gain, 0.26 + onda * 0.08, 0.6); ir(n.onda2.g.gain, 0.13 + onda * 0.05, 0.6); ir(n.vento.g.gain, 0.05 + vento * 0.2 + v * 0.05, 0.8); ir(n.assobio.g.gain, vento * 0.16, 0.8);
