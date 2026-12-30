@@ -8,6 +8,7 @@ import { M, texLuz } from './voo3d-pecas.js';
 import * as mundo from './navio-mundo.js';
 import { criarNavio, criarCaixas, montarPorto, montarVila, criarBoia, criarFarol, CORES_CAIXA } from './navio3d-pecas.js';
 import { LUGARES, NAVIO } from './navio.js';
+import { criarFluidez } from './3d/fluidez.js';
 
 const RAD = Math.PI / 180; const V3 = THREE.Vector3; const tmp = new V3(); const tmpC = new THREE.Color();
 const num = (v) => v.toFixed(5);
@@ -168,8 +169,8 @@ function criarChuva(guardar, r) {
 
 // ---------- Cena ----------
 export function criarCena(canvas, { reduzirMovimento = false } = {}) {
-  let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance', logarithmicDepthBuffer: true }); if (!renderer.getContext()) throw new Error('sem contexto'); } catch { return null; }
-  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 0.8; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  let renderer; try { renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); if (!renderer.getContext()) throw new Error('sem contexto'); } catch { return null; }
+  renderer.outputColorSpace = THREE.SRGBColorSpace; renderer.toneMapping = THREE.CustomToneMapping; renderer.toneMappingExposure = 0.8; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
   const cena = new THREE.Scene(); const camera = new THREE.PerspectiveCamera(50, 1, 0.6, 42000); const desc = []; const guardar = (x) => { desc.push(x); return x; };
   const sol = new THREE.DirectionalLight(0xffffff, 3); cena.add(sol, sol.target); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); sol.shadow.bias = -0.0005; sol.shadow.normalBias = 0.12; Object.assign(sol.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 1, far: 700 });
   const relevo = criarSombraDoRelevo(mundo.MAPA, 26, mundo.altura); const u = { ...uniformesDoCeu(), ...relevo.u };
@@ -209,7 +210,7 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   const matFacho = guardar(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { f: { value: 0.3 } }, vertexShader: '#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying float vL, vB; void main() { vL = position.z / 620.0; vec3 nv = normalize(normalMatrix * normal); vec3 pv = normalize((modelViewMatrix * vec4(position, 1.0)).xyz); vB = dot(nv, pv); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n#include <logdepthbuf_vertex>\n}', fragmentShader: '#include <common>\n#include <logdepthbuf_pars_fragment>\nvarying float vL, vB; uniform float f; void main() {\n#include <logdepthbuf_fragment>\n gl_FragColor = vec4(vec3(1.0, 0.93, 0.7), f * pow(1.0 - vL, 1.7)); float macio = smoothstep(0.0, 0.9, abs(vB)); gl_FragColor.a *= macio * macio * 0.75; }' }));
   const fachos = [...Object.values(portos).map((p) => p.farol), [pf.x, farolao.position.y + 48, pf.z]].map((p, k, l) => { const m = new THREE.Mesh(geoFacho, matFacho); m.position.set(...p); if (k === l.length - 1) m.scale.setScalar(2.2); m.renderOrder = 5; cena.add(m); return m; });
 
-  let hora = HORAS.manha; let clima = CLIMA.sol; let tempo = 0; let forca = 1; let raioEm = 6; let clarao = 0; let trovao = null; let expo = 0.8; const olho = new V3(); const alvo = new V3(); let camPronta = false; let modoAnt = ''; let qual = 1; let W = 1; let H = 1; let dprMax = 1; let pr = 1; let soma = 0; let nq = 0; let caixasAbordo = 0;
+  let hora = HORAS.manha; let clima = CLIMA.sol; let tempo = 0; let forca = 1; let raioEm = 6; let clarao = 0; let trovao = null; let expo = 0.8; const olho = new V3(); const alvo = new V3(); let camPronta = false; let modoAnt = ''; let qual = 1; let W = 1; let H = 1; let pr = 1; let caixasAbordo = 0;
   function montar({ hora: h = 'manha', tempo: tp = 'sol', semente: s = 1 } = {}) {
     hora = HORAS[h] ?? HORAS.manha; clima = CLIMA[tp] ?? CLIMA.sol; forca = mundo.TEMPOS.find((t) => t.id === tp)?.onda ?? 1; const { az, el } = hora.sol; const dir = new V3(Math.sin(az * RAD) * Math.cos(el * RAD), Math.sin(el * RAD), -Math.cos(az * RAD) * Math.cos(el * RAD)); const noite = !!hora.noite;
     const cz = clima.cinza ? new THREE.Color(clima.cinza).multiplyScalar(noite ? 0.12 : 1) : null; const mx = (c) => { const q = new THREE.Color(c); return cz ? q.lerp(cz, clima.mistura) : q; }; const topo = mx(hora.ceu[0]); const meio = mx(hora.ceu[1]); const hor = mx(hora.ceu[2]); const nev = mx(hora.nevoa);
@@ -235,6 +236,8 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   }
   function mudarQualidade(q) { qual = q; arvores.alcance(0.45 + 0.55 * q); aliviar(matMar, q < 0.9); aliviar(matChao, q < 0.7); const m = q < 0.6 ? 1024 : 2048; if (sol.shadow.mapSize.x !== m) { sol.shadow.mapSize.set(m, m); sol.shadow.map?.dispose(); sol.shadow.map = null; } }
 
+  const fluidez = criarFluidez('navio', (p, q) => { if (pr !== p || renderer.getPixelRatio() !== p) { pr = p; renderer.setPixelRatio(p); } if (qual !== q) mudarQualidade(q); });
+
   // n: navio; op: { camera, porto (câmera do cais), giro e alto (arrastar o dedo), t }
   function quadro(n, dtReal, op = {}) {
     const dt = Math.min(0.1, dtReal); tempo = op.t ?? tempo + dt; u.uTempo.value = tempo; const s = Math.sin(n.rumo); const c = Math.cos(n.rumo);
@@ -253,7 +256,7 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     else emVolta(alta ? 128 : 96, 0.2, 0, 11);
     if (!duro) { const chao = Math.max(mundo.altura(D.x, D.z), 0) + 3 + mundo.alturaDaOnda(D.x, D.z, tempo, forca * 0.7); if (D.y < chao) D.y = chao; }
     if (!camPronta || modo !== modoAnt || duro) { olho.copy(D); alvo.copy(A); camPronta = true; modoAnt = modo; } else { const k = 1 - Math.exp(-dt * (Math.abs(g) + Math.abs(al) > 0.001 ? 9 : 2.6)); olho.lerp(D, k); alvo.lerp(A, 1 - Math.exp(-dt * 6)); }
-    camera.fov = alta ? fov + 12 : fov; camera.position.copy(olho); camera.up.set(0, 1, 0); camera.lookAt(alvo); if (duro) camera.rotateZ(n.joga * 0.7); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+    camera.near = duro ? 2.5 : 9; camera.fov = alta ? fov + 12 : fov; camera.position.copy(olho); camera.up.set(0, 1, 0); camera.lookAt(alvo); if (duro) camera.rotateZ(n.joga * 0.7); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
     navio.userData.janelas.visible = modo !== 'ponte';
 
     const cp = camera.position; ceu.position.copy(cp); estrelas.position.copy(cp); const dir = sol.userData.dir; for (const q of [lua, raios, risco]) q.position.copy(cp).addScaledVector(dir, 15000); raios.material.rotation = tempo * 0.012;
@@ -268,12 +271,12 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     let ev = null; if (clima.raio) { raioEm -= dt; if (raioEm < 0) { raioEm = 6 + Math.random() * 9; clarao = reduzirMovimento ? 0.25 : 1; trovao = 0.6 + Math.random() * 1.6; } if (trovao !== null && (trovao -= dt) < 0) { trovao = null; ev = 'trovao'; } } clarao = Math.max(0, clarao - dt * 2.2); renderer.toneMappingExposure = expo * (1 + clarao * 0.9 * (0.75 + 0.25 * Math.sin(clarao * 26)));
     renderer.render(cena, camera);
     // aparelho sofrendo: baixa a resolução e o detalhe aos poucos
-    soma += dtReal; if (++nq >= 24) { const m = soma / nq; soma = 0; nq = 0; if (m > 0.036) { if (pr > 0.8) pr = Math.max(0.75, pr - 0.25); else if (qual > 0.45) mudarQualidade(qual - 0.2); } else if (m < 0.019) { if (qual < 1) mudarQualidade(Math.min(1, qual + 0.2)); else if (pr < dprMax) pr = Math.min(dprMax, pr + 0.25); } if (renderer.getPixelRatio() !== pr) { renderer.setPixelRatio(pr); } }
+    fluidez.medir(dtReal);
     const cd = camera.getWorldDirection(tmp); return { evento: ev, rumoCamera: ((Math.atan2(cd.x, -cd.z) / RAD) + 360) % 360 };
   }
   return {
     montar, quadro, porCarga, porGuindaste, mudarQualidade, soltarCamera() { camPronta = false; },
-    redimensionar(w, h, dpr) { W = Math.max(1, w); H = Math.max(1, h); dprMax = Math.min(2, dpr || 1); pr = Math.min(pr === 1 ? dprMax : pr, dprMax); renderer.setPixelRatio(pr); renderer.setSize(W, H, false); camera.aspect = W / H; camera.updateProjectionMatrix(); },
+    redimensionar(w, h, dpr) { W = Math.max(1, w); H = Math.max(1, h); renderer.setSize(W, H, false); fluidez.tamanho(W, H, dpr); camera.aspect = W / H; camera.updateProjectionMatrix(); },
     info: () => ({ desenhos: renderer.info.render.calls, triangulos: renderer.info.render.triangles, qual, pr, arvores: arvores.total, caixasAbordo }),
     destruir() { ambiente.destruir(); relevo.destruir(); descartar(cena); for (const x of desc) x.dispose?.(); renderer.dispose(); renderer.forceContextLoss?.(); },
   };

@@ -70,3 +70,12 @@ test('dados do navio: entrada estranha vira padrão e a cópia não apaga o que 
   const d = N.normalizarDados({ porto: 'lua', viagens: -3, estrelas: 'x', hora: 9 }); assert.ok(d.porto); assert.ok(d.viagens >= 0); assert.ok(Number.isFinite(d.estrelas));
   assert.equal(N.mesclarDados(N.normalizarDados({ viagens: 8 }), { viagens: 3 }).viagens, 8);
 });
+
+test('fluidez: tablet desenha menos pontos por área, aparelho lento desce e o rápido não muda', async () => {
+  const F = await import('../jogos/src/3d/fluidez.js');
+  assert.equal(F.tetoDePontos(844, 390, 3), 2); const tab = F.tetoDePontos(1180, 820, 2); assert.ok(tab > 1 && tab < 1.3);
+  const roda = (nome, custo, min = 1 / 60) => { let p = 1; let q = 1; let trocas = 0; const f = F.criarFluidez(nome, (a, b) => { p = a; q = b; trocas++; }); f.tamanho(1180, 820, 2); for (let t = 0, k = 0; t < 60; k++) { const d = Math.max(min, custo(p, q)) * (1 + 0.02 * Math.sin(k)); f.medir(d); t += d; } return { grau: f.grau(), trocas, final: custo(p, q) }; };
+  assert.deepEqual([roda('t-rapido', () => 0.008).grau, roda('t-rapido2', () => 0.008).trocas], [0, 1]);
+  const lento = roda('t-lento', (p, q) => 0.07 * (p / 1.2) ** 2 * (0.6 + 0.4 * q)); assert.ok(lento.final < 0.0225 && lento.trocas < 8);
+  assert.equal(roda('t-energia', () => 0.01, 1 / 30).grau, 0); // travado em 30 por economia de energia: não estraga a imagem à toa
+});

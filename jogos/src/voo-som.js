@@ -104,6 +104,7 @@ export function criarSomDoVoo() {
   // velocidade na água (m/s, o Albatroz); avisoTrem: o pi-pi-pi do trem recolhido perto do chão.
   function atualizar({ tipo = 'sabia', rpm = 0, rpms = null, velocidade = 0, estol = false, motorLigado = true, chuva = 0, agua = 0, avisoTrem = false }) {
     if (!n || !c) return;
+    const vivo = contextoDeAudio(); if (vivo && vivo !== c) { n = null; if (!ligar()) return; } // faz o som voltar depois de uma interrupção
     const t = c.currentTime;
     perfil = MOTORES[tipo] ?? MOTORES.sabia;
     const r1 = rpms?.[0] ?? rpm; const r2 = rpms?.[1] ?? 0;
