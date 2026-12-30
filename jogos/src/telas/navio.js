@@ -176,7 +176,7 @@ export function montar(area, ctl) {
   const tecla = (e) => { if (fase === 'fora' || pausado) return; const k = e.key.length === 1 ? e.key.toLowerCase() : e.key; if (e.type === 'keydown') { if (/^Arrow/.test(k)) e.preventDefault(); teclas.add(k); if (!e.repeat && fase === 'mar') { if (k === 'c') trocarCamera(); if (k === 'b') som.buzina(); } if (k === 'Escape') pausar(); } else teclas.delete(k); };
   const some = () => { if (document.hidden) { teclas.clear(); pausar(); } }; const medir = () => { if (cena && !palco.hidden) cena.redimensionar(palco.clientWidth, palco.clientHeight, devicePixelRatio); };
   document.addEventListener('keydown', tecla); document.addEventListener('keyup', tecla); document.addEventListener('visibilitychange', some); const obs = new ResizeObserver(medir); obs.observe(palco);
-  desenharInicio();
+  desenharInicio(); if (voz.vozLigada()) voz.carregarFalas('navio'); // a voz já vem vindo enquanto a pessoa escolhe
   if (location.search.includes('demo')) window.navioDemo = { estado: () => ({ fase, n: { ...n }, ct, viagem, info: cena?.info(), rota: ct && n ? N.guiar(n, ct.para) : null, cmd: { ...cmd } }), comando: (c) => Object.assign(cmd, c), mover: (o) => Object.assign(n, o), olhar: (o) => Object.assign(olhar, o, { solto: -99 }), adiantar(s) { for (let k = 0; k < s * 30; k++) avancar(1 / 30); } };
   // ao sair do jogo pelo app, solta o 3D, os sons e os ouvintes
   const vigia = setInterval(() => {

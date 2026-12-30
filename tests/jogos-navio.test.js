@@ -88,4 +88,6 @@ test('voz gravada: todas as falas do navio têm gravação, e os arquivos confer
   for (const k of ['rebocador', 'encostar']) tem(F[k], 'radio'); for (const k of ['encostou', 'raso', 'boa', 'devagar']) tem(F[k], 'bordo');
   for (const j of ['navio', 'voo']) { const q = JSON.parse(readFileSync(new URL(`${j}.json`, base), 'utf8')); const tam = statSync(new URL(`${j}.bin`, base)).size; for (const [i, n] of Object.values(q)) assert.ok(n > 1000 && i + n <= tam); }
   const voo = JSON.parse(readFileSync(new URL('voo.json', base), 'utf8')); for (const t of ['Sabiá, vento 080° 8 nós, livre decolagem pista 09.', 'Condor, vento calmo, livre pouso pista 27. Trem embaixo?']) for (const f of V.frasesDe(t, 'radio')) assert.ok(voo[f.chave], f.chave);
+  // toda fala fixa do instrutor e das missões, tenha ou não um desenhinho no fim
+  for (const arq of ['voo-escola', 'voo-missoes']) for (const m of readFileSync(new URL(`../jogos/src/${arq}.js`, import.meta.url), 'utf8').matchAll(/falar\(\w+, '((?:[^'\\]|\\.)*)'/g)) for (const f of V.frasesDe(m[1].replace(/\\'/g, "'"), 'instrutor')) assert.ok(voo[f.chave], `falta gravar: ${f.chave}`);
 });

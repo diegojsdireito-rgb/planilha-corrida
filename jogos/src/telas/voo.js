@@ -1412,5 +1412,6 @@ export function montar(area, ctl) {
     telaInicial();
     voar();
   }
+  if (voz.vozLigada()) voz.carregarFalas('voo'); // a voz já vem vindo enquanto a pessoa escolhe
   return { reiniciar: () => vooSurpresa() };
 }

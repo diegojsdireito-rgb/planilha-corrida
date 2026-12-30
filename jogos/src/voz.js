@@ -31,6 +31,7 @@ export function carregarFalas(jogo) {
     if (!l || !d) throw new Error('sem gravações'); pacotes[jogo].falas = { l, d }; return true;
   })().catch(() => { delete pacotes[jogo]; return false; }));
 }
+const chegando = () => Object.values(pacotes).filter((p) => !p.falas); // arquivos ainda sendo baixados
 const gravada = (chave) => { for (const p of Object.values(pacotes)) { const q = p.falas?.l[chave]; if (q) return { d: p.falas.d, i: q[0], n: q[1] }; } return null; };
 async function som_(c, chave) {
   if (prontos.has(chave)) return prontos.get(chave); const g = gravada(chave); if (!g) return null;
@@ -50,7 +51,7 @@ function parar() { if (!tocando) return; const q = tocando; tocando = null; for 
 
 const fila = []; let atual = null; let liberada = false; let relogio = 0;
 
-export const temVoz = () => !!sint();
+export const temVoz = () => !!sint() || Object.keys(pacotes).length > 0;
 export const vozLigada = () => prefs.voz !== false;
 export function trocarVoz() { prefs.voz = !vozLigada(); guardar(); if (!prefs.voz) calar(); return prefs.voz; }
 // O iPhone só deixa falar depois de uma primeira fala dentro de um toque: esta é muda.
@@ -59,6 +60,8 @@ export const falando = (papel) => !!atual && (!papel || atual.papel === papel) &
 function proxima() {
   const s = sint(); if (atual || !fila.length) return; const f = fila.shift(); atual = f;
   const g = temGravacao(f.original, f.papel); if (g.length) { f.ate = performance.now() + 20000; tocarGravacao(f, g, () => { if (atual !== f) return; parar(); atual = null; clearTimeout(relogio); proxima(); }); return; }
+  // a gravação ainda está chegando: espera até 5 segundos antes de usar a voz do aparelho
+  if (!f.esperou && chegando().length) { f.esperou = true; f.ate = performance.now() + 5200; const volta = () => { if (atual !== f) return; clearTimeout(relogio); atual = null; fila.unshift(f); proxima(); }; clearTimeout(relogio); relogio = setTimeout(volta, 5000); Promise.all(chegando()).then(volta); return; }
   if (!s) { atual = null; proxima(); return; }
   const u = new SpeechSynthesisUtterance(f.texto); f.u = u; u.lang = 'pt-BR'; const v = melhorVoz(s.getVoices()); if (v) { u.voice = v; u.lang = v.lang; } Object.assign(u, TOM[f.papel] ?? {});
   f.ate = performance.now() + 2500 + f.texto.length * 110; // se o aparelho não avisar que acabou, a fila anda assim mesmo
@@ -67,7 +70,7 @@ function proxima() {
   try { s.resume(); s.speak(u); } catch { fim(); }
 }
 export function falar(texto, papel = 'radio') {
-  const s = sint(); if ((!s && !temGravacao(texto, papel).length) || !prefs.som || !vozLigada()) return; const t = paraFalar(texto); if (!t) return;
+  const s = sint(); if ((!s && !chegando().length && !temGravacao(texto, papel).length) || !prefs.som || !vozLigada()) return; const t = paraFalar(texto); if (!t) return;
   for (let k = fila.length - 1; k >= 0; k--) if (fila[k].papel === papel) fila.splice(k, 1);
   const f = { texto: t, original: texto, papel }; if (papel === 'radio') fila.unshift(f); else fila.push(f);
   if (atual && (atual.papel === papel || papel === 'radio')) { atual = null; clearTimeout(relogio); parar(); s?.cancel(); }

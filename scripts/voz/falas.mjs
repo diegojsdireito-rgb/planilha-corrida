@@ -1,7 +1,7 @@
 // Lista tudo o que os jogos falam, frase por frase, no mesmo texto que voz.js procura. Uso:
 //   node scripts/voz/falas.mjs navio|voo > falas.json      ([{ v: voz, t: chave, l: como ler }])
 import fs from 'node:fs';
-import { frasesDe, VOZ_DE } from '../../jogos/src/voz.js';
+import { frasesDe, paraFalar, VOZ_DE } from '../../jogos/src/voz.js';
 import * as N from '../../jogos/src/navio.js';
 import * as M from '../../jogos/src/navio-mundo.js';
 import * as E from '../../jogos/src/voo-escola.js';
@@ -34,7 +34,7 @@ export function voo(aviso = false) {
     for (const l of src) {
       if (!/falar\(|marcar\(|fala:|torre:|FALA|dica/.test(l)) continue;
       const papel = /torre:/.test(l) ? 'radio' : 'instrutor';
-      for (const m of l.matchAll(/'((?:[^'\\]|\\.)*)'|`([^`]*)`/g)) { const t = tira(m[1] ?? m[2]); if (!/[.!?…👏]\s*$/u.test(t) || !/ /.test(t)) continue; if (t.includes('${')) { if (aviso) console.error(f, papel, t); for (const parte of t.split(/(?<=[.!?…])\s+/)) if (!parte.includes('${')) por(parte, papel); } else por(t, papel); }
+      for (const m of l.matchAll(/'((?:[^'\\]|\\.)*)'|`([^`]*)`/g)) { const t = tira(m[1] ?? m[2]); if (!/[.!?…]$/.test(paraFalar(t.replace(/\$\{[^}]*\}/g, 'x'))) || !/ /.test(t)) continue; if (t.includes('${')) { if (aviso) console.error(f, papel, t); for (const parte of t.split(/(?<=[.!?…])\s+/)) if (!parte.includes('${')) por(parte, papel); } else por(t, papel); }
     }
   }
   // as falas com partes que mudam: todas as combinações

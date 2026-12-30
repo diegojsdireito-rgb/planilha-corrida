@@ -184,7 +184,7 @@ export const FALAS = {
   entregue: (moedas, perfeita) => (perfeita ? `Entrega perfeita! Você ganhou ${moedas} moedas. Parabéns, capitão!` : `Entrega feita! Você ganhou ${moedas} moedas.`),
   rebocador: 'Aqui é o prático. O rebocador está afastando o navio do cais.',
   encostar: 'Pode deixar comigo, capitão. Vou encostar o navio no cais.',
-  encostou: 'Opa, encostou! Dê ré e vire o leme para sair.',
+  encostou: 'Capitão, nós encostamos! Dê ré e vire o leme para sair.',
   raso: 'Atenção, água rasa ou muro à frente! Vire o leme ou diminua a máquina.',
   boa: 'Velocidade boa! Toque em atracar.',
   devagar: 'Capitão, mais devagar para atracar.',
