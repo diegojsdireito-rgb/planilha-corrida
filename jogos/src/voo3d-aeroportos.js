@@ -2,7 +2,8 @@
 // táxi e pátio, luzes de borda e de cabeceira, PAPI, biruta, torre ou casinha e a decoração de cada
 // um (terminal e hangar na Ilha Azul, chalé na Serra, celeiro e silo na Fazenda, galpão, píer,
 // rampa e boias na Base de Hidroavião). Tudo é montado no referencial da pista e girado no rumo dela.
-import { THREE, textura, toon, toonFixo, texBrilho } from './3d/base.js';
+import { THREE, textura, texBrilho } from './3d/base.js';
+import { naturalizar, pbr } from './3d/natureza.js';
 import * as mundo from './voo-mundo.js';
 import { juntar, M, FORMAS, texLuz } from './voo3d-pecas.js';
 
@@ -12,28 +13,43 @@ const tmpM = new THREE.Matrix4(); const tmpC = new THREE.Color(); const tmpV = n
 function texPista(ap) {
   const p = ap.pista;
   const [c1, c2] = mundo.cabeceiras(ap);
-  const W = 128; const H = 4096;
+  const W = 256; const H = 4096;
   const pm = W / p.largura; const pl = H / p.comprimento; // pixels por metro (largura, comprimento)
   const larg = (m) => m * pm; const comp = (m) => m * pl;
   if (p.piso === 'terra') {
+    // a terra em si (grãos, pedrinhas, sulcos) é feita no material; aqui vão as manchas grandes, as
+    // trilhas de pneu, a cal das cabeceiras e a beirada roída pelo capim (transparente)
     return textura(W, H, (ctx) => {
-      ctx.fillStyle = '#b8915f'; ctx.fillRect(0, 0, W, H);
-      for (let k = 0; k < 14000; k++) { ctx.fillStyle = k % 3 ? 'rgba(90,60,30,.10)' : 'rgba(255,240,200,.12)'; ctx.fillRect(Math.random() * W, Math.random() * H, 2 + Math.random() * 3, 3 + Math.random() * 5); }
-      // trilhas de pneu, mais escuras
-      ctx.fillStyle = 'rgba(80,55,30,.22)';
-      for (const s of [-1, 1]) ctx.fillRect(W / 2 + s * larg(1.6) - larg(0.6), 0, larg(1.2), H);
-      // bordas gramadas
-      for (const x0 of [0, W - larg(1.6)]) {
-        ctx.fillStyle = '#7fae55'; ctx.fillRect(x0, 0, larg(1.6), H);
-        for (let k = 0; k < 900; k++) { ctx.fillStyle = 'rgba(70,120,50,.5)'; ctx.fillRect(x0 + Math.random() * larg(1.6), Math.random() * H, 2, 6); }
+      const rnd = mundo.semente(17);
+      ctx.fillStyle = '#a88a66'; ctx.fillRect(0, 0, W, H);
+      for (let k = 0; k < 260; k++) { // manchas de terra seca e de terra úmida
+        const x = rnd() * W; const y = rnd() * H; const raio = 14 + rnd() * 44; const g = ctx.createRadialGradient(0, 0, 0, 0, 0, raio);
+        const cor = k % 2 ? '214,176,126' : '92,58,34'; g.addColorStop(0, `rgba(${cor},${0.12 + rnd() * 0.16})`); g.addColorStop(1, `rgba(${cor},0)`);
+        ctx.save(); ctx.translate(x, y); ctx.scale(1, 2.4); ctx.fillStyle = g; ctx.fillRect(-raio, -raio, raio * 2, raio * 2); ctx.restore();
       }
-      // faixas brancas nas cabeceiras (pintadas no chão de terra)
-      ctx.fillStyle = 'rgba(250,250,245,.9)';
-      for (const y of [comp(4), H - comp(6)]) for (let k = 0; k < 5; k++) ctx.fillRect(larg(2.6) + k * larg(3.1), y, larg(1.6), comp(2));
+      // trilhas de pneu: vários rastros quase paralelos, cada um com a sua curva
+      for (let k = 0; k < 26; k++) {
+        const base = W / 2 + (k % 2 ? 1 : -1) * larg(1.3 + rnd() * 1.1) + (rnd() - 0.5) * larg(k < 14 ? 0.6 : 4); const f = rnd() * 6; const amp = larg(0.15 + rnd() * 0.45); const y0 = rnd() * H * 0.3; const y1 = H - rnd() * H * 0.3;
+        ctx.strokeStyle = `rgba(70,43,24,${0.1 + rnd() * 0.14})`; ctx.lineWidth = larg(0.28 + rnd() * 0.3); ctx.beginPath();
+        for (let y = y0; y < y1; y += 24) ctx.lineTo(base + Math.sin(y * 0.0016 + f) * amp, y); ctx.stroke();
+      }
+      // a grama que nasce no meio das trilhas e perto das beiras
+      for (let k = 0; k < 2600; k++) { const beira = k % 5 !== 0; const x = beira ? (rnd() < 0.5 ? 1 : -1) * (W / 2 - larg(1 + rnd() * rnd() * 4)) + W / 2 : W / 2 + (rnd() - 0.5) * larg(1.4); ctx.fillStyle = `rgba(${70 + rnd() * 40},${96 + rnd() * 40},44,${0.25 + rnd() * 0.4})`; ctx.fillRect(x, rnd() * H, 1 + rnd() * 2, 2 + rnd() * 8); }
+      // faixas de cal nas cabeceiras, gastas
+      for (const y of [comp(4), H - comp(6)]) for (let k = 0; k < 5; k++) { ctx.fillStyle = 'rgba(244,240,228,.86)'; ctx.fillRect(larg(2.6) + k * larg((p.largura - 6) / 4.6), y, larg(1.6), comp(2)); for (let q = 0; q < 26; q++) { ctx.fillStyle = 'rgba(150,108,68,.5)'; ctx.fillRect(larg(2.6) + k * larg((p.largura - 6) / 4.6) + rnd() * larg(1.6), y + rnd() * comp(2), 2, 2); } }
+      // a beirada irregular
+      ctx.globalCompositeOperation = 'destination-out';
+      for (const lado of [0, 1]) for (let k = 0; k < 1500; k++) { const y = rnd() * H; const onda = larg(0.7) * (1 + Math.sin(y * 0.021 + lado * 2) * 0.5 + Math.sin(y * 0.0063) * 0.5); const d = rnd() * onda; ctx.globalAlpha = 0.5; ctx.beginPath(); ctx.ellipse(lado ? W - d : d, y, 2 + rnd() * 4, 3 + rnd() * 9, 0, 0, 7); ctx.fill(); }
+      ctx.globalAlpha = 1;
+      for (const y of [0, H]) for (let k = 0; k < 220; k++) { ctx.beginPath(); ctx.ellipse(rnd() * W, y + (y ? -1 : 1) * rnd() * comp(1.5), 5, 6, 0, 0, 7); ctx.fill(); }
+      ctx.globalCompositeOperation = 'source-over';
     });
   }
   return textura(W, H, (ctx) => {
-    ctx.fillStyle = '#4b4e56'; ctx.fillRect(0, 0, W, H);
+    ctx.fillStyle = '#45474c'; ctx.fillRect(0, 0, W, H);
+    { const rnd = mundo.semente(29); // remendos e juntas do asfalto
+      for (let k = 0; k < 34; k++) { ctx.fillStyle = k % 3 ? 'rgba(20,21,24,.2)' : 'rgba(150,150,150,.12)'; ctx.fillRect(rnd() * W * 0.8, rnd() * H, larg(2 + rnd() * 6), comp(3 + rnd() * 16)); }
+      ctx.fillStyle = 'rgba(14,14,16,.4)'; for (let x = 1; x < 4; x++) ctx.fillRect((W * x) / 4, 0, 1, H); }
     for (let k = 0; k < 9000; k++) { ctx.fillStyle = k % 2 ? 'rgba(255,255,255,.05)' : 'rgba(0,0,0,.07)'; ctx.fillRect(Math.random() * W, Math.random() * H, 2, 3); }
     ctx.fillStyle = 'rgba(20,20,24,.28)';
     for (const y0 of [H - comp(Math.min(360, p.comprimento * 0.4)), comp(140)]) for (let k = 0; k < 50; k++) ctx.fillRect(W / 2 - 18 + Math.random() * 36, y0 + Math.random() * comp(220), 3, 20 + Math.random() * 60);
@@ -157,8 +173,31 @@ function predio(tipo, add) {
   void cone;
 }
 
+// O piso de perto: terra batida com grão, pedrinhas e sulcos em relevo, ou asfalto granulado. Tudo em
+// metros do mundo, para não esticar com o comprimento da pista.
+function materialDoPiso(u, terra, extra) {
+  const comMapa = Boolean(extra.map);
+  return naturalizar(pbr('#ffffff', { roughness: 0.95, ...extra, ...(terra && comMapa ? { transparent: true, depthWrite: false } : {}) }), u, `piso-${terra ? 'terra' : 'asfalto'}-${comMapa ? 'mapa' : 'cor'}`, {
+    decl: 'vec2 pisoN = vec2(0.0); float pisoR = 0.95;',
+    cor: terra ? `{ float d = length(vMundo - cameraPosition); float f1 = 1.0 / (1.0 + d / 45.0); float f2 = 1.0 / (1.0 + d / 260.0); mat2 gira = mat2(0.8, 0.6, -0.6, 0.8);
+  vec4 a = texture2D(uRuido, vMundo.xz * 0.021); vec4 b = texture2D(uRuido, gira * vMundo.xz * 0.13); vec4 c = texture2D(uRuido, vMundo.zx * 0.71);
+  float umida = smoothstep(0.52, 0.82, a.a);
+  float pedrinha = smoothstep(0.7, 0.82, c.r) * smoothstep(0.35, 0.6, b.a) * f1;
+  vec3 k = diffuseColor.rgb * (0.92 + 0.3 * (a.r - 0.5) + 0.3 * (b.r - 0.5) * f2 + 0.42 * (c.r - 0.5) * f1);
+  k = mix(k, k * vec3(0.7, 0.65, 0.6), umida * 0.45); k = mix(k, vec3(0.42, 0.37, 0.31), pedrinha * 0.75);
+  diffuseColor.rgb = k; pisoR = mix(0.97, 0.74, umida);
+  pisoN = (b.gb - 0.5) * 0.55 * f2 + (c.gb - 0.5) * 0.8 * f1; }` : `{ float d = length(vMundo - cameraPosition); float f1 = 1.0 / (1.0 + d / 40.0);
+  vec4 a = texture2D(uRuido, vMundo.xz * 0.017); vec4 c = texture2D(uRuido, vMundo.zx * 0.83);
+  diffuseColor.rgb *= 0.86 + 0.34 * (a.r - 0.5) + 0.75 * (c.r - 0.5) * f1 + 0.08; pisoR = 0.9 - 0.12 * a.a; pisoN = (c.gb - 0.5) * 0.9 * f1; }`,
+    aspero: 'roughnessFactor = pisoR;',
+    normal: 'normal = normalize((viewMatrix * vec4(normalize(vNormalMundo + vec3(pisoN.x, 0.0, pisoN.y)), 0.0)).xyz);',
+  });
+}
+
 // ---------- Um aeroporto ----------
-export function montarAeroporto(ap, { guardar, renderer, criarSabia }) {
+export function montarAeroporto(ap, { guardar, u, renderer, criarSabia }) {
+  const toon = (cor, extra = {}) => naturalizar(pbr(cor, { roughness: 0.82, ...extra }), u, extra.map ? 'mapa' : 'simples');
+  const toonFixo = (cor) => guardar(toon(cor));
   const grupo = new THREE.Group();
   const E = ap.elevacao; const p = ap.pista;
   const giro = ((90 - p.rumo) * Math.PI) / 180;
@@ -178,17 +217,18 @@ export function montarAeroporto(ap, { guardar, renderer, criarSabia }) {
   geoPista.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, 1, 0, 0, 1, 1, 1], 2));
   geoPista.setAttribute('normal', new THREE.Float32BufferAttribute([0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1, 0], 3));
   geoPista.setIndex([0, 1, 2, 2, 1, 3]);
-  const pista = new THREE.Mesh(geoPista, guardar(toon('#ffffff', { map: tex })));
+  const pista = new THREE.Mesh(geoPista, guardar(materialDoPiso(u, terra, { map: tex })));
+  if (terra) pista.renderOrder = 1; // a beirada transparente vem depois do chão
   pista.position.y = 0.08;
   grupo.add(pista);
 
   // táxi e pátio (asfalto ou terra) e as linhas amarelas: retângulos com a cor nos vértices
   const ret = (lista, y, corPadrao) => {
     if (!lista.length) return null;
-    const pecas = lista.map((r) => ({ geo: FORMAS.caixa, matriz: M((r.a0 + r.a1) / 2, y, (r.l0 + r.l1) / 2, 0, 0, 0, r.a1 - r.a0, 0.02, r.l1 - r.l0), cor: r.piso === 'terra' ? '#b8915f' : corPadrao }));
-    return new THREE.Mesh(guardar(juntar(pecas)), guardar(toon('#ffffff', { vertexColors: true })));
+    const pecas = lista.map((r) => ({ geo: FORMAS.caixa, matriz: M((r.a0 + r.a1) / 2, y, (r.l0 + r.l1) / 2, 0, 0, 0, r.a1 - r.a0, 0.02, r.l1 - r.l0), cor: r.piso === 'terra' ? '#a88a66' : corPadrao }));
+    return new THREE.Mesh(guardar(juntar(pecas)), guardar(materialDoPiso(u, lista[0].piso === 'terra', { vertexColors: true })));
   };
-  const cam = ret(ap.caminhos, 0.04, '#6b6e76'); if (cam) grupo.add(cam);
+  const cam = ret(ap.caminhos, 0.04, '#55575c'); if (cam) grupo.add(cam);
   const fx = ret(ap.faixas, 0.07, '#f2c230'); if (fx) grupo.add(fx);
 
   // prédios: tudo num desenho só

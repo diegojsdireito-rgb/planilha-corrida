@@ -18,6 +18,25 @@ export function ondas(x, z) {
     + 0.25 * Math.sin(x * 0.011 - z * 0.009 + 0.7);
 }
 
+// Cristas e vales das montanhas: ruído em camadas em que as mais finas somem nas ladeiras, como faz a
+// água quando esculpe a pedra (a conta conhecida como "erosão por derivada"). Vai de 0 a 1.
+const casa = (i, j) => { let h = Math.imul(i, 374761393) ^ Math.imul(j, 668265263); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+export function cristas(x, z) {
+  let px = x / 1050; let pz = z / 1050; let soma = 0; let amp = 0.56; let ix = 0; let iz = 0;
+  for (let k = 0; k < 6; k++) {
+    const i = Math.floor(px); const j = Math.floor(pz); const u = px - i; const v = pz - j;
+    const a = u * u * u * (u * (u * 6 - 15) + 10); const b = v * v * v * (v * (v * 6 - 15) + 10);
+    const da = 30 * u * u * (u * (u - 2) + 1); const db = 30 * v * v * (v * (v - 2) + 1);
+    const n0 = casa(i, j); const kx = casa(i + 1, j) - n0; const kz = casa(i, j + 1) - n0; const kxz = casa(i + 1, j + 1) - n0 - kx - kz;
+    const n = 2 * (n0 + kx * a + kz * b + kxz * a * b) - 1; const s = n < 0 ? -1 : 1;
+    const crista = 1 - Math.sqrt(n * n + 0.004); // dobra o ruído: o meio vira a quina da serra
+    ix += -s * 2 * da * (kx + kxz * b) * 0.55; iz += -s * 2 * db * (kz + kxz * a) * 0.55;
+    soma += (amp * crista * crista) / (1 + 0.55 * (ix * ix + iz * iz));
+    amp *= 0.52; const t = px * 1.62 - pz * 1.18 + 7.3; pz = px * 1.18 + pz * 1.62 + 3.1; px = t;
+  }
+  return soma;
+}
+
 // Sorteio com semente: as árvores nascem sempre nos mesmos lugares.
 export function semente(s) {
   let a = s >>> 0;
@@ -255,11 +274,18 @@ function alturaDaIlha(I, x, z) {
   const r = d / borda;
   if (r >= 1) return Math.max(FUNDO, -1 - 55 * suave(1, 1.3, r));
   const dentro = suave(1, 0.8, r); // 0 na praia, 1 no meio da ilha
+  let massa = 0;
   let h = misturar(-1, 1.4, suave(1, 0.965, r)) + dentro * (6 + I.colinas * (0.5 + 0.5 * ondas(x, z) / 1.75));
   for (const m of I.morros) {
     const q = Math.hypot(x - m.x, z - m.z) / m.r;
-    if (q < 2.4) h += dentro * m.h * Math.exp(-q * q * 2.2) * (1 + (m.plato ? 0.04 : 0.14) * ondas(x * 2.3 + 500, z * 2.3));
+    if (q < 2.4) {
+      const parte = m.h * Math.exp(-q * q * 2.2);
+      h += dentro * parte * (1 + (m.plato ? 0.04 : 0.14) * ondas(x * 2.3 + 500, z * 2.3));
+      if (!m.plato) massa += parte;
+    }
   }
+  // quanto maior a montanha, mais fundos os vales que descem dela; as colinas baixas continuam lisas
+  if (massa > 45) h += dentro * massa * 1.15 * suave(45, 260, massa) * (cristas(x + 370, z - 910) - 0.5);
   return h;
 }
 
