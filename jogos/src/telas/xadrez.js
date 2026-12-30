@@ -1,10 +1,9 @@
 import * as xadrez from '../xadrez.js';
 import { el, pausa, deslizar } from '../comum.js';
 
-const GLIFO = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
 const NOME = { k: 'rei', q: 'dama', r: 'torre', b: 'bispo', n: 'cavalo', p: 'peão' };
 const VALOR = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 0 };
-const peca = (p) => `<span class="pc ${xadrez.corDe(p)}">${GLIFO[p.toLowerCase()]}︎</span>`;
+const peca = (p) => `<span class="pc ${xadrez.corDe(p)} pc-${p.toLowerCase()}"></span>`;
 
 let trabalhador = null;
 let pedido = 0;

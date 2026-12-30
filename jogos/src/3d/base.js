@@ -62,12 +62,17 @@ export function desenho({ roughness, metalness, ...params } = {}) {
 export const sombrear = (m) => { m.castShadow = true; m.receiveShadow = true; return m; };
 
 let BRILHO = null;
+// Textura calculada ponto a ponto, sem passar por um canvas: o Safari do iPhone suja o que sai do canvas
+// com pontinhos (proteção contra rastreamento), e nos brilhos macios isso aparece como confete.
+// cor(x, y) recebe de -1 a 1 (y para cima) e devolve [r, g, b, a] de 0 a 1.
+export function texturaPura(n, cor) {
+  const px = new Uint8Array(n * n * 4);
+  for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) { const c = cor(((i + 0.5) / n) * 2 - 1, ((j + 0.5) / n) * 2 - 1); for (let q = 0; q < 4; q++) px[(j * n + i) * 4 + q] = Math.round(Math.max(0, Math.min(1, c[q])) * 255); }
+  const t = new THREE.DataTexture(px, n, n, THREE.RGBAFormat); t.colorSpace = THREE.SRGBColorSpace;
+  t.magFilter = THREE.LinearFilter; t.minFilter = THREE.LinearMipmapLinearFilter; t.generateMipmaps = true; t.needsUpdate = true; return t;
+}
 export function texBrilho() {
-  BRILHO ??= textura(128, 128, (ctx) => {
-    const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64);
-    g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
-  });
+  BRILHO ??= texturaPura(128, (x, y) => [1, 1, 1, 1 - Math.hypot(x, y)]);
   return BRILHO;
 }
 

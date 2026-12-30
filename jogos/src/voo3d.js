@@ -3,7 +3,7 @@
 // aqui só se desenha o estado que ela calcula. O chão está em voo3d-terreno.js e os aeroportos em
 // voo3d-aeroportos.js. Os eixos são os mesmos da física: x leste, y para cima, z sul; o avião aponta
 // o nariz para -z.
-import { THREE, textura, toon, texBrilho, descartar } from './3d/base.js';
+import { THREE, textura, texturaPura, toon, descartar } from './3d/base.js';
 import { uniformesDoCeu, criarCeu, criarAmbiente, criarSombraDoRelevo, materialDaAgua, aliviar, naturalizar, pbr, criarTufos } from './3d/natureza.js';
 import * as mundo from './voo-mundo.js';
 import { juntar, M, UP, FORMAS, texLuz } from './voo3d-pecas.js';
@@ -27,13 +27,12 @@ function texSombra() {
 
 // A lua: um disco claro com manchas.
 function texLua() {
-  return textura(128, 128, (ctx) => {
-    const g = ctx.createRadialGradient(64, 64, 10, 64, 64, 64);
-    g.addColorStop(0, 'rgba(235,240,255,.55)'); g.addColorStop(0.3, 'rgba(200,215,255,.18)'); g.addColorStop(1, 'rgba(200,215,255,0)');
-    ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
-    ctx.fillStyle = '#f4f2e6'; ctx.beginPath(); ctx.arc(64, 64, 20, 0, 7); ctx.fill();
-    ctx.fillStyle = 'rgba(150,150,140,.35)';
-    for (const [x, y, r] of [[58, 58, 5], [71, 66, 4], [62, 73, 3], [70, 55, 2.5]]) { ctx.beginPath(); ctx.arc(x, y, r, 0, 7); ctx.fill(); }
+  const s = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
+  return texturaPura(256, (x, y) => {
+    const r = Math.hypot(x, y); const disco = 1 - s(0.3, 0.315, r); const halo = 0.55 * Math.max(0, 1 - r) ** 2.6;
+    let m = 0; for (const [a, b, q] of [[-0.09, 0.09, 0.09], [0.11, -0.03, 0.07], [-0.03, -0.14, 0.055], [0.09, 0.14, 0.045], [-0.17, -0.05, 0.04]]) m = Math.max(m, 1 - s(q * 0.6, q * 1.15, Math.hypot(x - a, y - b)));
+    const v = (1 - 0.16 * m) * (1 - 0.1 * (r / 0.31) ** 4); const mis = (l, h) => l * disco + h * (1 - disco);
+    return [mis(0.957 * v, 0.82), mis(0.95 * v, 0.88), mis(0.9 * v, 1), disco + halo * (1 - disco)];
   });
 }
 
@@ -94,12 +93,11 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   const ceu = criarCeu(u, 20000); guardar(ceu.geometry); guardar(ceu.material);
   cena.add(ceu);
   const ambiente = criarAmbiente(renderer, cena, u);
-  const astro = new THREE.Sprite(guardar(new THREE.SpriteMaterial({ map: texBrilho(), color: 0xfff6d6, fog: false, depthWrite: false, transparent: true })));
-  astro.scale.set(1600, 1600, 1);
+  const astro = new THREE.Sprite(guardar(new THREE.SpriteMaterial({ map: guardar(texLua()), color: 0xfff6d6, fog: false, depthWrite: false, transparent: true })));
+  astro.scale.set(1300, 1300, 1);
   astro.renderOrder = -9;
   cena.add(astro);
   const dirAstro = new THREE.Vector3(0, 1, 0);
-  const matSol = astro.material; const mapaSol = matSol.map; const mapaLua = guardar(texLua());
 
   // estrelas (só à noite): pontinhos numa esfera que acompanha a câmera
   const estrelas = (() => {
@@ -312,11 +310,9 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     hemi.color.set(hora.hemi[0]); hemi.groundColor.set(hora.hemi[1]); hemi.intensity = hora.hemi[2] * 0.25 * (0.75 + 0.25 * clima.luz); // o resto da luz de ambiente vem do céu
     dirAstro.copy(dirSol);
     astro.material.color.set(hora.halo);
-    astro.visible = clima.sol;
     // à noite: lua no lugar do sol, estrelas, luzes da vila, da pista e do avião
     const noite = !!hora.noite;
-    matSol.map = noite ? mapaLua : mapaSol; matSol.needsUpdate = true;
-    astro.scale.setScalar(noite ? 1300 : 1600);
+    astro.visible = clima.sol && noite; // a lua; de dia o sol é desenhado pelo próprio céu
     estrelas.visible = noite && clima.sol;
     luzesVila.visible = noite;
     for (const l of luzesAviao) l.visible = noite;
