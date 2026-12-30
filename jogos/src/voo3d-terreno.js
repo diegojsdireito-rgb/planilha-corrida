@@ -2,8 +2,10 @@
 // grade é fina; longe, grossa. Cada pedaço é montado aos poucos (um ou dois por quadro) e o detalhe
 // que não é usado há algum tempo é liberado. Também ficam aqui a água doce (rio e lagoa), as
 // estradas, as árvores (só as que estão perto), as casas, o farol, a vila e a fazenda.
-import { THREE, toon, toonFixo } from './3d/base.js';
+import { THREE } from './3d/base.js';
+import { naturalizar, pbr, aliviar } from './3d/natureza.js';
 import * as mundo from './voo-mundo.js';
+import { modelosDeArvore } from './voo3d-arvores.js';
 import { juntar, M, FORMAS, UP } from './voo3d-pecas.js';
 
 const suave = (a, b, v) => { const t = Math.min(1, Math.max(0, (v - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -15,11 +17,11 @@ const RES = [96, 48, 24, 12];
 
 // ---------- Cores do chão ----------
 const C = {
-  areia: new THREE.Color('#ecd9a0'), raso: new THREE.Color('#62d2c6'), fundo: new THREE.Color('#1f6aa0'),
-  grama: [new THREE.Color('#7cc05a'), new THREE.Color('#5ea847'), new THREE.Color('#94cc66')],
-  mata: new THREE.Color('#3f8a3e'), bosque: new THREE.Color('#2f7337'), rocha: new THREE.Color('#9b9084'), neve: new THREE.Color('#f4f6fb'),
-  terra: new THREE.Color('#b4895a'), aeroporto: new THREE.Color('#86c463'),
-  campos: [new THREE.Color('#e3c95a'), new THREE.Color('#9fcf5c'), new THREE.Color('#c98f4e'), new THREE.Color('#6fae4a')],
+  areia: new THREE.Color('#d9c691'), raso: new THREE.Color('#4fa79a'), fundo: new THREE.Color('#164a6c'),
+  grama: [new THREE.Color('#6f8f3f'), new THREE.Color('#567d35'), new THREE.Color('#8a9a4b')],
+  mata: new THREE.Color('#3f6430'), bosque: new THREE.Color('#2c4f24'), rocha: new THREE.Color('#9b9084'), neve: new THREE.Color('#f4f6fb'),
+  terra: new THREE.Color('#b4895a'), aeroporto: new THREE.Color('#7f9d4c'),
+  campos: [new THREE.Color('#c9b252'), new THREE.Color('#86a848'), new THREE.Color('#a47a48'), new THREE.Color('#5b8a3a')],
 };
 function corDoChao(c, x, z, h) {
   const nv = mundo.nivelAgua(x, z);
@@ -42,15 +44,48 @@ function corDoChao(c, x, z, h) {
   const mt = mundo.mato(x, z) - Math.max(0, (h - 600) / 500);
   if (h > 5) c.lerp(C.bosque, suave(0.45, 0.85, mt) * 0.55);
   c.lerp(C.mata, suave(60, 260, h) * 0.6);
-  c.lerp(C.rocha, suave(520, 760, h + 30 * Math.sin(x * 0.02 + z * 0.013)));
-  c.lerp(C.neve, suave(940, 1080, h + 40 * Math.sin(x * 0.011 - z * 0.017)));
   return c;
 }
 
+// O chão em PBR: a cor de cada vértice diz o que é o lugar (areia, grama, plantação, bosque); aqui, em
+// cada pontinho da tela, entram a pedra nas ladeiras, a neve nos picos, a textura de perto e as normais.
+function materialDoChao(u) {
+  return naturalizar(pbr('#ffffff', { vertexColors: true, roughness: 0.95 }), u, 'chao', {
+    decl: 'float pedraAqui = 0.0; float neveAqui = 0.0; float asperoAqui = 0.95; vec2 inclina = vec2(0.0); vec3 lascaN = vec3(0.0);',
+    cor: `{ vec3 n = normalize(vNormalMundo); float dist = length(vMundo - cameraPosition);
+  float fino = 1.0 / (1.0 + dist / 260.0); float medio = 1.0 / (1.0 + dist / 2600.0);
+  vec4 g1 = texture2D(uRuido, vMundo.xz * 0.0016); vec4 g2 = texture2D(uRuido, vMundo.xz * 0.013); vec4 g3 = vec4(0.5); if (dist < 1800.0) g3 = texture2D(uRuido, vMundo.xz * 0.11);
+  float ladeira = 1.0 - n.y + (g2.r - 0.5) * 0.16 + (g1.r - 0.5) * 0.1;
+  pedraAqui = max(smoothstep(0.2, 0.34, ladeira), smoothstep(620.0, 860.0, vMundo.y + (g1.a - 0.5) * 260.0)) * smoothstep(6.0, 26.0, vMundo.y);
+  neveAqui = smoothstep(820.0, 960.0, vMundo.y + (g1.r - 0.5) * 260.0 + (g2.r - 0.5) * 90.0) * (1.0 - smoothstep(0.3, 0.52, ladeira));
+  vec3 pedra = vec3(0.0); vec4 pa = vec4(0.5); vec4 pb = vec4(0.5);
+  if (pedraAqui > 0.01) {
+  // a pedra é pintada pelos lados, para não esticar nos paredões
+  vec3 w = pow(abs(n), vec3(4.0)); w /= w.x + w.y + w.z;
+  pa = texture2D(uRuido, vMundo.zy * vec2(0.0023, 0.0034)) * w.x + texture2D(uRuido, vMundo.xz * 0.0023) * w.y + texture2D(uRuido, vMundo.xy * vec2(0.0023, 0.0034)) * w.z;
+#ifdef LEVE
+  pb = g2;
+#else
+  pb = texture2D(uRuido, vMundo.zy * 0.0187) * w.x + texture2D(uRuido, vMundo.xz * 0.0187) * w.y + texture2D(uRuido, vMundo.xy * 0.0187) * w.z;
+#endif
+  float camadas = texture2D(uRuido, vec2(vMundo.y * 0.013 + g1.r * 0.6, 0.31)).r;
+  pedra = mix(vec3(0.06, 0.054, 0.05), vec3(0.27, 0.245, 0.215), clamp((pa.r - 0.5) * 1.1 + 0.35 + camadas * 0.3 + (pb.r - 0.5) * 0.9 * mix(0.35, 1.0, medio), 0.0, 1.0)); }
+  vec3 chao = diffuseColor.rgb * (0.36 + 0.4 * g1.a + 0.34 * mix(0.5, g2.r, medio) + 0.5 * (g3.r - 0.5) * fino);
+  chao = mix(chao, chao * vec3(1.25, 1.02, 0.7), smoothstep(0.5, 0.85, g2.a) * 0.5);
+  chao = mix(chao, pedra, pedraAqui);
+  diffuseColor.rgb = mix(chao, vec3(0.86, 0.9, 0.96), neveAqui);
+  asperoAqui = mix(mix(0.96, 0.8, pedraAqui), 0.55, neveAqui);
+  inclina = ((g3.gb - 0.5) * 0.9 * fino + (g2.gb - 0.5) * 0.55 * medio) * (1.0 - pedraAqui) * (1.0 - neveAqui * 0.6);
+  lascaN = vec3((pa.g - 0.5) * 2.4 + (pb.g - 0.5) * 2.0 * mix(0.3, 1.0, medio), (pa.r - 0.5) * 0.5, (pa.b - 0.5) * 2.4 + (pb.b - 0.5) * 2.0 * mix(0.3, 1.0, medio)) * pedraAqui * (1.0 - 0.75 * neveAqui); }`,
+    aspero: 'roughnessFactor = asperoAqui;',
+    normal: 'normal = normalize((viewMatrix * vec4(normalize(normalize(vNormalMundo) + vec3(inclina.x, 0.0, inclina.y) + lascaN), 0.0)).xyz);',
+  });
+}
+
 // ---------- Pedaços do chão ----------
-export function criarTerreno(guardar) {
+export function criarTerreno(guardar, u) {
   const grupo = new THREE.Group();
-  const mat = guardar(toon('#ffffff', { vertexColors: true }));
+  const mat = guardar(materialDoChao(u));
   const P = mundo.PEDACO;
   const pedacos = [];
   for (let i = 0; i < mundo.NI; i++) {
@@ -62,7 +97,7 @@ export function criarTerreno(guardar) {
       if (!tem) continue;
       const mesh = new THREE.Mesh(undefined, mat);
       mesh.visible = false;
-      mesh.matrixAutoUpdate = false;
+      mesh.matrixAutoUpdate = false; mesh.receiveShadow = true;
       grupo.add(mesh);
       pedacos.push({ i, j, x0, z0, geos: [null, null, null, null], uso: [0, 0, 0, 0], nivel: -1, mesh });
     }
@@ -167,10 +202,11 @@ export function criarTerreno(guardar) {
     pd.nivel = k;
   }
 
+  // aparelho sofrendo: a pedra perde a camada de detalhe fino
   function destruir() { for (const pd of pedacos) for (const g of pd.geos) g?.dispose(); }
   return {
     grupo, atualizar, destruir,
-    detalhe(f) { fator = f; },
+    detalhe(f) { fator = f; aliviar(mat, f < 0.9); },
     info: () => ({ pedacos: pedacos.length, finos: pedacos.filter((p) => p.nivel === 0).length, montados: pedacos.reduce((s, p) => s + p.geos.filter(Boolean).length, 0) }),
   };
 }
@@ -229,9 +265,9 @@ export function montarAguaDoce(guardar, matAgua) {
 }
 
 // ---------- Estradas ----------
-export function montarEstradas(guardar) {
+export function montarEstradas(guardar, u) {
   const grupo = new THREE.Group();
-  const mat = guardar(toon('#ffffff', { vertexColors: true }));
+  const mat = guardar(naturalizar(pbr('#ffffff', { vertexColors: true }), u, 'simples'));
   for (const e of mundo.ESTRADAS) {
     const pts = densa(e.pontos, 18);
     const alt = (x, z) => Math.max(mundo.altura(x, z), mundo.nivelAgua(x, z) + 0.9) + 0.6;
@@ -243,38 +279,36 @@ export function montarEstradas(guardar) {
 }
 
 // ---------- Árvores (só as perto da câmera) ----------
-export function criarArvores(guardar) {
+// Longe dos aeroportos, cada árvore de um bosque ganha companheiras (só no desenho: a física só olha as
+// que ficam perto das pistas, e essas não mudam).
+function comBosques(lista, i, j) {
+  const rnd = mundo.semente(311 + i * 97 + j * 1013); const out = [...lista];
+  for (const a of lista) {
+    if (a.tipo === 'coqueiro' || mundo.mato(a.x, a.z) < 0.52) continue;
+    if (mundo.AEROPORTOS.some((ap) => Math.hypot(a.x - ap.pista.x, a.z - ap.pista.z) < ap.pista.comprimento / 2 + 1700)) continue;
+    for (let k = 0; k < 3; k++) {
+      const g = rnd() * 6.283; const d = 6 + rnd() * 16; const x = a.x + Math.cos(g) * d; const z = a.z + Math.sin(g) * d; const y = mundo.altura(x, z);
+      if (Math.abs(y - a.y) > 9 || y < 5 || mundo.nivelAgua(x, z) > y - 0.5 || mundo.distEstrada(x, z) < 14 || mundo.plantacao(x, z) >= 0) continue;
+      out.push({ x, y, z, tam: 0.6 + rnd() * 0.8, tipo: a.tipo, giro: rnd() * 6.283 });
+    }
+  }
+  return out;
+}
+
+export function criarArvores(guardar, u) {
   const grupo = new THREE.Group();
-  const mat = guardar(toon('#ffffff', { vertexColors: true }));
-  const tronco = new THREE.CylinderGeometry(0.35, 0.5, 3.2, 5, 1, true);
-  const copa = new THREE.IcosahedronGeometry(3.4, 0);
-  const cone = new THREE.ConeGeometry(3, 9, 6, 1, true);
-  const geoCopa = guardar(juntar([{ geo: tronco, matriz: M(0, 1.6, 0), cor: '#8a5a34' }, { geo: copa, matriz: M(0, 5.6, 0, 0, 0, 0, 1, 0.9, 1), cor: '#ffffff' }]));
-  const geoPinheiro = guardar(juntar([{ geo: tronco, matriz: M(0, 1.2, 0, 0, 0, 0, 0.8, 0.8, 0.8), cor: '#7a4a2c' }, { geo: cone, matriz: M(0, 7, 0), cor: '#ffffff' }]));
-  const troncoC = new THREE.CylinderGeometry(0.22, 0.32, 8, 5, 1, true);
-  const folha = new THREE.BoxGeometry(0.9, 0.12, 4.2);
-  const pecasC = [{ geo: troncoC, matriz: M(0.4, 4, 0, 0, 0, -0.1), cor: '#9a7448' }];
-  for (let k = 0; k < 6; k++) { const a = (k / 6) * Math.PI * 2; pecasC.push({ geo: folha, matriz: M(0.8 + Math.sin(a) * 1.7, 7.6, Math.cos(a) * 1.7, 0.35, a, 0), cor: '#ffffff' }); }
-  const geoCoqueiro = guardar(juntar(pecasC));
-  tronco.dispose(); copa.dispose(); cone.dispose(); troncoC.dispose(); folha.dispose();
-  const TIPOS = {
-    copa: { geo: geoCopa, cores: ['#4fae4a', '#3f9b45', '#62b84f', '#3b8f3e', '#7cbf4a'], max: 7000 },
-    pinheiro: { geo: geoPinheiro, cores: ['#2f7d4a', '#3a8c52', '#2a6e44'], max: 7000 },
-    coqueiro: { geo: geoCoqueiro, cores: ['#4fb35a', '#5cc062', '#45a650'], max: 2500 },
-  };
+  const { mat, ...modelos } = modelosDeArvore(guardar, u);
+  const TIPOS = Object.fromEntries(Object.entries(modelos).map(([tipo, m]) => [tipo, { geo: m.perto, longe: m.longe, cores: m.cores, max: tipo === 'coqueiro' ? 2500 : 9000 }]));
   for (const t of Object.values(TIPOS)) {
-    t.im = new THREE.InstancedMesh(t.geo, mat, t.max);
-    t.im.count = 0;
-    t.im.frustumCulled = false;
-    t.im.setColorAt(0, tmpC.set('#fff'));
-    grupo.add(t.im);
+    t.ims = [new THREE.InstancedMesh(t.geo, mat, 1500), new THREE.InstancedMesh(t.longe, mat, t.max)]; // perto e longe
+    for (const im of t.ims) { im.count = 0; im.frustumCulled = false; im.setColorAt(0, tmpC.set('#fff')); grupo.add(im); }
   }
   // matrizes prontas de cada pedaço (feitas uma vez só)
   const prontos = new Map();
   function doPedaco(i, j) {
     const k = i * 1000 + j;
     if (prontos.has(k)) return prontos.get(k);
-    const lista = mundo.arvoresDoPedaco(i, j);
+    const lista = comBosques(mundo.arvoresDoPedaco(i, j), i, j);
     const r = {};
     for (const tipo of Object.keys(TIPOS)) {
       const itens = lista.filter((a) => a.tipo === tipo);
@@ -293,10 +327,10 @@ export function criarArvores(guardar) {
   let ultimo = null;
   function atualizar(cam, forcar = false) {
     const alto = cam.y > 2600; // lá do alto, as árvores nem aparecem (o chão já é verde-escuro)
-    const chave = alto ? 'alto' : `${Math.round(cam.x / 400)},${Math.round(cam.z / 400)},${raio}`;
+    const chave = alto ? 'alto' : `${Math.round(cam.x / 250)},${Math.round(cam.z / 250)},${Math.round(cam.y / 250)},${raio}`;
     if (!forcar && chave === ultimo) return;
     ultimo = chave;
-    for (const t of Object.values(TIPOS)) t.im.count = 0;
+    for (const t of Object.values(TIPOS)) for (const im of t.ims) im.count = 0;
     if (alto) return;
     const a = mundo.pedacoDe(cam.x - raio, cam.z - raio); const b = mundo.pedacoDe(cam.x + raio, cam.z + raio);
     const P = mundo.PEDACO;
@@ -308,35 +342,39 @@ export function criarArvores(guardar) {
         const r = doPedaco(i, j);
         for (const [tipo, t] of Object.entries(TIPOS)) {
           const d = r[tipo];
-          const cabe = Math.min(d.n, t.max - t.im.count);
-          if (cabe <= 0) continue;
-          t.im.instanceMatrix.array.set(d.mats.subarray(0, cabe * 16), t.im.count * 16);
-          t.im.instanceColor.array.set(d.cores.subarray(0, cabe * 3), t.im.count * 3);
-          t.im.count += cabe;
+          for (let k = 0; k < d.n; k++) {
+            const o = k * 16; const c = k * 3; const dist = Math.hypot(d.mats[o + 12] - cam.x, d.mats[o + 14] - cam.z, cam.y - d.mats[o + 13]);
+            if (dist > raio + 300) continue;
+            let im = t.ims[dist < 420 ? 0 : 1]; if (im.count >= im.instanceMatrix.count) im = t.ims[1];
+            if (im.count >= im.instanceMatrix.count) break;
+            const m = im.instanceMatrix.array; const w = im.count * 16; for (let e = 0; e < 16; e++) m[w + e] = d.mats[o + e];
+            const q = im.instanceColor.array; const v = im.count * 3; q[v] = d.cores[c]; q[v + 1] = d.cores[c + 1]; q[v + 2] = d.cores[c + 2];
+            im.count++;
+          }
         }
       }
     }
-    for (const t of Object.values(TIPOS)) { t.im.instanceMatrix.needsUpdate = true; t.im.instanceColor.needsUpdate = true; }
+    for (const t of Object.values(TIPOS)) for (const im of t.ims) { im.instanceMatrix.needsUpdate = true; im.instanceColor.needsUpdate = true; }
   }
   return {
     grupo, atualizar,
     alcance(r) { if (r !== raio) { raio = r; ultimo = null; } },
-    quantas: () => Object.values(TIPOS).reduce((s, t) => s + t.im.count, 0),
+    quantas: () => Object.values(TIPOS).reduce((s, t) => s + t.ims[0].count + t.ims[1].count, 0),
   };
 }
 
 // ---------- Vila, farol e fazenda ----------
-export function montarEnfeites(guardar) {
+export function montarEnfeites(guardar, u) {
   const grupo = new THREE.Group();
-  const mat = guardar(toon('#ffffff', { vertexColors: true }));
+  const mat = guardar(naturalizar(pbr('#ffffff', { vertexColors: true }), u, 'simples'));
   const { caixa, cilindro, telhado: geoTelhado, esfera, cone } = FORMAS;
 
   // casas: paredes e telhados em instâncias
   const casas = mundo.casas();
   const geoParede = guardar(caixa.clone()); geoParede.translate(0, 0.5, 0);
   const geoTel = guardar(geoTelhado.clone());
-  const paredes = new THREE.InstancedMesh(geoParede, toonFixo('#ffffff'), casas.length + 2);
-  const telhados = new THREE.InstancedMesh(geoTel, toonFixo('#ffffff'), casas.length + 2);
+  const paredes = new THREE.InstancedMesh(geoParede, guardar(naturalizar(pbr('#ffffff', { roughness: 0.8 }), u, 'simples')), casas.length + 2);
+  const telhados = new THREE.InstancedMesh(geoTel, guardar(naturalizar(pbr('#ffffff', { roughness: 0.8 }), u, 'simples')), casas.length + 2);
   const CORES = ['#fffaf0', '#ffe3c4', '#ffd0d6', '#cfe6ff', '#fff0a8', '#d8f2d0'];
   const TELHAS = ['#d0553c', '#b8452f', '#c96a3a', '#a94a3a'];
   casas.forEach((c, k) => {

@@ -4,6 +4,7 @@
 // voo3d-aeroportos.js. Os eixos são os mesmos da física: x leste, y para cima, z sul; o avião aponta
 // o nariz para -z.
 import { THREE, textura, toon, texBrilho, descartar } from './3d/base.js';
+import { uniformesDoCeu, criarCeu, criarAmbiente, criarSombraDoRelevo, materialDaAgua, aliviar, naturalizar, pbr, GLSL_CEU } from './3d/natureza.js';
 import * as mundo from './voo-mundo.js';
 import { juntar, M, UP, FORMAS, texLuz } from './voo3d-pecas.js';
 import { criarTerreno, montarAguaDoce, montarEstradas, criarArvores, montarEnfeites } from './voo3d-terreno.js';
@@ -39,11 +40,11 @@ function texLua() {
 // ---------- Horas do dia ----------
 // manhã: sol baixo e luz dourada; meio-dia: sol alto, luz branca e céu bem azul; pôr do sol: laranja.
 const HORAS = {
-  manha: { ceu: ['#4a8fd8', '#a9cdf0', '#ffd9a8'], nevoa: '#e8dcc8', sol: { az: 78, el: 14 }, luz: 0xffd29a, luzI: 2.25, hemi: [0xffe9cf, 0x6d7a50, 0.95], mar: '#3184cc', fundo: '#1a5c95', halo: '#ffe2a8' },
-  tarde: { ceu: ['#1f6fe0', '#6fb2f5', '#cfe8ff'], nevoa: '#d3e7fa', sol: { az: 200, el: 72 }, luz: 0xffffff, luzI: 2.75, hemi: [0xeaf6ff, 0x6f8a55, 1.2], mar: '#1f86de', fundo: '#14609e', halo: '#ffffff' },
-  por: { ceu: ['#3b4f9e', '#ff9a6a', '#ffd6a6'], nevoa: '#f0b996', sol: { az: 272, el: 5 }, luz: 0xffb27a, luzI: 2.0, hemi: [0xffcaa6, 0x5c4a5e, 1.0], mar: '#3d6fb8', fundo: '#22406e', halo: '#ffcf8a' },
+  manha: { amb: 0.6, ceu: ['#2a62ae', '#86b4e2', '#f4cfa0'], nevoa: '#e8dcc8', sol: { az: 78, el: 14 }, luz: 0xffd29a, luzI: 4.2, hemi: [0xffe9cf, 0x6d7a50, 0.95], mar: '#1d567e', fundo: '#0f3c5f', halo: '#ffe2a8' },
+  tarde: { amb: 0.5, ceu: ['#1450b0', '#4f93dc', '#a9cbea'], nevoa: '#b4cde4', sol: { az: 200, el: 72 }, luz: 0xffffff, luzI: 4.6, hemi: [0xeaf6ff, 0x6f8a55, 1.2], mar: '#15557f', fundo: '#0b3a5e', halo: '#ffffff' },
+  por: { amb: 1.25, ceu: ['#253c7a', '#a57f8f', '#f2a063'], nevoa: '#d99873', sol: { az: 272, el: 5 }, luz: 0xffb27a, luzI: 4.2, hemi: [0xffcaa6, 0x5c4a5e, 1.0], mar: '#2b4a70', fundo: '#162b4a', halo: '#ffcf8a' },
   // noite: o "sol" é a lua (luz azulada e fraca), céu escuro com estrelas e as luzes acesas
-  noite: { ceu: ['#03060f', '#0a1430', '#1a2a52'], nevoa: '#0e1832', sol: { az: 135, el: 34 }, luz: 0xa9bcff, luzI: 0.3, hemi: [0x4a5a88, 0x05080e, 0.3], mar: '#0c2242', fundo: '#061327', halo: '#e8eeff', noite: true },
+  noite: { amb: 2.6, ceu: ['#03060f', '#0a1430', '#1a2a52'], nevoa: '#0e1832', sol: { az: 135, el: 34 }, luz: 0xa9bcff, luzI: 1.5, hemi: [0x4a5a88, 0x05080e, 0.3], mar: '#0c2242', fundo: '#061327', halo: '#e8eeff', noite: true },
 };
 // o tempo puxa as cores para o cinza, escurece a luz e fecha a neblina
 const CLIMA = {
@@ -76,8 +77,9 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     return null;
   }
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.NeutralToneMapping;
-  renderer.toneMappingExposure = 1.05;
+  renderer.toneMapping = THREE.CustomToneMapping; // a "cor de filme" de natureza.js
+  renderer.toneMappingExposure = 0.8;
+  renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap; // só o avião faz esta sombra
 
   const cena = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(55, 1, 1, 48000);
@@ -86,12 +88,12 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   const descartaveis = [];
   const guardar = (x) => { descartaveis.push(x); return x; };
 
-  // céu: uma esfera com degradê nos vértices que acompanha a câmera
-  const geoCeu = guardar(new THREE.SphereGeometry(20000, 32, 16));
-  geoCeu.setAttribute('color', new THREE.BufferAttribute(new Float32Array(geoCeu.attributes.position.count * 3), 3));
-  const ceu = new THREE.Mesh(geoCeu, guardar(new THREE.MeshBasicMaterial({ vertexColors: true, side: THREE.BackSide, fog: false, depthWrite: false })));
-  ceu.renderOrder = -10;
+  // céu, luz de ambiente e o mapa de sombras das montanhas (tudo em natureza.js)
+  const relevo = criarSombraDoRelevo(mundo.MAPA, 80, mundo.altura);
+  const u = { ...uniformesDoCeu(), ...relevo.u };
+  const ceu = criarCeu(u, 20000); guardar(ceu.geometry); guardar(ceu.material);
   cena.add(ceu);
+  const ambiente = criarAmbiente(renderer, cena, u);
   const astro = new THREE.Sprite(guardar(new THREE.SpriteMaterial({ map: texBrilho(), color: 0xfff6d6, fog: false, depthWrite: false, transparent: true })));
   astro.scale.set(1600, 1600, 1);
   astro.renderOrder = -9;
@@ -150,32 +152,33 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   // Os dois acompanham a câmera (o mundo é grande).
   // A malha é mais fina perto do centro: com triângulos de dezenas de km, a profundidade interpolada
   // perde precisão bem perto da câmera e a água "passava por cima" do hidroavião parado nela.
-  const matMar = guardar(new THREE.MeshLambertMaterial({ color: '#2f86d6', transparent: true, opacity: 0.8, depthWrite: true }));
+  const matMar = guardar(materialDaAgua(u, 'mar', { opacidade: 0.72 }));
   const mar = new THREE.Mesh(guardar(gradeDoMar()), matMar);
-  mar.rotation.x = -Math.PI / 2;
+  mar.rotation.x = -Math.PI / 2; mar.receiveShadow = true;
   cena.add(mar);
-  const matFundo = guardar(new THREE.MeshBasicMaterial({ color: '#1a5c95' }));
+  const matFundo = guardar(naturalizar(pbr('#0d3a5c', { roughness: 1 }), u, 'fundo'));
   const fundoMar = new THREE.Mesh(guardar(new THREE.PlaneGeometry(120000, 120000)), matFundo);
   fundoMar.rotation.x = -Math.PI / 2; fundoMar.position.y = -60;
   cena.add(fundoMar);
 
   // chão, água doce, estradas, árvores, vila e fazenda
-  const terreno = criarTerreno(guardar);
+  const terreno = criarTerreno(guardar, u);
   cena.add(terreno.grupo);
-  const matAgua = guardar(toon('#4aa3e6'));
+  const matAgua = guardar(materialDaAgua(u, 'doce', { cor: '#1c5a6e', ondas: 0.35, opacidade: 0.78 }));
   cena.add(montarAguaDoce(guardar, matAgua));
-  cena.add(montarEstradas(guardar));
-  const arvores = criarArvores(guardar);
+  cena.add(montarEstradas(guardar, u));
+  const arvores = criarArvores(guardar, u);
   cena.add(arvores.grupo);
-  const enfeites = montarEnfeites(guardar);
+  const enfeites = montarEnfeites(guardar, u);
   cena.add(enfeites.grupo);
 
   // os quatro aeroportos
-  const aeroportos = mundo.AEROPORTOS.map((ap) => montarAeroporto(ap, { guardar, renderer, criarSabia }));
-  for (const a of aeroportos) cena.add(a.grupo, a.fora);
+  const aeroportos = mundo.AEROPORTOS.map((ap) => montarAeroporto(ap, { guardar, u, renderer, criarSabia }));
+  for (const a of aeroportos) { cena.add(a.grupo, a.fora); a.grupo.traverse((o) => { if (o.isMesh) o.receiveShadow = true; }); }
+  for (const o of enfeites.grupo.children) o.receiveShadow = true;
 
   // nuvens (só as perto da câmera) e chuva
-  const nuvens = criarNuvens(guardar);
+  const nuvens = criarNuvens(guardar, u);
   cena.add(nuvens.grupo);
   const chuva = criarChuva(guardar);
   cena.add(chuva.linhas);
@@ -191,6 +194,7 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   });
   const olhoCabine = new THREE.Vector3(); const olhoCauda = new THREE.Vector3();
   function vestirAviao() {
+    aviao.traverse((o) => { if (o.isMesh && !o.material.transparent) { o.castShadow = true; o.receiveShadow = true; } });
     const u = aviao.userData;
     luzesAviao.forEach((sp, k) => { sp.position.set(...u.luzes[k]); aviao.add(sp); });
     olhoCabine.set(...u.olho); olhoCauda.set(...u.cauda);
@@ -210,6 +214,10 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   // fumaça do Gavião e respingos/espuma do Albatroz
   const efeitos = criarEfeitos(guardar);
   cena.add(efeitos.grupo);
+  // a sombra verdadeira: a "câmera" do sol acompanha só o avião, então ela é nítida e barata
+  sol.shadow.mapSize.set(1024, 1024); sol.shadow.bias = -0.0004; sol.shadow.normalBias = 0.05;
+  Object.assign(sol.shadow.camera, { left: -15, right: 15, top: 15, bottom: -15, near: 1, far: 400 });
+  let sombraDoSol = false;
   const sombra = new THREE.Mesh(guardar(new THREE.PlaneGeometry(10, 8)), guardar(new THREE.MeshBasicMaterial({ map: guardar(texSombra()), transparent: true, depthWrite: false })));
   sombra.rotation.x = -Math.PI / 2;
   sombra.renderOrder = 2;
@@ -277,6 +285,10 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   const corNevoa = new THREE.Color(); const branco = new THREE.Color('#eef2f6');
   let largura = 1; let altura = 1; let razaoPixel = 1; let dprMax = 1;
   let somaQuadros = 0; let nQuadros = 0; let ultimoAjuste = 0; let tempo = 0; let qualidade = 1;
+  // cada degrau tira o que mais pesa: detalhe fino da pedra e montanhas refletidas na água, depois árvores e nuvens
+  function mudarQualidade(q) {
+    qualidade = q; terreno.detalhe(q); arvores.alcance(2400 * q); nuvens.alcance(q); aliviar(matMar, q < 0.9);
+  }
   let dentroNuvem = 0;
   let ehNoite = false;
 
@@ -288,25 +300,16 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     const topo = mix(new THREE.Color(hora.ceu[0])); const meio = mix(new THREE.Color(hora.ceu[1])); const hor = mix(new THREE.Color(hora.ceu[2]));
     const nev = mix(new THREE.Color(hora.nevoa)); const halo = new THREE.Color(hora.halo);
     corNevoa.copy(nev);
-    const pos = geoCeu.attributes.position; const cor = geoCeu.attributes.color;
-    const v = new THREE.Vector3();
-    for (let k = 0; k < pos.count; k++) {
-      v.fromBufferAttribute(pos, k).normalize();
-      const y = v.y;
-      if (y < 0) tmpC.copy(nev);
-      else if (y < 0.18) tmpC.copy(hor).lerp(meio, y / 0.18);
-      else tmpC.copy(meio).lerp(topo, Math.min(1, (y - 0.18) / 0.6));
-      if (y < 0.06 && y >= 0) tmpC.lerp(nev, 1 - y / 0.06);
-      const perto = Math.max(0, v.dot(dirSol));
-      if (clima.sol) tmpC.lerp(halo, perto ** 12 * 0.8);
-      cor.setXYZ(k, tmpC.r, tmpC.g, tmpC.b);
-    }
-    cor.needsUpdate = true;
+    if (!clima.sol) { hor.copy(nev); meio.lerp(nev, 0.7); topo.lerp(nev, 0.3); } // tempo fechado: o horizonte some na névoa
+    u.uTopo.value.copy(topo); u.uMeio.value.copy(meio); u.uHor.value.copy(hor); u.uNevoa.value.copy(nev); u.uHalo.value.copy(halo);
+    u.uSolDir.value.copy(dirSol); u.uSol.value = clima.sol ? (hora.noite ? 0.12 : 1) : 0; u.uVeu.value = hora.noite ? 0 : clima.sol ? 1 : 0;
+    relevo.iluminar(dirSol, clima.sol ? (hora.sol.el < 10 ? 0.8 : 0.92) : 0);
+    ambiente.atualizar(new THREE.Color(hora.noite ? '#05070a' : '#3c4a2c').multiplyScalar(0.8), hora.amb * (0.7 + 0.3 * clima.luz));
+    sombraDoSol = clima.sol; sol.castShadow = sombraDoSol;
     cena.fog = new THREE.Fog(nev, clima.perto, clima.longe);
     renderer.setClearColor(nev);
     sol.color.set(hora.luz); sol.intensity = hora.luzI * clima.luz;
-    sol.position.copy(dirSol).multiplyScalar(1000);
-    hemi.color.set(hora.hemi[0]); hemi.groundColor.set(hora.hemi[1]); hemi.intensity = hora.hemi[2] * (0.75 + 0.25 * clima.luz);
+    hemi.color.set(hora.hemi[0]); hemi.groundColor.set(hora.hemi[1]); hemi.intensity = hora.hemi[2] * 0.25 * (0.75 + 0.25 * clima.luz); // o resto da luz de ambiente vem do céu
     dirAstro.copy(dirSol);
     astro.material.color.set(hora.halo);
     astro.visible = clima.sol;
@@ -356,7 +359,12 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     // sombra no chão (ou na água), mais fraca quanto mais alto
     const hc = mundo.alturaDoChao(av.p.x, av.p.z);
     const alto = av.p.y - hc;
-    sombra.visible = alto < 120;
+    // (com sol, a sombra é a de verdade; na cabine o avião não aparece, então fica a mancha simples)
+    const real = sombraDoSol && aviao.visible && alto < 500;
+    sol.castShadow = real;
+    sol.target.position.copy(aviao.position); sol.position.copy(dirAstro).multiplyScalar(60).add(aviao.position);
+    if (real) { sol.shadow.camera.far = 70 + Math.min(2500, (alto + 25) / Math.max(0.05, dirAstro.y)); sol.shadow.camera.updateProjectionMatrix(); }
+    sombra.visible = alto < 120 && !real;
     if (sombra.visible) {
       sombra.position.set(av.p.x, hc + 0.15, av.p.z);
       const fr = tmpFr.set(0, 0, -1).applyQuaternion(aviao.quaternion);
@@ -373,7 +381,7 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     const cp = camera.position;
     const pixel = (2 * Math.tan((camera.fov * RAD) / 2)) / altura;
     for (const a of aeroportos) a.papi(cp, pixel, cena.fog.far);
-    ceu.position.copy(cp);
+    ceu.position.copy(cp); if (!reduzirMovimento) u.uTempo.value = tempo;
     astro.position.copy(dirAstro).multiplyScalar(9000).add(cp);
     if (estrelas.visible) estrelas.position.copy(cp);
     if (ehNoite) luzesAviao[2].visible = (tempo % 1.2) < 0.12; // o pisca da cauda
@@ -389,6 +397,7 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     terreno.atualizar(cp, dt, 5, cena.fog.far);
     arvores.atualizar(cp);
     nuvens.atualizar(cp);
+    nuvens.nevoa(cena.fog);
 
     // dentro da nuvem tudo fica branco; na chuva, as gotas passam pela câmera
     const dn = mundo.nuvemEm(tempoId, cp.x, cp.y, cp.z, semente);
@@ -406,13 +415,13 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
 
     // aparelho sofrendo: baixa a resolução e o detalhe aos poucos
     somaQuadros += dtReal; nQuadros++;
-    if (tempo - ultimoAjuste > 3 && nQuadros > 45) {
+    if (nQuadros > 20 && tempo - ultimoAjuste > (somaQuadros / nQuadros > 0.05 ? 1 : 3)) {
       const media = somaQuadros / nQuadros;
       if (media > 0.036) {
         if (razaoPixel > 0.75) { razaoPixel = Math.max(0.75, razaoPixel - 0.25); renderer.setPixelRatio(razaoPixel); aplicarPixel(); }
-        else if (qualidade > 0.6) { qualidade -= 0.2; terreno.detalhe(qualidade); arvores.alcance(2400 * qualidade); }
+        else if (qualidade > 0.45) mudarQualidade(qualidade - 0.2);
       } else if (media < 0.02) {
-        if (qualidade < 1) { qualidade = Math.min(1, qualidade + 0.2); terreno.detalhe(qualidade); arvores.alcance(2400 * qualidade); }
+        if (qualidade < 1) mudarQualidade(Math.min(1, qualidade + 0.2));
         else if (razaoPixel < dprMax) { razaoPixel = Math.min(dprMax, razaoPixel + 0.25); renderer.setPixelRatio(razaoPixel); aplicarPixel(); }
       }
       somaQuadros = 0; nQuadros = 0; ultimoAjuste = tempo;
@@ -574,7 +583,7 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   }
 
   function destruir() {
-    terreno.destruir();
+    terreno.destruir(); ambiente.destruir(); relevo.destruir();
     descartar(cena);
     for (const x of descartaveis) x.dispose?.();
     renderer.dispose();
@@ -591,6 +600,7 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     quadro,
     redimensionar,
     destruir,
+    mudarQualidade,
     info: () => ({ pixel: renderer.getPixelRatio(), desenhos: renderer.info.render.calls, triangulos: renderer.info.render.triangles, qualidade, arvores: arvores.quantas(), aros: licao.aros.filter((m) => m.visible).length, caminhao: !!licao.caminhao, ...terreno.info() }),
     naTela(x, y, z) { const v = new THREE.Vector3(x, y, z).project(camera); return { x: (v.x + 1) / 2 * largura, y: (1 - v.y) / 2 * altura, frente: v.z < 1 }; },
   };
@@ -599,52 +609,90 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
 // ---------- Nuvens ----------
 // Montadas a partir da cobertura do tempo (a mesma função que diz se o avião está dentro da nuvem).
 // Só as que estão a uns 14 km da câmera entram no desenho.
-function criarNuvens(guardar) {
+// Cada nuvem é um cacho de "tufos": quadrados virados para a câmera, com a borda desfiada pelo ruído e
+// iluminados como bolas (topo claro, base escura, contorno aceso quando o sol está atrás).
+function criarNuvens(guardar, u) {
   const grupo = new THREE.Group();
-  const geo = guardar(new THREE.IcosahedronGeometry(1, 1));
-  const mat = guardar(toon('#ffffff', { emissive: 0x8899aa, emissiveIntensity: 0.55 }));
-  const MAX = 2600;
-  const im = new THREE.InstancedMesh(geo, mat, MAX);
-  im.count = 0; im.frustumCulled = false;
-  grupo.add(im);
+  const MAX = 3000; const RAIO = 14000;
+  const geo = guardar(new THREE.InstancedBufferGeometry());
+  geo.setAttribute('position', new THREE.Float32BufferAttribute([-1, -1, 0, 1, -1, 0, 1, 1, 0, -1, 1, 0], 3)); geo.setIndex([0, 1, 2, 0, 2, 3]);
+  const lugar = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 4), 4); const jeito = new THREE.InstancedBufferAttribute(new Float32Array(MAX * 2), 2);
+  lugar.setUsage(THREE.DynamicDrawUsage); jeito.setUsage(THREE.DynamicDrawUsage);
+  geo.setAttribute('lugar', lugar); geo.setAttribute('jeito', jeito); geo.instanceCount = 0;
+  const cores = { uClara: { value: new THREE.Color() }, uEscura: { value: new THREE.Color() }, uPerto: { value: 1 }, uLonge: { value: 26000 }, uFogo: { value: new THREE.Color() } };
+  const mat = guardar(new THREE.ShaderMaterial({
+    uniforms: { ...u, ...cores }, transparent: true, depthWrite: false,
+    vertexShader: `attribute vec4 lugar; attribute vec2 jeito; varying vec2 vQ; varying vec2 vJ; varying vec3 vP; varying vec3 vR; varying vec3 vU; varying float vD;
+#include <common>
+#include <logdepthbuf_pars_vertex>
+void main() { vQ = position.xy; vJ = jeito;
+  vec3 f = normalize(cameraPosition - lugar.xyz); vR = normalize(cross(vec3(0.0, 1.0, 0.0), f) + vec3(1e-4, 0.0, 0.0)); vU = cross(f, vR);
+  vP = lugar.xyz + (vR * position.x + vU * position.y * mix(0.62, 1.0, abs(f.y))) * lugar.w;
+  vec4 mv = viewMatrix * vec4(vP, 1.0); vD = -mv.z; gl_Position = projectionMatrix * mv;
+#include <logdepthbuf_vertex>
+}`,
+    fragmentShader: `varying vec2 vQ; varying vec2 vJ; varying vec3 vP; varying vec3 vR; varying vec3 vU; varying float vD; uniform vec3 uClara, uEscura, uFogo; uniform float uPerto, uLonge; uniform sampler2D uRuido; uniform float uTempo;
+#include <common>
+#include <logdepthbuf_pars_fragment>
+${GLSL_CEU}
+void main() {
+  float r = length(vQ); if (r > 1.0) discard;
+#include <logdepthbuf_fragment>
+  vec4 n1 = texture2D(uRuido, vQ * 0.17 + vJ); vec4 n2 = texture2D(uRuido, vQ * 0.5 + vJ.yx + uTempo * 0.0012);
+  float n = n1.r * 0.62 + n2.r * 0.38;
+  float a = smoothstep(0.05, 0.5, (1.0 - r) * 1.15 + (n - 0.5) * 1.1 - 0.12) * smoothstep(1.0, 0.8, r);
+  a *= smoothstep(25.0, 260.0, vD); // perto da câmera ela se desfaz (por dentro, quem manda é a névoa)
+  if (a < 0.01) discard;
+  vec3 f = normalize(cameraPosition - vP); float z = sqrt(max(0.0, 1.0 - r * r));
+  vec3 nn = normalize(vR * (vQ.x + (n1.g - 0.5) * 1.6 + (n2.g - 0.5)) + vU * (vQ.y + (n1.b - 0.5) * 1.6 + (n2.b - 0.5)) + f * (z + 0.25));
+  float luz = clamp(dot(nn, uSolDir) * 0.5 + 0.5, 0.0, 1.0); float topo = clamp(nn.y * 0.5 + 0.55, 0.0, 1.0);
+  vec3 c = mix(uEscura, uClara, smoothstep(0.12, 0.9, luz * 0.6 + topo * 0.42 + (n - 0.5) * 0.35));
+  c += uHalo * uSol * pow(max(dot(-f, uSolDir), 0.0), 10.0) * (1.0 - a) * 1.2;
+  float nv = smoothstep(uPerto, uLonge, vD); nv *= mix(1.0, nv, step(9000.0, uLonge));
+  c = mix(c, uFogo, uLonge > 9000.0 ? 0.0 : 0.35 * smoothstep(0.0, uLonge * 0.5, vD));
+  c = mix(c, uLonge > 9000.0 ? corDaNevoa(-f) : uFogo, max(nv, uLonge > 9000.0 ? 1.0 - exp(-max(0.0, vD - 1500.0) / 38000.0) : 0.0));
+  gl_FragColor = vec4(c, a * 0.93 * (1.0 - smoothstep(0.75, 1.0, nv)));
+#include <tonemapping_fragment>
+#include <colorspace_fragment>
+}`,
+  }));
+  const malha = new THREE.Mesh(geo, mat); malha.frustumCulled = false; malha.renderOrder = 3;
+  grupo.add(malha);
   let todas = new Float32Array(0); let n = 0; let ultimo = null;
-  const RAIO = 14000;
   function montar(tempoId, s, cinza, noite = false) {
-    const T = mundo.tempoDe(tempoId);
-    const rnd = mundo.semente(21 + s);
-    const lista = [];
-    const passo = 900;
+    const T = mundo.tempoDe(tempoId); const rnd = mundo.semente(21 + s); const lista = []; const passo = 900;
     for (let x = mundo.MAPA.x0 - 6000; x < mundo.MAPA.x1 + 6000; x += passo) {
       for (let z = mundo.MAPA.z0 - 6000; z < mundo.MAPA.z1 + 6000; z += passo) {
         const cx = x + (rnd() - 0.5) * passo * 0.6; const cz = z + (rnd() - 0.5) * passo * 0.6;
         const c = mundo.coberturaEm(tempoId, cx, cz, s);
         if (c < 0.15) continue;
-        const puffs = 2 + Math.round(c * 2);
-        const tam = Math.min(300, T.espessura * 0.75) * (0.55 + 0.45 * c);
-        for (let p = 0; p < puffs; p++) {
-          const sc = tam * (0.6 + rnd() * 0.6) * (p === 0 ? 1.3 : 1);
-          lista.push(cx + (rnd() - 0.5) * passo * 0.9, T.base + T.espessura * (0.35 + rnd() * 0.3), cz + (rnd() - 0.5) * passo * 0.7, sc * 1.4, sc * 0.6, sc, rnd() * 6);
+        // a base é reta e os tufos do meio sobem mais, como num cúmulo
+        const tufos = 5 + Math.round(c * 5); const tam = Math.min(300, T.espessura * 0.75) * (0.5 + 0.5 * c); const giro = rnd() * 6; const alongada = 1 + rnd() * 0.8;
+        for (let p = 0; p < tufos; p++) {
+          const a = rnd() * 6.283; const d = Math.sqrt(rnd()) * passo * 0.42; const lx = Math.cos(a) * d * alongada; const lz = Math.sin(a) * d;
+          const alto = 1 - d / (passo * 0.42); const r = tam * (0.6 + 0.55 * alto + rnd() * 0.25);
+          lista.push(cx + lx * Math.cos(giro) - lz * Math.sin(giro), T.base + T.espessura * 0.16 + r * 0.5 + alto * rnd() * T.espessura * 0.34, cz + lx * Math.sin(giro) + lz * Math.cos(giro), r, rnd(), rnd());
         }
       }
     }
-    todas = new Float32Array(lista); n = lista.length / 7; ultimo = null;
-    if (cinza) { mat.color.set('#ffffff').lerp(cinza, 0.45); mat.emissive.set(0x8899aa).lerp(cinza, 0.5); } else { mat.color.set('#ffffff'); mat.emissive.set(0x8899aa); }
-    if (noite) { mat.color.multiplyScalar(0.35); mat.emissive.set('#141c30'); }
+    todas = new Float32Array(lista); n = lista.length / 6; ultimo = null;
+    const lz = u.uHalo.value;
+    cores.uClara.value.set('#ffffff').lerp(lz, 0.3).multiplyScalar(1.25); cores.uEscura.value.copy(u.uMeio.value).lerp(new THREE.Color('#77808e'), 0.55).multiplyScalar(0.75);
+    if (cinza) { cores.uClara.value.lerp(cinza, 0.5); cores.uEscura.value.lerp(cinza, 0.4).multiplyScalar(0.85); }
+    if (noite) { cores.uClara.value.multiplyScalar(0.07); cores.uEscura.value.multiplyScalar(0.35); }
   }
+  const ordem = []; let fracao = 1;
   function atualizar(cam, forcar = false) {
-    const chave = `${Math.round(cam.x / 1500)},${Math.round(cam.z / 1500)}`;
+    // de trás para a frente; refaz quando a câmera anda um pouco
+    const chave = `${Math.round(cam.x / 200)},${Math.round(cam.y / 200)},${Math.round(cam.z / 200)}`;
     if (!forcar && chave === ultimo) return;
-    ultimo = chave;
-    let k = 0;
-    for (let i = 0; i < n && k < MAX; i++) {
-      const o = i * 7;
-      if (Math.abs(todas[o] - cam.x) > RAIO || Math.abs(todas[o + 2] - cam.z) > RAIO) continue;
-      im.setMatrixAt(k++, tmpM.compose(tmpP.set(todas[o], todas[o + 1], todas[o + 2]), tmpQ.setFromEuler(tmpE.set(0, todas[o + 6], 0)), tmpS.set(todas[o + 3], todas[o + 4], todas[o + 5])));
-    }
-    im.count = k;
-    im.instanceMatrix.needsUpdate = true;
+    ultimo = chave; ordem.length = 0;
+    for (let i = 0; i < n; i++) { const o = i * 6; const dx = todas[o] - cam.x; const dz = todas[o + 2] - cam.z; if (Math.abs(dx) > RAIO * fracao || Math.abs(dz) > RAIO * fracao) continue; const dy = todas[o + 1] - cam.y; ordem.push([dx * dx + dy * dy + dz * dz, o]); }
+    ordem.sort((a, b) => a[0] - b[0]); const k = Math.min(MAX, ordem.length);
+    for (let i = 0; i < k; i++) { const o = ordem[k - 1 - i][1]; lugar.setXYZW(i, todas[o], todas[o + 1], todas[o + 2], todas[o + 3]); jeito.setXY(i, todas[o + 4], todas[o + 5]); }
+    geo.instanceCount = k; lugar.needsUpdate = true; jeito.needsUpdate = true;
   }
-  return { grupo, montar, atualizar };
+  return { grupo, montar, atualizar, alcance(q) { fracao = q; ultimo = null; }, nevoa(f) { cores.uPerto.value = f.near; cores.uLonge.value = f.far; cores.uFogo.value.copy(f.color); } };
 }
 
 // ---------- Chuva ----------
