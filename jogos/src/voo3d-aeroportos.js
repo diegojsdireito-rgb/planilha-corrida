@@ -175,6 +175,31 @@ function predio(tipo, add) {
 
 // O piso de perto: terra batida com grão, pedrinhas e sulcos em relevo, ou asfalto granulado. Tudo em
 // metros do mundo, para não esticar com o comprimento da pista.
+// Peças planas em curva: a linha amarela do táxi (um quarto de volta) e o canto arredondado do asfalto.
+function geoPlana(pontos) { // pontos: [x, z] de dois em dois, um de cada lado da tira
+  const pos = []; const idx = [];
+  for (const [x, z] of pontos) pos.push(x, 0, z);
+  for (let k = 0; k + 3 < pontos.length; k += 2) idx.push(k, k + 1, k + 2, k + 2, k + 1, k + 3);
+  // a tira tem de ficar virada para cima
+  const [a, b, c0, d0] = pontos; const c = c0[0] === a[0] && c0[1] === a[1] ? d0 : c0; 
+  if (((b[1] - a[1]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[1] - a[1])) * (c === d0 ? -1 : 1) < 0) for (let k = 0; k < idx.length; k += 3) [idx[k + 1], idx[k + 2]] = [idx[k + 2], idx[k + 1]];
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('normal', new THREE.Float32BufferAttribute(pontos.flatMap(() => [0, 1, 0]), 3));
+  g.setIndex(idx);
+  return g;
+}
+function geoCurva({ ca, cl, raio, g0 }) {
+  const p = [];
+  for (let k = 0; k <= 20; k++) { const t = ((g0 + k * 4.5) * Math.PI) / 180; for (const r of [raio - 0.2, raio + 0.2]) p.push([ca + Math.cos(t) * r, cl + Math.sin(t) * r]); }
+  return geoPlana(p);
+}
+function geoCanto({ a, l, ca, cl }) {
+  const p = []; const r = Math.abs(a - ca); const sx = Math.sign(a - ca); const sz = Math.sign(l - cl);
+  for (let k = 0; k <= 20; k++) { const t = (k / 20) * Math.PI / 2; p.push([a, l], [ca + sx * Math.cos(t) * r, cl + sz * Math.sin(t) * r]); }
+  return geoPlana(p);
+}
+
 function materialDoPiso(u, terra, extra) {
   const comMapa = Boolean(extra.map);
   return naturalizar(pbr('#ffffff', { roughness: 0.95, ...extra, ...(terra && comMapa ? { transparent: true, depthWrite: false } : {}) }), u, `piso-${terra ? 'terra' : 'asfalto'}-${comMapa ? 'mapa' : 'cor'}`, {
@@ -223,13 +248,13 @@ export function montarAeroporto(ap, { guardar, u, renderer, criarSabia }) {
   grupo.add(pista);
 
   // táxi e pátio (asfalto ou terra) e as linhas amarelas: retângulos com a cor nos vértices
-  const ret = (lista, y, corPadrao) => {
+  const ret = (lista, y, corPadrao, extras = []) => {
     if (!lista.length) return null;
-    const pecas = lista.map((r) => ({ geo: FORMAS.caixa, matriz: M((r.a0 + r.a1) / 2, y, (r.l0 + r.l1) / 2, 0, 0, 0, r.a1 - r.a0, 0.02, r.l1 - r.l0), cor: r.piso === 'terra' ? '#a88a66' : corPadrao }));
+    const pecas = extras.concat(lista.map((r) => ({ geo: FORMAS.caixa, matriz: M((r.a0 + r.a1) / 2, y, (r.l0 + r.l1) / 2, 0, 0, 0, r.a1 - r.a0, 0.02, r.l1 - r.l0), cor: r.piso === 'terra' ? '#a88a66' : corPadrao })));
     return new THREE.Mesh(guardar(juntar(pecas)), guardar(materialDoPiso(u, lista[0].piso === 'terra', { vertexColors: true })));
   };
-  const cam = ret(ap.caminhos, 0.04, '#55575c'); if (cam) grupo.add(cam);
-  const fx = ret(ap.faixas, 0.07, '#f2c230'); if (fx) grupo.add(fx);
+  const cam = ret(ap.caminhos, 0.04, '#55575c', (ap.cantos ?? []).map((c) => ({ geo: guardar(geoCanto(c)), matriz: M(0, 0.05, 0), cor: '#55575c' }))); if (cam) grupo.add(cam);
+  const fx = ret(ap.faixas, 0.07, '#f2c230', (ap.curvas ?? []).map((c) => ({ geo: guardar(geoCurva(c)), matriz: M(0, 0.08, 0), cor: '#f2c230' }))); if (fx) grupo.add(fx);
 
   // prédios: tudo num desenho só
   const pecas = [];

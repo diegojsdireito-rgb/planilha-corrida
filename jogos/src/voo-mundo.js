@@ -64,15 +64,20 @@ export const AEROPORTOS = [
       { a0: -140, a1: 140, l0: 140, l1: 230 },
     ],
     faixas: [
-      { a0: -430, a1: 430, l0: 119.8, l1: 120.2 },
-      { a0: -430.2, a1: -429.8, l0: 13.5, l1: 120 }, { a0: -0.2, a1: 0.2, l0: 13.5, l1: 120 }, { a0: 429.8, a1: 430.2, l0: 13.5, l1: 120 },
-      { a0: -80.2, a1: -79.8, l0: 160, l1: 222 }, { a0: -50.2, a1: -49.8, l0: 160, l1: 222 }, { a0: -20.2, a1: -19.8, l0: 160, l1: 222 }, { a0: 9.8, a1: 10.2, l0: 160, l1: 222 },
-      // a linha do pátio até o táxi (o caminho da lição de táxi) e o ponto de espera da 09:
+      { a0: -402, a1: 402, l0: 119.8, l1: 120.2 },
+      { a0: -430.2, a1: -429.8, l0: 13.5, l1: 92 }, { a0: -0.2, a1: 0.2, l0: 13.5, l1: 120 }, { a0: 429.8, a1: 430.2, l0: 13.5, l1: 92 },
+      { a0: -80.2, a1: -79.8, l0: 190, l1: 222 }, { a0: -50.2, a1: -49.8, l0: 190, l1: 222 }, { a0: -20.2, a1: -19.8, l0: 190, l1: 222 }, { a0: 9.8, a1: 10.2, l0: 190, l1: 222 },
+      // (as vagas param antes, para não cruzar com ela) a linha do pátio até o táxi (o caminho da lição de táxi) e o ponto de espera da 09:
       // duas faixas contínuas do lado do táxi e duas tracejadas do lado da pista
-      { a0: -90, a1: 0.2, l0: 181.8, l1: 182.2 }, { a0: -0.2, a1: 0.2, l0: 120, l1: 182.2 },
+      { a0: -90, a1: -28, l0: 181.8, l1: 182.2 }, { a0: -0.2, a1: 0.2, l0: 148, l1: 154 },
       { a0: -436, a1: -424, l0: 37.3, l1: 37.7 }, { a0: -436, a1: -424, l0: 36.4, l1: 36.8 },
       ...[-436, -433.4, -430.8, -428.2, -425.6].flatMap((a) => [{ a0: a, a1: a + 1.6, l0: 35.3, l1: 35.7 }, { a0: a, a1: a + 1.6, l0: 34.4, l1: 34.8 }]),
     ],
+    // as linhas amarelas viram em curva larga (28 m de raio), porque o avião não vira em canto vivo.
+    // ca, cl: centro da curva; g0: de que ângulo sai (graus, 0 = leste, 90 = sul), sempre um quarto de volta
+    curvas: [{ ca: -28, cl: 154, raio: 28, g0: 0 }, { ca: -28, cl: 148, raio: 28, g0: 270 }, { ca: -402, cl: 92, raio: 28, g0: 90 }, { ca: 402, cl: 92, raio: 28, g0: 0 }],
+    // e o asfalto acompanha: o canto de dentro é arredondado (a, l: canto; ca, cl: centro da curva)
+    cantos: [{ a: -6, l: 126, ca: -28, cl: 148 }, { a: -424, l: 114, ca: -402, cl: 92 }, { a: 424, l: 114, ca: 402, cl: 92 }],
     // placa vermelha do ponto de espera, do lado esquerdo de quem chega pelo táxi
     placas: [{ ao: -444, lado: 38.5, texto: '09-27' }],
     predios: [
@@ -448,6 +453,9 @@ export function altura(x, z) {
 // Altura em que o avião encosta: a água conta como chão no nível dela.
 export const alturaDoChao = (x, z) => Math.max(nivelAgua(x, z), altura(x, z));
 
+// O canto arredondado do asfalto: o quadrado entre o canto e o centro da curva, menos o círculo de grama.
+const dentroCanto = (ao, lado, c) => (ao - c.a) * (ao - c.ca) <= 0 && (lado - c.l) * (lado - c.cl) <= 0 && Math.hypot(ao - c.ca, lado - c.cl) >= Math.abs(c.a - c.ca);
+
 // O que tem em cada ponto: pista, terra (pista de terra), asfalto (táxi e pátio), grama, areia ou água.
 export function superficie(x, z, h = altura(x, z)) {
   for (const ap of AEROPORTOS) {
@@ -456,6 +464,7 @@ export function superficie(x, z, h = altura(x, z)) {
     const { ao, lado } = paraLocal(ap, x, z);
     if (Math.abs(ao) <= p.comprimento / 2 && Math.abs(lado) <= p.largura / 2) return p.piso === 'terra' ? 'terra' : 'pista';
     for (const c of ap.caminhos) if (dentroRet(ao, lado, c)) return (c.piso ?? 'asfalto') === 'terra' ? 'terra' : 'asfalto';
+    for (const c of ap.cantos ?? []) if (dentroCanto(ao, lado, c)) return 'asfalto';
   }
   if (h < nivelAgua(x, z)) return 'agua';
   if (h < 2.4) return 'areia';
