@@ -9,7 +9,9 @@ export const NAVIOS = [
   { id: 'gaivota', nome: 'Gaivota', tipo: 'Navio das ilhas', icone: '🚢', preco: 0, texto: 'O navio com que todo capitão começa. Faz de tudo um pouco.', comprimento: 62, boca: 14, calado: 3.6, vmax: 13, giro: 1, arranque: 1, fila: 4, lado: 3, lugares: 24, cores: { casco: '#1d3350', fundo: '#8e2a22', chamine: '#e8a31f', faixa: '#1d3350' } },
   { id: 'baleia', nome: 'Baleia', tipo: 'Cargueiro', icone: '🛳️', preco: 400, texto: 'Grandão: leva até 40 caixas e ganha muito mais. Demora para virar e parar.', comprimento: 78, boca: 17, calado: 4.6, vmax: 12.5, giro: 0.78, arranque: 1.35, fila: 5, lado: 4, lugares: 40, cores: { casco: '#3a4149', fundo: '#7a2430', chamine: '#2f77c9', faixa: '#fbf9f3' } },
 ];
-export const navioDe = (id) => NAVIOS.find((q) => q.id === id) ?? NAVIOS[1];
+// O barco da Temporada do Caranguejo: é da cooperativa da Baía do Farol, então não se compra nem conta na frota.
+export const PESQUEIRO = { id: 'pesqueiro', nome: 'Estrela do Norte', tipo: 'Barco de pesca', icone: '🦀', preco: 0, comprimento: 40, boca: 10.5, calado: 3, vmax: 15, giro: 1.5, arranque: 0.6, fila: 1, lado: 1, lugares: 1, cores: { casco: '#b5342a', fundo: '#26333f', chamine: '#fbf9f3', faixa: '#1c4f7c' } };
+export const navioDe = (id) => (id === PESQUEIRO.id ? PESQUEIRO : NAVIOS.find((q) => q.id === id) ?? NAVIOS[1]);
 export let NAVIO = NAVIOS[1]; // o navio em uso: todos os módulos veem a troca
 
 export const EMPRESAS = [
@@ -27,11 +29,11 @@ export function normalizarDados(d) {
   const id = (lista, v, padrao) => (lista.some((o) => o.id === v) ? v : padrao);
   const so = (lista, v) => lista.map((o) => o.id).filter((o) => Array.isArray(v) && v.includes(o)); const navios = so(NAVIOS, [...(Array.isArray(x.navios) ? x.navios : []), 'gaivota']);
   return { porto: id(M.PORTOS, x.porto, 'azul'), viagens: inteiro(x.viagens), estrelas: inteiro(x.estrelas), caixas: inteiro(x.caixas), hora: x.hora === 'sortear' ? 'sortear' : id(M.HORAS, x.hora, 'manha'), tempo: x.tempo === 'sortear' ? 'sortear' : id(M.TEMPOS, x.tempo, 'sol'), camera: typeof x.camera === 'string' ? x.camera : 'perto',
-    navio: navios.includes(x.navio) ? x.navio : 'gaivota', navios, feitas: so(CONQUISTAS, x.feitas), portos: so(M.PORTOS, x.portos), perfeitas: inteiro(x.perfeitas), noite: inteiro(x.noite) };
+    navio: navios.includes(x.navio) ? x.navio : 'gaivota', navios, feitas: so(CONQUISTAS, x.feitas), portos: so(M.PORTOS, x.portos), perfeitas: inteiro(x.perfeitas), noite: inteiro(x.noite), pesca: Object.fromEntries(['temporadas', 'caranguejos', 'estrelas', 'recorde', 'metas'].map((k) => [k, inteiro(x.pesca?.[k])])) };
 }
 export function mesclarDados(a, b) {
   const x = normalizarDados(a); const y = normalizarDados(b);
-  return { ...x, viagens: Math.max(x.viagens, y.viagens), estrelas: Math.max(x.estrelas, y.estrelas), caixas: Math.max(x.caixas, y.caixas), perfeitas: Math.max(x.perfeitas, y.perfeitas), noite: Math.max(x.noite, y.noite), ...Object.fromEntries(['navios', 'feitas', 'portos'].map((k) => [k, [...new Set([...x[k], ...y[k]])]])) };
+  return { ...x, viagens: Math.max(x.viagens, y.viagens), estrelas: Math.max(x.estrelas, y.estrelas), caixas: Math.max(x.caixas, y.caixas), perfeitas: Math.max(x.perfeitas, y.perfeitas), noite: Math.max(x.noite, y.noite), pesca: Object.fromEntries(Object.keys(x.pesca).map((k) => [k, Math.max(x.pesca[k], y.pesca[k])])), ...Object.fromEntries(['navios', 'feitas', 'portos'].map((k) => [k, [...new Set([...x[k], ...y[k]])]])) };
 }
 
 // Três ofertas por vez; mudam a cada viagem e são sempre as mesmas para a mesma viagem.

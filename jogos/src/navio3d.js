@@ -8,6 +8,8 @@ import { M, texLuz } from './voo3d-pecas.js';
 import * as mundo from './navio-mundo.js';
 import { criarNavio, criarCaixas, montarPorto, montarVila, criarBoia, criarFarol, CORES_CAIXA } from './navio3d-pecas.js';
 import { LUGARES, NAVIO } from './navio.js';
+import { criarPesqueiro, criarPesca3d } from './navio3d-pesca.js';
+import { noFrio } from './pesca.js';
 import { criarFluidez } from './3d/fluidez.js';
 
 const RAD = Math.PI / 180; const V3 = THREE.Vector3; const tmp = new V3(); const tmpC = new THREE.Color();
@@ -41,7 +43,7 @@ function materialDoMar(u, ux) {
     vertice: `vec3 q0 = (modelMatrix * vec4(transformed, 1.0)).xyz; float qx = q0.x; float qz = q0.z; ${abrigo}
   float y = 0.0; ${SOMA((f, o) => `y += ${num(o.peso)} * (1.6 * exp(sin${f} - 1.0) - 0.75);`)}
   float longe = 1.0 - smoothstep(500.0, 1500.0, distance(q0.xz, uNavio.xy)); vOnda = ab * uForca; transformed.y += y * vOnda * longe; vAlto = y;`,
-    decl: `varying float vOnda, vAlto; uniform vec4 uNavio, uTam; uniform float uForca, uAndando, uCarga, uChuva; uniform vec3 uRaso, uEspuma, uCasco; vec3 ondaN = vec3(0.0, 1.0, 0.0); float espuma = 0.0;
+    decl: `varying float vOnda, vAlto; uniform vec4 uNavio, uTam; uniform float uForca, uAndando, uCarga, uChuva, uCasa; uniform vec3 uRaso, uEspuma, uCasco; vec3 ondaN = vec3(0.0, 1.0, 0.0); float espuma = 0.0;
 float caixaEm(vec3 p, vec3 r, vec3 c, vec3 m) { vec3 i = 1.0 / (r + vec3(1e-5)); vec3 a = (c - m - p) * i; vec3 b = (c + m - p) * i; vec3 lo = min(a, b); vec3 hi = max(a, b); float t0 = max(max(lo.x, lo.y), lo.z); float t1 = min(min(hi.x, hi.y), hi.z); return t1 > max(t0, 0.0) ? max(t0, 0.0) : -1.0; }
 vec3 refletido(vec3 p, vec3 r) {
   vec3 c = corDoCeu(r); float t = 25.0;
@@ -50,7 +52,7 @@ vec3 refletido(vec3 p, vec3 r) {
     vec3 pl = vec3(dot(d, vec2(uNavio.w, uNavio.z)), p.y, dot(d, vec2(-uNavio.z, uNavio.w))); vec3 rl = vec3(dot(r.xz, vec2(uNavio.w, uNavio.z)), r.y, dot(r.xz, vec2(-uNavio.z, uNavio.w)));
     float luz = 0.35 + 0.65 * max(0.0, dot(uSolDir, -r) * 0.5 + 0.5);
     if (caixaEm(pl, rl, vec3(0.0, 1.0, 2.0), vec3(uTam.x * 0.943, 4.6, uTam.y * 0.903)) > 0.0) return uCasco * vec3(0.1, 0.16, 0.26) * luz;
-    if (caixaEm(pl, rl, vec3(0.0, 10.5, uTam.y - 12.0), vec3(uTam.x * 0.8, 6.0, 6.0)) > 0.0) return uCasco * vec3(0.8, 0.78, 0.72) * luz;
+    if (caixaEm(pl, rl, vec3(0.0, 10.5, uCasa), vec3(uTam.x * 0.8, 6.0, 6.0)) > 0.0) return uCasco * vec3(0.8, 0.78, 0.72) * luz;
     if (uCarga > 0.0 && caixaEm(pl, rl, vec3(0.0, 4.6 + uCarga * 0.5, uTam.z), vec3(uTam.x * 0.743, uCarga * 0.5, uTam.w)) > 0.0) return uCasco * vec3(0.55, 0.3, 0.2) * luz;
   }
 #ifndef LEVE
@@ -174,7 +176,7 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   const cena = new THREE.Scene(); const camera = new THREE.PerspectiveCamera(50, 1, 0.6, 42000); const desc = []; const guardar = (x) => { desc.push(x); return x; };
   const sol = new THREE.DirectionalLight(0xffffff, 3); cena.add(sol, sol.target); sol.castShadow = true; sol.shadow.mapSize.set(2048, 2048); sol.shadow.bias = -0.0005; sol.shadow.normalBias = 0.12; Object.assign(sol.shadow.camera, { left: -75, right: 75, top: 75, bottom: -75, near: 1, far: 700 });
   const relevo = criarSombraDoRelevo(mundo.MAPA, 26, mundo.altura); const u = { ...uniformesDoCeu(), ...relevo.u };
-  const ux = { uNavio: { value: new THREE.Vector4() }, uTam: { value: new THREE.Vector4(7, 31, -7.5, 17) }, uForca: { value: 1 }, uAndando: { value: 0 }, uCarga: { value: 0 }, uChuva: { value: 0 }, uRaso: { value: new THREE.Color() }, uEspuma: { value: new THREE.Color() }, uCasco: { value: new THREE.Color() }, uPortos: { value: mundo.PORTOS.map((p) => new THREE.Vector2(p.x, p.z)) } };
+  const ux = { uNavio: { value: new THREE.Vector4() }, uTam: { value: new THREE.Vector4(7, 31, -7.5, 17) }, uForca: { value: 1 }, uAndando: { value: 0 }, uCarga: { value: 0 }, uCasa: { value: 19 }, uChuva: { value: 0 }, uRaso: { value: new THREE.Color() }, uEspuma: { value: new THREE.Color() }, uCasco: { value: new THREE.Color() }, uPortos: { value: mundo.PORTOS.map((p) => new THREE.Vector2(p.x, p.z)) } };
   const ceu = criarCeu(u, 20000); guardar(ceu.geometry); guardar(ceu.material); cena.add(ceu); const ambiente = criarAmbiente(renderer, cena, u);
   const sprite = (tex, opac = 1) => { const s = new THREE.Sprite(guardar(new THREE.SpriteMaterial({ map: tex, transparent: true, opacity: opac, depthWrite: false, fog: false, blending: THREE.AdditiveBlending }))); cena.add(s); return s; };
   // lua, raios de sol e o risco horizontal das lentes de cinema
@@ -205,7 +207,7 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   // monta o navio em uso (e tira o anterior, se a pessoa trocou)
   function vestir() {
     if (navio?.userData.id === NAVIO.id) return; if (navio) { cena.remove(navio); navio.traverse((o) => { o.geometry?.dispose(); o.material?.map?.dispose?.(); o.material?.dispose?.(); }); }
-    navio = criarNavio(u); navio.userData.id = NAVIO.id; carga = criarCaixas(u, LUGARES.length); navio.add(carga); cena.add(navio); const zs = LUGARES.map((l) => l.z); const a = Math.min(...zs); const b = Math.max(...zs); ux.uTam.value.set(NAVIO.boca / 2, NAVIO.comprimento / 2, (a + b) / 2, (b - a) / 2 + 4);
+    navio = NAVIO.id === 'pesqueiro' ? criarPesqueiro(u) : criarNavio(u); ux.uCasa.value = navio.userData.casa ?? NAVIO.comprimento / 2 - 12; navio.userData.id = NAVIO.id; carga = criarCaixas(u, LUGARES.length); navio.add(carga); cena.add(navio); const zs = LUGARES.map((l) => l.z); const a = Math.min(...zs); const b = Math.max(...zs); ux.uTam.value.set(NAVIO.boca / 2, NAVIO.comprimento / 2, (a + b) / 2, (b - a) / 2 + 4);
     luzNavio = navio.userData.luzes.map(([cor, ...p]) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: texLuz(), color: cor, transparent: true, depthWrite: false, fog: false, blending: THREE.AdditiveBlending })); s.position.set(...p); s.scale.setScalar(2.2); s.renderOrder = 6; navio.add(s); return s; });
   }
   // onde a caixa deve pousar, quando é a pessoa que controla o guindaste
@@ -218,17 +220,19 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   const matFacho = guardar(new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { f: { value: 0.3 } }, vertexShader: '#include <common>\n#include <logdepthbuf_pars_vertex>\nvarying float vL, vB; void main() { vL = position.z / 620.0; vec3 nv = normalize(normalMatrix * normal); vec3 pv = normalize((modelViewMatrix * vec4(position, 1.0)).xyz); vB = dot(nv, pv); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);\n#include <logdepthbuf_vertex>\n}', fragmentShader: '#include <common>\n#include <logdepthbuf_pars_fragment>\nvarying float vL, vB; uniform float f; void main() {\n#include <logdepthbuf_fragment>\n gl_FragColor = vec4(vec3(1.0, 0.93, 0.7), f * pow(1.0 - vL, 1.7)); float macio = smoothstep(0.0, 0.9, abs(vB)); gl_FragColor.a *= macio * macio * 0.75; }' }));
   const fachos = [...Object.values(portos).map((p) => p.farol), [pf.x, farolao.position.y + 48, pf.z]].map((p, k, l) => { const m = new THREE.Mesh(geoFacho, matFacho); m.position.set(...p); if (k === l.length - 1) m.scale.setScalar(2.2); m.renderOrder = 5; cena.add(m); return m; });
 
+  let pesca = null; let frio = false; // o gelo, os covos e a neve só existem na temporada de pesca
   let hora = HORAS.manha; let clima = CLIMA.sol; let tempo = 0; let forca = 1; let raioEm = 6; let clarao = 0; let trovao = null; let expo = 0.8; const olho = new V3(); const alvo = new V3(); let camPronta = false; let modoAnt = ''; let qual = 1; let W = 1; let H = 1; let pr = 1; let caixasAbordo = 0;
-  function montar({ hora: h = 'manha', tempo: tp = 'sol', semente: s = 1 } = {}) {
-    vestir();
+  function montar({ hora: h = 'manha', tempo: tp = 'sol', semente: s = 1, frio: fr = false } = {}) {
+    vestir(); frio = fr; if (frio && !pesca) { pesca = criarPesca3d(guardar, u); cena.add(pesca.grupo); } if (pesca) pesca.grupo.visible = frio;
     hora = HORAS[h] ?? HORAS.manha; clima = CLIMA[tp] ?? CLIMA.sol; forca = mundo.TEMPOS.find((t) => t.id === tp)?.onda ?? 1; const { az, el } = hora.sol; const dir = new V3(Math.sin(az * RAD) * Math.cos(el * RAD), Math.sin(el * RAD), -Math.cos(az * RAD) * Math.cos(el * RAD)); const noite = !!hora.noite;
     const cz = clima.cinza ? new THREE.Color(clima.cinza).multiplyScalar(noite ? 0.12 : 1) : null; const mx = (c) => { const q = new THREE.Color(c); return cz ? q.lerp(cz, clima.mistura) : q; }; const topo = mx(hora.ceu[0]); const meio = mx(hora.ceu[1]); const hor = mx(hora.ceu[2]); const nev = mx(hora.nevoa);
+    if (frio) { const gelo = new THREE.Color('#c4d6e2').multiplyScalar(noite ? 0.12 : 1); hor.lerp(gelo, 0.3); nev.lerp(gelo, 0.45); meio.lerp(gelo, 0.15); }
     if (!clima.sol) { hor.copy(nev); meio.lerp(nev, 0.7); topo.lerp(nev, 0.3); }
     u.uTopo.value.copy(topo); u.uMeio.value.copy(meio); u.uHor.value.copy(hor); u.uNevoa.value.copy(nev); u.uHalo.value.set(hora.halo); u.uSolDir.value.copy(dir); u.uSol.value = clima.sol ? (noite ? 0.12 : 1) : 0; u.uVeu.value = noite || !clima.sol ? 0 : 1;
     relevo.iluminar(dir, clima.sol ? (noite ? 0.3 : 0.9) : 0); ambiente.atualizar(new THREE.Color(noite ? '#05070a' : '#2f4650').multiplyScalar(0.8), hora.amb * (0.7 + 0.3 * clima.luz));
     cena.fog = new THREE.Fog(nev, clima.perto, clima.longe); sol.color.set(hora.luz); sol.intensity = hora.luzI * clima.luz * (clima.sol ? 1 : 0.55); sol.userData.dir = dir; expo = noite ? 0.95 : 0.8;
     const lz = (noite ? 0.13 : 1) * (0.45 + 0.55 * clima.luz); ux.uEspuma.value.set('#eef6f8').lerp(tmpC.set(hora.halo), noite ? 0 : 0.28).multiplyScalar(lz * (hora === HORAS.por ? 0.78 : 1)); ux.uCasco.value.set(hora.luz).multiplyScalar(lz * 0.9); ux.uForca.value = forca; ux.uChuva.value = clima.chuva ?? 0;
-    matMar.color.set(hora.mar); ux.uRaso.value.set(hora.raso); if (cz) { matMar.color.lerp(cz, clima.mistura * 0.3); ux.uRaso.value.lerp(cz, clima.mistura * 0.5); } matFundo.color.copy(matMar.color).multiplyScalar(0.55);
+    matMar.color.set(hora.mar); ux.uRaso.value.set(hora.raso); if (cz) { matMar.color.lerp(cz, clima.mistura * 0.3); ux.uRaso.value.lerp(cz, clima.mistura * 0.5); } if (frio) { matMar.color.lerp(tmpC.set('#2b4a58').multiplyScalar(noite ? 0.4 : 1), 0.45); pesca.montar(tp, lz); } matFundo.color.copy(matMar.color).multiplyScalar(0.55);
     nuvens.montar(clima, cz, noite, mundo.semente(21 + s)); nuvens.cores.uPerto.value = clima.perto; nuvens.cores.uLonge.value = Math.max(clima.longe, 9500); nuvens.cores.uFogo.value.copy(nev);
     for (const [p, cl, es] of [[fumaca, '#6f7176', '#34363a'], [borrifo, '#ffffff', '#b9d3de'], [vapor, '#e4e1dd', '#8b8784']]) { p.cores.uClara.value.set(cl).multiplyScalar(lz * 1.1); p.cores.uEscura.value.set(es).multiplyScalar(lz); p.cores.uPerto.value = clima.perto; p.cores.uLonge.value = clima.longe; p.cores.uFogo.value.copy(nev); p.limpar(); }
     lua.visible = noite && clima.sol; estrelas.visible = lua.visible; const vS = clima.sol && !noite; raios.visible = vS && hora.raios > 0; raios.material.opacity = hora.raios * 0.42 * clima.luz; risco.visible = vS; risco.material.opacity = 0.32 * clima.luz; for (const q of [raios, risco]) q.material.color.set(hora.halo); raios.scale.setScalar(hora === HORAS.por ? 13000 : 10000);
@@ -261,8 +265,9 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     const porte = (NAVIO.comprimento / 62) ** 0.8; const emVolta = (dist0, el, az, ay) => { const dist = dist0 * porte; const a = n.rumo + az + g; const e = Math.max(0.04, Math.min(1.45, el + al)); D.set(n.x - Math.sin(a) * Math.cos(e) * dist, ay + Math.sin(e) * dist, n.z + Math.cos(a) * Math.cos(e) * dist); A.set(n.x, ay, n.z); };
     if (modo === 'porto' && op.mao) { const p = mundo.porto(op.porto); const q = mundo.doPorto(p, 8 - g * 20, op.mao.a + (alta ? 78 : 52)); D.set(q.x, (alta ? 44 : 38) + al * 60, q.z); const w = mundo.doPorto(p, alta ? 1 : 2, op.mao.a); A.set(w.x, alta ? 6 : -5, w.z); }
     else if (modo === 'porto') { const p = mundo.porto(op.porto); const k = op.giroPorto ?? 0; const q = mundo.doPorto(p, (alta ? 92 : 62) * Math.cos(k + g), -(alta ? 72 : 60) + 82 * Math.sin(k + g)); D.set(q.x, (alta ? 44 : 27) + al * 60, q.z); const w = mundo.doPorto(p, -6, 2); A.set(w.x, alta ? 15 : 12, w.z); }
+    else if (modo === 'pote') { navio.localToWorld(D.set(alta ? 24 : 21, (alta ? 17 : 12) + al * 30, alta ? 25 : 20)); navio.localToWorld(A.set(3.5, alta ? 3.5 : 7.5, alta ? 3 : 2)); }
     else if (modo === 'longe') emVolta(alta ? 230 : 180, 0.27, 0, 12); else if (modo === 'lado') emVolta(alta ? 130 : 84, 0.1, -1.45, 8); else if (modo === 'cima') emVolta(alta ? 300 : 230, 1.25, 0, 0);
-    else if (modo === 'ponte' || modo === 'proa') { duro = true; const q = modo === 'ponte' ? navio.userData.ponte : [0, 10.5, 9 - NAVIO.comprimento / 2]; navio.localToWorld(D.set(...q)); const a = n.rumo + g; A.set(D.x + Math.sin(a) * 100, D.y - (modo === 'ponte' ? 9 : 5) + al * 80 + n.arfa * 60, D.z - Math.cos(a) * 100); fov = 62; }
+    else if (modo === 'ponte' || modo === 'proa') { duro = true; const q = modo === 'ponte' ? navio.userData.ponte : navio.userData.proa ?? [0, 10.5, 9 - NAVIO.comprimento / 2]; navio.localToWorld(D.set(...q)); const a = n.rumo + g; A.set(D.x + Math.sin(a) * 100, D.y - (modo === 'ponte' ? 9 : 5) + al * 80 + n.arfa * 60, D.z - Math.cos(a) * 100); fov = 62; }
     else emVolta(alta ? 128 : 96, 0.2, 0, 11);
     if (!duro) { const chao = Math.max(mundo.altura(D.x, D.z), 0) + 3 + mundo.alturaDaOnda(D.x, D.z, tempo, forca * 0.7); if (D.y < chao) D.y = chao; }
     if (!camPronta || modo !== modoAnt || duro) { olho.copy(D); alvo.copy(A); camPronta = true; modoAnt = modo; } else { const k = 1 - Math.exp(-dt * (Math.abs(g) + Math.abs(al) > 0.001 ? 9 : 2.6)); olho.lerp(D, k); alvo.lerp(A, 1 - Math.exp(-dt * 6)); }
@@ -274,7 +279,8 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     nuvens.atualizar(cp); arvores.atualizar(cp); fumaca.atualizar(dt, cp); borrifo.atualizar(dt, cp); if (Math.random() < dt) soprar(); vapor.atualizar(dt, cp);
     for (const q of ilhas) if (q.longe) { const p = Math.hypot(q.i.x - cp.x, q.i.z - cp.z) < q.i.raio + 1500 * qual + 300; q.perto.visible = p; q.longe.visible = !p; }
     for (const p of mundo.PORTOS) portos[p.id].grupo.visible = Math.hypot(p.x - cp.x, p.z - cp.z) < 3600; for (const b of boias) b.visible = Math.hypot(b.position.x - cp.x, b.position.z - cp.z) < 1800;
-    if (clima.chuva && modo !== 'ponte') { chuva.linhas.visible = true; chuva.animar(cp, dt, clima.chuva); } else chuva.linhas.visible = false;
+    const gelado = frio ? noFrio(n.z) : 0; if (frio) pesca.quadro(n, navio, dt, { tempo, forca, frio: gelado, olho: cp, op: op.pesca, soltar: (p) => borrifo.soltar(p), dentro: modo === 'ponte' });
+    if (clima.chuva && gelado < 0.5 && modo !== 'ponte') { chuva.linhas.visible = true; chuva.animar(cp, dt, clima.chuva); } else chuva.linhas.visible = false;
     fachos.forEach((q, k) => { q.rotation.y = tempo * 0.55 + k * 2; }); if (holofote.intensity) { holofote.position.set(n.x - s * 10, 24, n.z + c * 10); holofote.target.position.set(n.x + s * 40, 2, n.z - c * 40); holofote.target.updateMatrixWorld(); }
     if (refletores[0].visible) { const p = mundo.PORTOS.reduce((a, b) => (Math.hypot(a.x - n.x, a.z - n.z) < Math.hypot(b.x - n.x, b.z - n.z) ? a : b)); for (const l of refletores) { const q = mundo.doPorto(p, -26, l.userData.a); l.position.set(q.x, 25, q.z); l.intensity = l.userData.i; } }
     // relâmpago: um clarão rápido e, depois, o trovão
