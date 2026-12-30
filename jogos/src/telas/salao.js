@@ -1,6 +1,8 @@
 // Tela do Salão de Beleza: menu, escolha do cliente, a cadeira do salão (com o pedido e as quatro
 // estações), o espelho com o antes e depois, o mapa dos dias de salão, a loja, o mural de fotos e as
 // conquistas. As oficinas de cada estação ficam em salao-oficina.js e os desenhos em salao-arte.js.
+import * as voz from '../voz.js';
+import * as F from '../falas.js';
 import { el, MOEDA } from '../comum.js';
 import { prefs, guardar } from '../dados.js';
 import * as S from '../salao.js';
@@ -44,7 +46,7 @@ const fmt = (n) => n.toLocaleString('pt-BR');
 // clientes meninos (o resto fala no feminino)
 const MENINOS = new Set(['davi', 'tom', 'beto', 'ze', 'pipo']);
 const fem = (id, f, m) => (MENINOS.has(id) ? m : f);
-const REACOES = { uau: ['Uau! Amei!', 'Ficou perfeito!', ['Estou maravilhosa!', 'Estou maravilhoso!'], 'Que lindo!'], feliz: ['Gostei muito!', 'Ficou lindo!', ['Obrigada!', 'Obrigado!']], ok: ['Ficou bom!', 'Legal!'], hmm: ['Hmm… não era bem isso.', 'Não foi o que eu pedi…'] };
+const { REACOES } = F;
 
 function cravosNovos(bicho) {
   // gente: no nariz e em volta; bichinho: na testa e nas bochechas (nunca no focinho)
@@ -291,6 +293,7 @@ export function montar(area, ctl) {
     if (pedido.length) {
       balao.innerHTML = `<p class="quem">${c.nome} quer:</p><div class="itens">${pedido.map((it) => `<span class="it${S.itemCumprido(atend.look, it) ? ' ok' : ''}">${A.iconeItem(it)}<small>${S.textoDoItem(it)}</small>${S.itemCumprido(atend.look, it) ? '<b>✓</b>' : ''}</span>`).join('')}</div>`;
     } else balao.innerHTML = `<p class="quem">${c.nome} diz:</p><p>${chegou ? `Oi! Pode me deixar ${fem(c.id, 'linda', 'lindo')} do jeito que quiser! 💖` : 'Estou adorando! O que mais vamos fazer?'}</p>`;
+    if (chegou) voz.contar(pedido.length ? F.pedidoDoSalao(c.id, pedido) : F.oiDoSalao(c.id, fem(c.id, 'linda', 'lindo')));
     balao.setAttribute('aria-live', 'polite');
     palco.append(balao);
     raiz.append(palco);
@@ -362,6 +365,7 @@ export function montar(area, ctl) {
     raiz.append(moldura);
     const f0 = REACOES[r.reacao][Math.floor(Math.random() * REACOES[r.reacao].length)];
     const fala = Array.isArray(f0) ? fem(atend.look.c, ...f0) : f0;
+    setTimeout(() => { if (moldura.isConnected) voz.contar([[F.vozDoCliente(atend.look.c), fala]]); }, 700);
     const res = el('div', 'salao-resultado');
     res.innerHTML = `<p class="fala">“${fala}”</p><div class="estrelas" aria-label="${r.estrelas} de 3 estrelas">${[1, 2, 3].map((k) => `<i class="${k <= r.estrelas ? 'ok' : ''}" style="--d:${k * 0.25}s">★</i>`).join('')}</div>`;
     if (atend.pedido.length) res.innerHTML += `<ul class="itens">${r.itens.map((it) => `<li class="${it.ok ? 'ok' : 'nao'}">${A.iconeItem(it)}<span>${S.textoDoItem(it)}</span><b>${it.ok ? '✓' : '✗'}</b></li>`).join('')}</ul>`;

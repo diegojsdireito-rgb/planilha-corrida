@@ -2,6 +2,8 @@
 // ativador e mexer até o ponto), decorar com corantes e enfeites e brincar (apertar, esticar até
 // rasgar, juntar de novo e estourar bolhas). Modos Livre e Encomendas (mapa de 30 pedidos), estante
 // de potinhos, loja e conquistas, com as moedas do app.
+import * as voz from '../voz.js';
+import * as Falas from '../falas.js';
 import { el, MOEDA } from '../comum.js';
 import { prefs, guardar } from '../dados.js';
 import * as sl from '../slime.js';
@@ -345,12 +347,12 @@ export function montar(area, ctl) {
       <li class="${e >= 3 ? 'ok' : ''}">★ ${sl.textoDesafio(f.desafio)}</li>`));
     const acoes = el('div', 'slime-acoes');
     const fechar = el('button', 'botao secundario', 'Fechar');
-    fechar.onclick = () => { detalhe.hidden = true; };
+    fechar.onclick = () => { detalhe.hidden = true; voz.calar(); };
     const ir = el('button', 'botao', e ? 'Fazer de novo' : 'Começar');
     ir.onclick = () => { ctl.som('clique'); ctl.apagar(); oficina({ modo: 'encomenda', fase: n, tipo: f.tipo, etapa: 'tigela' }); };
     acoes.append(fechar, ir);
     caixa.append(acoes);
-    detalhe.append(caixa);
+    detalhe.append(caixa); voz.contar(Falas.encomenda(sl.textoPedido(f)));
     ir.focus({ preventScroll: true });
   }
 

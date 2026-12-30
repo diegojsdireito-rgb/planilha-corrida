@@ -452,7 +452,7 @@ export function textoPedido(f) {
   const sq = squishyPorId(f.s).nome.toLowerCase();
   const partes = f.pedido.map((p) => `${ceraPorId(p.c).nome.toLowerCase()}${p.modo ? ` (${NOMES_MODO[p.modo]})` : ''}`);
   const lista = partes.length > 1 ? `${partes.slice(0, -1).join(', ')} e ${partes[partes.length - 1]}` : partes[0];
-  return `Um ${sq} com ${f.pedido.length} camadas: ${lista}.`;
+  return `${/^(nuvem|rosquinha)$/.test(sq) ? 'Uma' : 'Um'} ${sq} com ${f.pedido.length} camadas: ${lista}.`;
 }
 
 // Confere camada por camada: para cada pedido, 'ok', 'errada' ou 'falta'.

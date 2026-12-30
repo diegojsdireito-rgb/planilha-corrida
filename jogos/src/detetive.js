@@ -830,6 +830,9 @@ const BECO_COMO = ['Não reparei em ninguém diferente hoje.', 'Hum… não vi n
 const TCHAU_SIM = ['De nada! Boa sorte, detetive!', 'Foi um prazer ajudar! Pega esse trapalhão!', 'Volte sempre! E cuidado com o Bando da Bagunça!'];
 const TCHAU_NAO = ['De nada! Pena que não pude ajudar…', 'Boa sorte! Talvez em outra cidade alguém tenha visto.', 'Tchau, detetive! Espero que você ache a pista certa.'];
 
+// Todas as frases da conversa, para a gravação das vozes.
+export const FRASES_DA_CONVERSA = { detetive: ABERTURAS, saudacoes: SAUDACOES, testemunha: [...BECO, ...PERTO, 'É ele! Achei o esconderijo!', ...VIU_SIM, ...VIU_PERTO, ...INTRO_DESTINO, ...SEM_DESTINO, ...INTRO_COMO, ...SEM_COMO, ...PERTO_DESTINO, ...PERTO_COMO, ...BECO_DESTINO, ...BECO_COMO, ...TCHAU_SIM, ...TCHAU_NAO] };
+
 // Escolhe uma frase da lista, sempre a mesma para a mesma partida, cidade, lugar e pergunta.
 function variar(lista, caso, est, k, id) {
   const base = caso.semente ?? hashTexto(`${caso.rota.join(',')}|${caso.vilao}`);

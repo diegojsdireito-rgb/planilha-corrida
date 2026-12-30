@@ -18,7 +18,7 @@ function arquivos(pasta) {
 const SOB_DEMANDA = ['modelos/dj.glb', 'modelos/rosto-dj.webp', 'modelos/ness.glb', 'modelos/rosto-ness.webp', 'vozes/navio.json', 'vozes/navio.bin', 'vozes/voo.json', 'vozes/voo.bin'];
 
 test('sem internet: todo arquivo do app está na lista que fica guardada no aparelho', () => {
-  const faltando = arquivos(raiz).filter((a) => a !== 'sw.js' && !/LICENSE|\.md$/.test(a) && !lista.includes(a) && !SOB_DEMANDA.includes(a));
+  const faltando = arquivos(raiz).filter((a) => a !== 'sw.js' && !/LICENSE|\.md$/.test(a) && !lista.includes(a) && !SOB_DEMANDA.includes(a) && !/^vozes\/.*\.voz$/.test(a));
   assert.deepEqual(faltando, [], 'acrescente estes arquivos em jogos/sw.js');
 });
 

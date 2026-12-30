@@ -3,6 +3,7 @@
 // comidas. Estado em prefs.bichinho e moedas em prefs.carteira.moedas (ambos por perfil, via guardar()).
 // A arte fica em bichinho-arte.js (bichinho e roupinhas) e bichinho-quarto.js (quarto e brinquedos);
 // as brincadeiras em bichinho-brincar.js.
+import * as voz from '../voz.js';
 import { el, MOEDA } from '../comum.js';
 import { prefs, guardar } from '../dados.js';
 import * as bc from '../bichinho.js';
@@ -264,6 +265,7 @@ export function montar(area, ctl) {
     balao.textContent = t;
     balao.hidden = false;
     balao.classList.remove('entra'); void balao.offsetWidth; balao.classList.add('entra');
+    voz.contar([['bicho', t]]);
     falaTimer = setTimeout(() => { if (vivo()) balao.hidden = true; }, ms);
   }
 

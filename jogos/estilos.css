@@ -1159,3 +1159,7 @@ html.jogo-tela-cheia, html.jogo-tela-cheia body { overflow: hidden; overscroll-b
 .opcoes-continuar .botao:disabled { opacity: .45; }
 .placa.multiplicador b { color: #ff7a1f; }
 @media (prefers-reduced-motion: reduce) { .relogio-continuar { animation: none; } }
+
+/* o botão da voz: apagado quando está desligada */
+.botao-icone.voz.desligada { opacity: .45; filter: grayscale(1); position: relative; }
+.botao-icone.voz.desligada::after { content: ''; position: absolute; width: 26px; height: 2.5px; border-radius: 2px; background: currentColor; transform: rotate(-45deg); }

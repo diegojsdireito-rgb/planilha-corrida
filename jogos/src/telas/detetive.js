@@ -7,6 +7,8 @@ import { el, MOEDA } from '../comum.js';
 import { prefs, guardar } from '../dados.js';
 import { retrato } from '../personagem.js';
 import * as dt from '../detetive.js';
+import * as voz from '../voz.js';
+import { CENAS, CHEFE, VOZ_DO_LUGAR, semEle, pacoteDaCidade, prepCidade as prep } from '../detetive-voz.js';
 
 export const INFO = {
   id: 'detetive',
@@ -515,8 +517,6 @@ function quartoHotel() {
 }
 
 // Faixa de “Bem-vinda”: “ao Rio de Janeiro”, “à Cidade do Cabo”, “a Paris”.
-const AO = new Set(['rio', 'cairo', 'rec']);
-const prep = (c) => (c.nome.startsWith('Cidade') ? 'à' : AO.has(c.id) ? 'ao' : 'a');
 const bemVinda = (c) => `Bem-vinda ${prep(c)}`;
 
 // ---------- Mapa ----------
@@ -601,6 +601,7 @@ export function montar(area, ctl) {
   const nivelAtual = () => (dt.NIVEIS[ctl.nivel()] ? ctl.nivel() : 'medio');
 
   function trocar(...filhos) {
+    voz.calar();
     raiz.replaceChildren(...filhos);
     raiz.scrollIntoView?.({ block: 'nearest' });
   }
@@ -712,8 +713,10 @@ export function montar(area, ctl) {
       if (parte.status) ctl.status(parte.status, 'voce');
       const timers = (parte.sons ?? []).map(([ms, nome]) => setTimeout(() => { if (caixa.isConnected && ativa()) ctl.som(nome); }, parado ? 0 : ms));
       const como = await new Promise((fim) => {
-        const t = setTimeout(() => fim('tempo'), dur);
-        caixa.onclick = (e) => { clearTimeout(t); fim(e.target.closest('.dt-nv-pular') ? 'pular' : 'toque'); };
+        // a cena espera a fala terminar
+        const dito = parte.vozes ? new Promise((ok) => { setTimeout(() => ok(caixa.isConnected && ativa() ? voz.contar(parte.vozes) : false), 500); }) : Promise.resolve();
+        const t = setTimeout(() => dito.then(() => fim('tempo')), dur);
+        caixa.onclick = (e) => { clearTimeout(t); voz.calar(); fim(e.target.closest('.dt-nv-pular') ? 'pular' : 'toque'); };
       });
       timers.forEach(clearTimeout);
       if (!ativa()) return false;
@@ -732,7 +735,7 @@ export function montar(area, ctl) {
     const versao = dt.planoExtra(caso).plantao;
     if (versao === 'camera') {
       return {
-        status: `Alarme em ${c.nome}!`, classe: 'dt-nv-plantao dt-nv-camera', dur: 3900, sons: [[0, 'suspense'], [1500, 'sirene']],
+        status: `Alarme em ${c.nome}!`, vozes: CENAS.plantao(caso.tesouro), classe: 'dt-nv-plantao dt-nv-camera', dur: 3900, sons: [[0, 'suspense'], [1500, 'sirene']],
         html: `<div class="dt-nv-tv dt-nv-monitor"><div class="dt-nv-tela">${cena(c)}
           <div class="dt-nv-pedestal">${PEDESTAL}</div><div class="dt-nv-puf">${PUF}</div>
           <div class="dt-nv-corre dt-nv-corre-pe">${vulto()}</div>
@@ -745,7 +748,7 @@ export function montar(area, ctl) {
     }
     if (versao === 'reporter') {
       return {
-        status: `Plantão ao vivo de ${c.nome}!`, classe: 'dt-nv-plantao dt-nv-reporter', dur: 4000, sons: [[0, 'plantao'], [1100, 'balao'], [1700, 'sirene']],
+        status: `Plantão ao vivo de ${c.nome}!`, vozes: CENAS.plantao(caso.tesouro), classe: 'dt-nv-plantao dt-nv-reporter', dur: 4000, sons: [[0, 'plantao'], [1100, 'balao'], [1700, 'sirene']],
         html: `<div class="dt-nv-tv"><div class="dt-nv-tela">${cena(c)}
           <i class="dt-nv-giroflex"></i><i class="dt-nv-giroflex g2"></i>
           <div class="dt-nv-pedestal dt-nv-pedestal-lado">${PEDESTAL}</div>
@@ -759,7 +762,7 @@ export function montar(area, ctl) {
       };
     }
     return {
-      status: `Plantão urgente em ${c.nome}!`, classe: 'dt-nv-plantao', dur: 3800, sons: [[0, 'plantao'], [1300, 'sirene']],
+      status: `Plantão urgente em ${c.nome}!`, vozes: CENAS.plantao(caso.tesouro), classe: 'dt-nv-plantao', dur: 3800, sons: [[0, 'plantao'], [1300, 'sirene']],
       html: `<div class="dt-nv-tv"><div class="dt-nv-tela">${cena(c)}
         <div class="dt-nv-pedestal">${PEDESTAL}</div><div class="dt-nv-puf">${PUF}</div>
         <div class="dt-nv-corre dt-nv-corre-tv">${vulto()}</div>
@@ -775,9 +778,9 @@ export function montar(area, ctl) {
     const c = C(caso.rota[0]);
     const prazo = dt.horario(caso.prazo);
     return {
-      status: 'Uma missão para você, detetive!', classe: 'dt-nv-chefe', dur: 4400, sons: [[300, 'coruja'], [2300, 'balao']],
+      status: 'Uma missão para você, detetive!', vozes: CENAS.chefe(dt.planoExtra(caso).chefe), classe: 'dt-nv-chefe', dur: 4400, sons: [[300, 'coruja'], [2300, 'balao']],
       html: `${escritorio(c)}${menina('alegre', 'dt-nv-menina-chefe')}
-        <div class="dt-nv-fala dt-nv-fala-chefe">${['Detetive, só você pode pegar esse trapalhão!', 'Detetive, o Bando da Bagunça atacou de novo!', 'Detetive, preciso da sua lupa neste caso!'][dt.planoExtra(caso).chefe]}</div>
+        <div class="dt-nv-fala dt-nv-fala-chefe">${CHEFE[dt.planoExtra(caso).chefe]}</div>
         <div class="dt-nv-fala dt-nv-fala-eu">Pode deixar, chefe! 🔎</div>`,
       legenda: `<b>Dona Coruja</b>, a chefe da Agência Lupa Mirim, passa a missão: trazer de volta o tesouro até <b>${prazo.nomeDia}, ${prazo.hora}h</b>.`,
     };
@@ -787,7 +790,7 @@ export function montar(area, ctl) {
     const [ceu1, ceu2] = c.cena === 'aurora' ? CEUS.noite : CEUS.dia;
     const de = caso.modo === 'brasil' ? c.uf : c.bandeira;
     return {
-      status: `Chegando ${prep(c)} ${c.nome}!`, classe: 'dt-nv-chegada', dur: 3500, sons: [[0, 'pouso'], [2350, 'carimbo']],
+      status: `Chegando ${prep(c)} ${c.nome}!`, vozes: CENAS.chegada(c), classe: 'dt-nv-chegada', dur: 3500, sons: [[0, 'pouso'], [2350, 'carimbo']],
       html: `<div class="dt-nv-ceu" style="--c1:${ceu1};--c2:${ceu2}">${['', ' n2', ' n3'].map((n) => `<i class="dt-nv-nuvem${n}">${PUF}</i>`).join('')}<i class="dt-nv-pista"></i></div>
         <div class="dt-nv-aviao">${AVIAO}</div>
         <div class="dt-nv-revela">${cena(c)}</div>
@@ -803,7 +806,7 @@ export function montar(area, ctl) {
     if (ev.tipo === 'capanga') {
       const k = dt.capanga(ev.capanga);
       return {
-        status: `Um capanga do Bando! −${ev.horas} h`, classe: 'dt-nv-capanga', dur: 3400, sons: [[150, 'capanga'], [1200, 'capanga']],
+        status: `Um capanga do Bando! −${ev.horas} h`, vozes: CENAS.capanga(k), classe: 'dt-nv-capanga', dur: 3400, sons: [[150, 'capanga'], [1200, 'capanga']],
         html: `${cena(c)}<div class="dt-nv-corre dt-nv-corre-longe">${vulto()}</div>
           <div class="dt-nv-capanga-arte dt-nv-${ev.capanga}">${capangaArte(ev.capanga)}</div>
           <div class="dt-nv-menos">−${ev.horas} h ⏰</div>${menina('brava', 'dt-nv-menina-canto')}`,
@@ -815,7 +818,7 @@ export function montar(area, ctl) {
       ? `<div class="dt-nv-pegadas">${[0, 1, 2, 3, 4].map((k) => `<i style="--k:${k}">${pegadaArte()}</i>`).join('')}</div>`
       : `<div class="dt-nv-cai">${objetoArte(ev.objeto)}</div>`;
     return {
-      status: 'O trapalhão passou correndo!', classe: 'dt-nv-correndo', dur: 3400, sons: [[150, 'sirene'], [1450, 'pista']],
+      status: 'O trapalhão passou correndo!', vozes: CENAS.correndo(o), classe: 'dt-nv-correndo', dur: 3400, sons: [[150, 'sirene'], [1450, 'pista']],
       html: `${cena(c)}<div class="dt-nv-velocidade"></div>${cai}
         <div class="dt-nv-corre dt-nv-corre-rua">${vulto()}<i class="dt-nv-poeira">${PUF}</i></div>
         <div class="dt-nv-exclama">!</div>${menina('uau', 'dt-nv-menina-canto')}`,
@@ -826,7 +829,7 @@ export function montar(area, ctl) {
   function cenaSuspense() {
     const c = C(est.onde);
     return {
-      status: 'Ele está por perto!', classe: 'dt-nv-suspense', dur: 3200, sons: [[200, 'suspense']],
+      status: 'Ele está por perto!', vozes: CENAS.suspense(), classe: 'dt-nv-suspense', dur: 3200, sons: [[200, 'suspense']],
       html: `${cena(c)}<div class="dt-nv-escuro"></div>
         <div class="dt-nv-olhos"><svg viewBox="0 0 30 12" aria-hidden="true"><ellipse cx="8" cy="6" rx="4" ry="3" fill="#ffe14d"/><ellipse cx="22" cy="6" rx="4" ry="3" fill="#ffe14d"/><circle cx="9" cy="6" r="1.4" fill="#1d1530"/><circle cx="23" cy="6" r="1.4" fill="#1d1530"/></svg></div>
         <div class="dt-nv-pegadas dt-nv-pegadas-noite">${[0, 1, 2, 3].map((k) => `<i style="--k:${k}">${pegadaArte()}</i>`).join('')}</div>
@@ -838,7 +841,7 @@ export function montar(area, ctl) {
   function cenaPerseguicao() {
     const c = C(est.onde);
     return {
-      status: 'Pega, detetive!', classe: 'dt-nv-persegue', dur: 2700, sons: [[0, 'passos'], [700, 'sirene'], [1400, 'passos']],
+      status: 'Pega, detetive!', vozes: CENAS.perseguicao(), classe: 'dt-nv-persegue', dur: 2700, sons: [[0, 'passos'], [700, 'sirene'], [1400, 'passos']],
       html: `<div class="dt-nv-rolagem">${cena(c)}${cena(c)}</div><i class="dt-nv-chao"></i><div class="dt-nv-velocidade"></div>
         <div class="dt-nv-corre dt-nv-corre-fixo">${vulto()}<i class="dt-nv-poeira">${PUF}</i></div>
         <div class="dt-nv-cacadora">${menina('correndo', '')}<i class="dt-nv-poeira">${PUF}</i></div>
@@ -853,7 +856,7 @@ export function montar(area, ctl) {
     const disfarce = `<div class="dt-nv-disfarce"><svg viewBox="0 0 60 40" aria-hidden="true"><ellipse cx="30" cy="30" rx="22" ry="5" fill="#2a2140"/><path d="M17 30 Q17 12 30 12 Q43 12 43 30Z" fill="#2a2140"/><path d="M17.4 25 Q30 28 42.6 25 L42.8 28.6 Q30 31.6 17.2 28.6Z" fill="#e5484d"/></svg></div>`;
     if (est.fim === 'preso') {
       return {
-        status: `Peguei ${oA(s)} ${s.nome}!`, classe: 'dt-nv-captura', dur: 3200, sons: [[200, 'jaula'], [900, 'apito']],
+        status: `Peguei ${oA(s)} ${s.nome}!`, vozes: CENAS.preso(s), classe: 'dt-nv-captura', dur: 3200, sons: [[200, 'jaula'], [900, 'apito']],
         html: `${cena(c)}<div class="dt-nv-zap"><svg viewBox="0 0 100 70" aria-hidden="true"><path d="M50 2 L58 20 L78 8 L72 28 L98 30 L76 42 L90 62 L66 54 L60 70 L50 54 L38 68 L36 50 L10 60 L24 42 L2 34 L26 28 L18 8 L40 20Z" fill="#ffd54f" stroke="#e65100" stroke-width="2.4" stroke-linejoin="round"/><text x="50" y="42" text-anchor="middle" font-size="17" font-weight="900" fill="#d84315" font-family="system-ui, sans-serif">PEGUEI!</text></svg></div>
           ${disfarce}<div class="dt-jaula dt-nv-jaula">${bicho(s)}<div class="dt-grades"></div></div>${menina('rindo', 'dt-nv-menina-canto')}`,
         legenda: `🎉 Era ${oA(s)} <b>${esc(s.nome)}</b>! Com o mandado certo, ${s.pronome} vai direto para a jaula!`,
@@ -861,7 +864,7 @@ export function montar(area, ctl) {
     }
     const porque = est.fim === 'semMandado' ? 'Sem mandado não dá para prender…' : `O mandado era para ${esc(dt.suspeito(dt.mandado(est.marcas))?.nome ?? 'outro trapalhão')}!`;
     return {
-      status: `${s.nome} escapou!`, classe: 'dt-nv-escapa', dur: 3200, sons: [[200, 'sirene'], [900, 'risada']],
+      status: `${s.nome} escapou!`, vozes: CENAS.escapou(s, est.fim), classe: 'dt-nv-escapa', dur: 3200, sons: [[200, 'sirene'], [900, 'risada']],
       html: `${cena(c)}${disfarce}<div class="dt-nv-ri">${bicho(s)}<span class="dt-nv-haha">Rá, rá, rá!</span><i class="dt-nv-poeira">${PUF}</i></div>${menina('brava', 'dt-nv-menina-canto')}`,
       legenda: `💨 ${porque} ${oA(s).toUpperCase()} <b>${esc(s.nome)}</b> tirou o disfarce e escapou rindo!`,
     };
@@ -881,7 +884,7 @@ export function montar(area, ctl) {
       ? `${cena(c)}<div class="dt-jaula">${bicho(s)}<div class="dt-grades"></div></div>${menina('rindo', 'dt-nv-menina-foto')}`
       : `${cena(c)}<div class="dt-nv-ri dt-nv-ri-foto">${bicho(s)}</div>${menina('feliz', 'dt-nv-menina-foto')}`;
     return {
-      status: 'Saiu no jornal!', classe: `dt-nv-jornal ${venceu ? 'venceu' : 'perdeu'}`, dur: 4200, sons: [[0, 'jornal'], [900, venceu ? 'presente' : 'risada']],
+      status: 'Saiu no jornal!', vozes: CENAS.jornal(venceu), classe: `dt-nv-jornal ${venceu ? 'venceu' : 'perdeu'}`, dur: 4200, sons: [[0, 'jornal'], [900, venceu ? 'presente' : 'risada']],
       html: `<div class="dt-jornal">
         <div class="dt-jornal-topo"><small>Edição extra</small><b>O Diário da Lupa</b><small>${esc(h.nomeDia)}</small></div>
         <h4 class="dt-jornal-manchete">${manchete}</h4>
@@ -896,7 +899,7 @@ export function montar(area, ctl) {
   function cenaDecolagem(de, para) {
     const [ceu1, ceu2] = de.cena === 'aurora' ? CEUS.noite : CEUS.dia;
     return {
-      status: `Decolando para ${para.nome}!`, classe: 'dt-nv-decola', dur: 2800, sons: [[0, 'decolagem']],
+      status: `Decolando para ${para.nome}!`, vozes: CENAS.decolagem(), classe: 'dt-nv-decola', dur: 2800, sons: [[0, 'decolagem']],
       html: `<div class="dt-nv-ceu" style="--c1:${ceu1};--c2:${ceu2}"></div>
         <div class="dt-nv-embaixo">${cena(de)}<i class="dt-nv-pista"></i></div>
         ${['', ' n2', ' n3'].map((n) => `<i class="dt-nv-nuvem-sobe${n}">${PUF}</i>`).join('')}
@@ -911,7 +914,7 @@ export function montar(area, ctl) {
     const c = C(est.onde);
     const rostos = dt.lugaresAqui(caso, est).map((id) => dt.lugar(id));
     return {
-      status: 'Ninguém viu nada por aqui…', classe: 'dt-nv-errada', dur: 3800, sons: [[0, 'vento'], [900, 'grilos'], [2400, 'nada']],
+      status: 'Ninguém viu nada por aqui…', vozes: CENAS.errada(), classe: 'dt-nv-errada', dur: 3800, sons: [[0, 'vento'], [900, 'grilos'], [2400, 'nada']],
       html: `${cena(c)}<div class="dt-nv-vazio"></div><div class="dt-nv-vento"></div>
         ${['#e0a040', '#c0602b', '#9ccc65', '#d4883a'].map((cor, k) => `<i class="dt-nv-folha" style="--k:${k}">${FOLHA(cor)}</i>`).join('')}
         <i class="dt-nv-capim">${CAPIM}</i>
@@ -928,7 +931,7 @@ export function montar(area, ctl) {
     const pressa = e.quando === 'pressa';
     const fim = dt.horario(caso.prazo);
     return {
-      status: pressa ? 'Corra, detetive!' : 'Chamada da Dona Coruja!', classe: `dt-nv-chamada${pressa ? ' pressa' : ''}`, dur: 3900,
+      status: pressa ? 'Corra, detetive!' : 'Chamada da Dona Coruja!', vozes: CENAS.chamada(pressa), classe: `dt-nv-chamada${pressa ? ' pressa' : ''}`, dur: 3900,
       sons: pressa ? [[0, 'chamada'], [700, 'coruja'], [1300, 'tiquetaque']] : [[0, 'chamada'], [700, 'coruja'], [1500, 'balao'], [2200, 'tiquetaque']],
       html: `${cena(c)}<div class="dt-nv-desfoque"></div>
         <div class="dt-nv-relogio">${relogioComunicador(pressa)}<i class="dt-nv-onda"></i><i class="dt-nv-onda o2"></i></div>
@@ -944,7 +947,7 @@ export function montar(area, ctl) {
   function cenaNoite(e) {
     const dia = (e.dia ?? dt.horario(est.tempo).nomeDia).replace('-feira', '');
     return {
-      status: 'Boa noite, detetive!', classe: 'dt-nv-noite', dur: 4400, sons: [[150, 'ronco'], [2700, 'galo']],
+      status: 'Boa noite, detetive!', vozes: CENAS.noite(), classe: 'dt-nv-noite', dur: 4400, sons: [[150, 'ronco'], [2700, 'galo']],
       html: `${quartoHotel()}<div class="dt-nv-escurinho"></div>
         <div class="dt-nv-dorme"><img class="dt-nv-dorme-rosto" alt="" src="${retratoDetetive('feliz')}"><img class="dt-nv-acorda-rosto" alt="" src="${retratoDetetive('rindo')}"><i class="dt-nv-mascara"></i></div>
         <div class="dt-nv-zzz"><b>z</b><b>z</b><b>Z</b></div>
@@ -956,7 +959,7 @@ export function montar(area, ctl) {
   function cenaBilhete() {
     const c = C(est.onde);
     return {
-      status: 'Um bilhete do trapalhão!', classe: 'dt-nv-bilhete', dur: 4000, sons: [[200, 'carta'], [1300, 'pista'], [2200, 'risada']],
+      status: 'Um bilhete do trapalhão!', vozes: CENAS.bilhete(), classe: 'dt-nv-bilhete', dur: 4000, sons: [[200, 'carta'], [1300, 'pista'], [2200, 'risada']],
       html: `${cena(c)}<div class="dt-nv-desfoque"></div>
         <div class="dt-nv-espia">${vulto()}<span class="dt-nv-haha">Rá, rá, rá!</span></div>
         <div class="dt-nv-papel"><p>Você nunca vai me pegar!</p><small>— Assinado: <b>?</b></small><i class="dt-nv-pegadinha">${pegadaArte()}</i></div>
@@ -968,7 +971,7 @@ export function montar(area, ctl) {
   function cenaMandado(id) {
     const s = dt.suspeito(id);
     return {
-      status: `Mandado emitido: ${s.nome}!`, classe: 'dt-nv-mandado', dur: 3900, sons: [[250, 'martelo'], [1600, 'carimbo'], [1900, 'premio']],
+      status: `Mandado emitido: ${s.nome}!`, vozes: CENAS.mandado(s), classe: 'dt-nv-mandado', dur: 3900, sons: [[250, 'martelo'], [1600, 'carimbo'], [1900, 'premio']],
       html: `<div class="dt-nv-tribunal"></div>
         <div class="dt-nv-juiza">${JUIZA}<div class="dt-nv-bancada"><span>JUÍZA TARTARUGA</span></div><i class="dt-nv-martelo">${MARTELO}</i></div>
         <div class="dt-nv-ordem"><small>MANDADO DE PRISÃO</small><div class="dt-nv-ordem-foto">${bicho(s)}</div><strong>${esc(s.nome)}</strong><i></i><i class="curta"></i><span class="dt-nv-aprovado">APROVADO ✓</span></div>
@@ -981,7 +984,7 @@ export function montar(area, ctl) {
     const m = dt.medalha(caso.nivel);
     const p = dt.posto(casos);
     return {
-      status: 'Cerimônia na Agência Lupa Mirim!', classe: 'dt-nv-cerimonia', dur: 4300, sons: [[0, 'fanfarra'], [2000, 'premio']],
+      status: 'Cerimônia na Agência Lupa Mirim!', vozes: CENAS.cerimonia(m), classe: 'dt-nv-cerimonia', dur: 4300, sons: [[0, 'fanfarra'], [2000, 'premio']],
       html: `<div class="dt-nv-palcoagencia"><i class="dt-nv-luz"></i><i class="dt-nv-luz l2"></i></div>
         <div class="dt-nv-faixa-agencia">Agência Lupa Mirim</div><i class="dt-nv-cortina"></i><i class="dt-nv-cortina c2"></i>
         <svg class="dt-nv-coruja-palco" viewBox="0 0 100 108" aria-hidden="true">${coruja()}</svg>
@@ -995,7 +998,7 @@ export function montar(area, ctl) {
   function cenaPromocao(p, casos) {
     const prox = dt.proximoPosto(casos);
     return {
-      status: `Promovida a ${p.nome}!`, classe: 'dt-nv-promocao', dur: 4200, sons: [[0, 'presente'], [600, 'fanfarra']],
+      status: `Promovida a ${p.nome}!`, vozes: CENAS.promocao(p), classe: 'dt-nv-promocao', dur: 4200, sons: [[0, 'presente'], [600, 'fanfarra']],
       html: `<div class="dt-nv-raios"></div>
         <div class="dt-nv-distintivo">${distintivo(p)}</div>
         ${menina('uau', 'dt-nv-menina-promo')}
@@ -1021,8 +1024,12 @@ export function montar(area, ctl) {
   }
 
   // ----- Começo do caso -----
+  // As falas do caso: as gerais e as das cidades da rota (cada uma é um arquivo pequeno).
+  function trazerFalas(mais = [], soltar = false) {
+    if (!voz.vozLigada()) return; const l = [...new Set([...caso.rota, ...mais])].map((id) => pacoteDaCidade(caso.modo, id)); if (soltar) voz.soltarFalas('detetive/', l); voz.carregarFalas('detetive'); l.forEach(voz.carregarFalas);
+  }
   async function novoCaso(modo) {
-    caso = dt.gerarCaso(modo, nivelAtual());
+    caso = dt.gerarCaso(modo, nivelAtual()); trazerFalas([], true);
     est = dt.novoEstado(caso);
     fala = null;
     salvar();
@@ -1219,6 +1226,14 @@ export function montar(area, ctl) {
       const t = setTimeout(() => { pressa = null; fim(); }, pulando ? 0 : reduzido() ? Math.min(ms, 250) : ms);
       pressa = () => { clearTimeout(t); pressa = null; fim(); };
     });
+    // Fala um balão em voz alta e espera acabar (um toque passa adiante). Devolve false se não houve voz.
+    const dizer = async (papel, texto, semVoz) => {
+      if (pulando) return; let tocou = false;
+      const falou = await Promise.race([voz.contar([[papel, texto]]), new Promise((ok) => { pressa = () => { pressa = null; tocou = true; voz.calar(); ok(true); }; })]); pressa = null;
+      if (!tocou && vivo()) await esperar(falou ? 260 : semVoz);
+    };
+    trazerFalas([est.onde]);
+    const vozDela = VOZ_DO_LUGAR[id] ?? 'homem';
     const rosto = (sorriso) => { eu.src = poseDetetive(sorriso); };
     const rolar = () => { chat.scrollTop = chat.scrollHeight; };
     const vivo = () => ativa() && caixa.isConnected;
@@ -1242,14 +1257,14 @@ export function montar(area, ctl) {
       chat.append(d); rolar();
       testemunha.classList.add('falando');
       ctl.som('digitando');
-      await esperar(Math.min(1300, 520 + texto.length * 12));
+      await esperar(voz.vozLigada() && prefs.som ? 500 : Math.min(1300, 520 + texto.length * 12));
       d.remove();
-      testemunha.classList.remove('falando');
       if (!vivo()) return false;
       balaoDe('ela', texto, opcoes);
       if (!pulando) ctl.som(opcoes.pista ? 'pista' : opcoes.nada ? 'nada' : 'balao');
-      // tempo para ler o balão antes do próximo
-      await esperar(opcoes.pista ? 1600 : Math.min(2000, 700 + texto.length * 16));
+      // a voz lê o balão; sem voz, um tempo para ler antes do próximo
+      await dizer(vozDela, semEle(texto), opcoes.pista ? 1600 : Math.min(2000, 700 + texto.length * 16));
+      testemunha.classList.remove('falando');
       return vivo();
     }
 
@@ -1280,10 +1295,13 @@ export function montar(area, ctl) {
       sair.addEventListener('click', () => clearInterval(relogio), { once: true });
     }
     // As perguntas que faltam, uma depois da outra, sem precisar tocar em nada.
-    async function conversarSozinho() {
+    function mostrarPular() {
       const pular = el('button', 'botao secundario dt-pular-conversa', '⏩ Pular conversa');
       pular.onclick = () => { ctl.som('clique'); pulando = true; pular.disabled = true; if (pressa) pressa(); };
       perguntas.replaceChildren(el('p', 'dt-sub dt-toque', 'Toque na conversa para ir mais rápido'), pular);
+    }
+    async function conversarSozinho() {
+      if (!pulando) mostrarPular();
       for (const p of dt.PERGUNTAS) {
         if (dt.perguntasFeitas(est, k).includes(p.id)) continue;
         if (!await perguntar(p.id)) return;
@@ -1296,7 +1314,7 @@ export function montar(area, ctl) {
       balaoDe('eu', p.texto);
       if (!pulando) ctl.som('balao');
       rosto(pid === 'tchau' ? 'alegre' : 'feliz');
-      await esperar(800);
+      await dizer('crianca', p.texto, 800);
       if (!vivo()) return false;
       const r = dt.perguntar(caso, est, k, pid);
       salvar();
@@ -1330,9 +1348,10 @@ export function montar(area, ctl) {
       return;
     }
     (async () => {
+      mostrarPular();
       balaoDe('eu', ab.eu);
       ctl.som('balao');
-      await esperar(900);
+      await dizer('crianca', ab.eu, 900);
       if (!vivo() || !await digitar(ab.testemunha)) return;
       conversarSozinho();
     })();
@@ -1340,7 +1359,7 @@ export function montar(area, ctl) {
 
   // ----- Mapa e viagem -----
   function telaMapa() {
-    const { destinos, anterior } = dt.opcoesDeViagem(caso, est);
+    const { destinos, anterior } = dt.opcoesDeViagem(caso, est); trazerFalas([est.onde, ...destinos, ...(anterior ? [anterior] : [])]);
     const aqui = C(est.onde);
     const todos = dt.CIDADES[caso.modo];
     const mostrar = [aqui, ...destinos.map(C), ...(anterior && !destinos.includes(anterior) ? [C(anterior)] : [])];
@@ -1542,6 +1561,7 @@ export function montar(area, ctl) {
       delete est.evento; // salvamentos antigos não têm `novela`, `cenas` nem `semente`: a lógica se vira
       delete est.extras;
       if (!C(est.onde)) throw new Error('cidade');
+      trazerFalas([est.onde], true);
       telaCidade();
       ctl.status('Caso retomado: continue a investigação!', 'voce');
       return true;
