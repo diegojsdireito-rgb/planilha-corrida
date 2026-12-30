@@ -2,7 +2,8 @@
 // Parque de Diversões, Deserto do Oásis e Passeio na Lua (em cenarios-novos.js).
 // Cada um tem chão, céu, enfeites dos lados e a sua versão dos três obstáculos
 // (o de pular, o de deslizar por baixo e o comprido, de trocar de faixa).
-import { THREE, FAIXA, LARG_RUA, CALCADA, COMP_CENA, INICIO, textura, ruido, toonFixo as toon, sombrear } from './base.js';
+import { THREE, FAIXA, LARG_RUA, CALCADA, COMP_CENA, INICIO, textura, ruido, toonFixo as toon, sombrear, fundir, pBox, matVertices } from './base.js';
+import { caprichar, geoArvore, geoPinheiro, geoMontanha, matFolha, recursosDoCapricho } from './capricho.js';
 import { CHAO_NOVOS, enfeitarNovo, obstaculoNovo } from './cenarios-novos.js';
 import { enfeitarNatal } from './natal.js';
 
@@ -40,7 +41,8 @@ const CHAO = {
     },
     terreno: (ctx, w, h) => { ctx.fillStyle = '#6cc070'; ctx.fillRect(0, 0, w, h); ruido(ctx, w, h, 900, 'rgba(30,90,40,.25)'); },
     meioFio: 0xff8fa3,
-    ceu: ['#3f9cf0', '#8fd0ff', '#dff1ff'], neblina: 0xcfe9ff, hemi: [0xdff1ff, 0x7a8a6a],
+    // fim de tarde: céu azul em cima e dourado no horizonte
+    ceu: ['#2f7fd6', '#8cc4ee', '#ffe3bd'], neblina: 0xf8dfc0, hemi: [0xe6eeff, 0x9a8468], sol: 0xffdcaa,
   },
   praia: {
     rua: (ctx, w, h) => {
@@ -89,52 +91,94 @@ const CHAO = {
 };
 
 // ---------- Peças de enfeite ----------
+// a superfície da pista em cada cenário (veja capricho.js)
+const PISO = { cidade: 'asfalto', praia: 'liso', doces: 'liso', parque: 'liso' };
 const PREDIO_CORES = [0xffb38a, 0x8fd3c7, 0xc3b4ff, 0xffd97a, 0xff9fb2, 0x9cc9ff, 0xf2efe6];
 let TEX_JANELAS = null;
+// 3 janelas por 6 andares em cada repetição: o acabamento 'parede' põe o reflexo do céu nos vidros
 function texJanelas() {
-  TEX_JANELAS ??= textura(128, 256, (ctx, w, h) => {
+  TEX_JANELAS ??= textura(384, 768, (ctx, w, h) => {
     ctx.fillStyle = '#ffffff'; ctx.fillRect(0, 0, w, h);
-    for (let y = 16; y < h; y += 42) for (let x = 12; x < w; x += 38) {
-      ctx.fillStyle = Math.random() < 0.25 ? '#ffe9a8' : '#9cc7e8'; ctx.fillRect(x, y, 24, 28);
-      ctx.fillStyle = 'rgba(255,255,255,.55)'; ctx.fillRect(x + 2, y + 2, 7, 24);
-      ctx.fillStyle = 'rgba(0,0,0,.15)'; ctx.fillRect(x - 2, y + 28, 28, 4);
+    const L = w / 3; const A = h / 6;
+    for (let r = 0; r < 6; r++) for (let k = 0; k < 3; k++) {
+      const x = k * L; const y = r * A; const jx = x + L * 0.24; const jy = y + A * 0.2; const jl = L * 0.52; const ja = A * 0.56;
+      ctx.fillStyle = 'rgba(0,0,0,.09)'; ctx.fillRect(x, y + A - 5, L, 5); // friso entre os andares
+      ctx.fillStyle = 'rgba(0,0,0,.2)'; ctx.fillRect(jx - 7, jy - 5, jl + 18, ja + 14); // sombra do vão
+      ctx.fillStyle = '#fffdf8'; ctx.fillRect(jx - 7, jy - 7, jl + 14, ja + 12); // moldura
+      const acesa = Math.random() < 0.22;
+      const g = ctx.createLinearGradient(0, jy, 0, jy + ja);
+      if (acesa) { g.addColorStop(0, '#ffe6a0'); g.addColorStop(1, '#f2b45c'); } else { g.addColorStop(0, '#5d7f9e'); g.addColorStop(1, '#34506b'); }
+      ctx.fillStyle = g; ctx.fillRect(jx, jy, jl, ja);
+      if (Math.random() < 0.55) { ctx.fillStyle = acesa ? 'rgba(255,250,235,.75)' : 'rgba(235,240,245,.55)'; const q = jl * (0.18 + Math.random() * 0.14); ctx.fillRect(jx, jy, q, ja); ctx.fillRect(jx + jl - q, jy, q, ja); }
+      ctx.fillStyle = '#fffdf8'; ctx.fillRect(jx + jl / 2 - 2, jy, 4, ja); ctx.fillRect(jx, jy + ja * 0.38, jl, 4);
+      ctx.fillStyle = 'rgba(0,0,0,.28)'; ctx.fillRect(jx, jy, jl, 5); // sombra da verga
+      ctx.fillStyle = '#efe9df'; ctx.fillRect(jx - 11, jy + ja + 4, jl + 22, 7); ctx.fillStyle = 'rgba(0,0,0,.22)'; ctx.fillRect(jx - 11, jy + ja + 11, jl + 22, 4); // peitoril
     }
   }, true);
   return TEX_JANELAS;
 }
 
-function predio(lado, xBorda) {
+// lojas do térreo: quatro vitrines numa textura só, com toldo listrado
+const LOJAS = [['PADARIA', '🥐', '#a8452e', 0xe5484d], ['FLORES', '🌷', '#2f7d5a', 0x2f9d6a], ['LIVROS', '📚', '#33508f', 0x3e6fd0], ['BRINQUEDOS', '🧸', '#8a4a9c', 0xf0a020]];
+let TEX_LOJAS = null; const GEO_LOJAS = [];
+function loja(lado, larg) {
+  TEX_LOJAS ??= textura(1024, 512, (ctx) => {
+    LOJAS.forEach(([nome, emoji, cor], k) => {
+      ctx.save(); ctx.translate((k % 2) * 512, Math.floor(k / 2) * 256);
+      ctx.fillStyle = cor; ctx.fillRect(0, 0, 512, 256); ctx.fillStyle = 'rgba(0,0,0,.25)'; ctx.fillRect(0, 238, 512, 18);
+      ctx.fillStyle = 'rgba(255,255,255,.14)'; ctx.fillRect(6, 6, 500, 52);
+      ctx.fillStyle = '#fff8e8'; ctx.font = 'bold 38px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(nome, 256, 34);
+      for (const [x, l] of [[22, 176], [314, 176]]) {
+        const g = ctx.createLinearGradient(0, 78, 0, 226); g.addColorStop(0, '#fff0c4'); g.addColorStop(1, '#e8ad62'); ctx.fillStyle = g; ctx.fillRect(x, 78, l, 148);
+        ctx.fillStyle = 'rgba(90,50,20,.55)'; ctx.fillRect(x, 188, l, 8); ctx.font = '46px sans-serif'; for (const d of [0.25, 0.72]) ctx.fillText(emoji, x + l * d, 162);
+        ctx.fillStyle = 'rgba(255,255,255,.3)'; ctx.beginPath(); ctx.moveTo(x + 20, 226); ctx.lineTo(x + 80, 78); ctx.lineTo(x + 112, 78); ctx.lineTo(x + 52, 226); ctx.fill();
+        ctx.strokeStyle = '#fff8e8'; ctx.lineWidth = 6; ctx.strokeRect(x, 78, l, 148);
+      }
+      ctx.fillStyle = '#4a2f22'; ctx.fillRect(212, 78, 88, 160); ctx.fillStyle = '#9fc4dc'; ctx.fillRect(224, 90, 64, 92); ctx.fillStyle = '#ffd34d'; ctx.fillRect(282, 196, 8, 14);
+      ctx.restore();
+    });
+  });
+  const k = Math.floor(Math.random() * LOJAS.length);
+  if (!GEO_LOJAS[k]) {
+    const frente = new THREE.PlaneGeometry(1, 2.3); const uv = frente.attributes.uv;
+    for (let v = 0; v < uv.count; v++) uv.setXY(v, ((k % 2) + uv.getX(v)) / 2, (1 - Math.floor(k / 2) + uv.getY(v)) / 2);
+    const tiras = []; for (let j = 0; j < 10; j++) { const c = j % 2 ? 0xfff8ee : LOJAS[k][3]; const x = -0.5 + (j + 0.5) / 10; tiras.push(pBox(0.1, 0.05, 0.95, c, [x, 0.6, 0.42], [0.42, 0, 0]), pBox(0.1, 0.16, 0.03, c, [x, 0.34, 0.85])); }
+    GEO_LOJAS[k] = { frente, toldo: fundir(tiras) };
+  }
+  const g = new THREE.Group();
+  const f = new THREE.Mesh(GEO_LOJAS[k].frente, toonLoja()); const t = new THREE.Mesh(GEO_LOJAS[k].toldo, matVertices()); t.castShadow = true;
+  g.add(f, t); g.scale.x = larg * 0.94; g.rotation.y = -lado * Math.PI / 2;
+  return g;
+}
+let MAT_LOJA = null;
+function toonLoja() { if (!MAT_LOJA) { MAT_LOJA = toon(0xffffff, { map: TEX_LOJAS }); MAT_LOJA.userData.compartilhado = true; } return MAT_LOJA; }
+export const recursosDosCenarios = () => new Set([...recursosDoCapricho(), ...GEO_LOJAS.filter(Boolean).flatMap((x) => [x.frente, x.toldo]), ...[MAT_LOJA, TEX_LOJAS].filter(Boolean)]);
+
+const lisa = (cor) => { const m = toon(cor, { name: 'parede-lisa' }); if (!m.userData.capricho) { m.userData.capricho = true; caprichar(m, 'liso2'); } return m; };
+function predio(lado, xBorda, comLoja = false) {
   const larg = 4 + Math.random() * 4; const alt = 6 + Math.random() * 12; const prof = 5 + Math.random() * 3;
-  const cor = sorteio(PREDIO_CORES);
-  const tex = texJanelas().clone(); tex.needsUpdate = true; tex.repeat.set(Math.max(1, Math.round(prof / 2.6)), Math.max(1, Math.round(alt / 4)));
-  const fachada = toon(cor, { map: tex });
-  const m = new THREE.Mesh(new THREE.BoxGeometry(prof, alt, larg), [fachada, fachada, toon(cor), toon(cor), fachada, fachada]);
+  const cor = new THREE.Color(sorteio(PREDIO_CORES)).lerp(new THREE.Color(0xe9dccb), 0.22).getHex();
+  const tex = texJanelas().clone(); tex.needsUpdate = true; tex.repeat.set(Math.max(1, Math.round(larg / 5)), Math.max(1, Math.round(alt / 11)));
+  const fachada = caprichar(toon(cor, { map: tex }), 'parede');
+  const m = new THREE.Mesh(new THREE.BoxGeometry(prof, alt, larg), [fachada, fachada, lisa(cor), lisa(cor), fachada, fachada]);
   m.receiveShadow = true;
   m.position.set(lado * (xBorda + 0.6 + prof / 2), alt / 2, 0);
-  const telhado = new THREE.Mesh(new THREE.BoxGeometry(prof + 0.3, 0.3, larg + 0.3), toon(new THREE.Color(cor).multiplyScalar(0.8)));
+  const telhado = new THREE.Mesh(new THREE.BoxGeometry(prof + 0.36, 0.34, larg + 0.36), toon(new THREE.Color(cor).multiplyScalar(0.72).getHex()));
   telhado.position.y = alt / 2 + 0.15; m.add(telhado);
+  if (comLoja) { const l = loja(lado, larg); l.position.set(-lado * (prof / 2 + 0.03), 1.15 - alt / 2, 0); m.add(l); }
   return { mesh: m, larg };
 }
 
 function arvoreRedonda(escala = 1, cor = 0x3fae5a) {
-  const g = new THREE.Group();
-  const tronco = malha(new THREE.CylinderGeometry(0.1, 0.14, 1.4, 8), toon(0x8a5a3c)); tronco.position.y = 0.7; g.add(tronco);
-  for (const [dx, dy, r] of [[0, 1.9, 0.75], [-0.35, 1.55, 0.5], [0.35, 1.6, 0.5]]) {
-    const copa = malha(new THREE.IcosahedronGeometry(r, 1), toon(cor, { flatShading: true })); copa.position.set(dx, dy, 0); g.add(copa);
-  }
-  g.scale.setScalar(escala);
-  return g;
+  const m = malha(geoArvore(cor, Math.floor(Math.random() * 3)), matFolha());
+  m.scale.setScalar(escala);
+  return m;
 }
 
 function pinheiro(escala = 1, neve = false) {
-  const g = new THREE.Group();
-  const tronco = malha(new THREE.CylinderGeometry(0.1, 0.13, 0.8, 8), toon(0x6e4426)); tronco.position.y = 0.4; g.add(tronco);
-  [[1.1, 1.3, 1.1], [0.85, 1.1, 1.8], [0.6, 0.9, 2.4]].forEach(([r, h, y]) => {
-    const c = malha(new THREE.ConeGeometry(r, h, 9), toon(0x2f7d46, { flatShading: true })); c.position.y = y; g.add(c);
-    if (neve) { const n = malha(new THREE.ConeGeometry(r * 0.62, h * 0.42, 9), toon(0xffffff, { flatShading: true })); n.position.y = y + h * 0.3; g.add(n); }
-  });
-  g.scale.setScalar(escala);
-  return g;
+  const m = malha(geoPinheiro(neve), matFolha());
+  m.scale.setScalar(escala);
+  return m;
 }
 
 function poste(lado, corLuz = 0xfff1b0) {
@@ -225,9 +269,8 @@ function cogumelo() {
 }
 
 export function montanha(x, z, alt, cor, topoNeve) {
-  const m = new THREE.Mesh(new THREE.ConeGeometry(alt * 0.9, alt, 7), toon(cor, { flatShading: true, fog: true }));
+  const m = new THREE.Mesh(geoMontanha(alt, cor, topoNeve), toon(0xffffff, { vertexColors: true, fog: true, side: THREE.DoubleSide }));
   m.position.set(x, alt / 2 - 1, z);
-  if (topoNeve) { const t = new THREE.Mesh(new THREE.ConeGeometry(alt * 0.3, alt * 0.33, 7), toon(0xffffff, { flatShading: true })); t.position.y = alt * 0.34; m.add(t); }
   return m;
 }
 
@@ -245,16 +288,16 @@ export function montarCenario(id, opcoes = {}) {
     const t = textura(256, 512, desenho, true); t.repeat.set(rx, ry); rolar.push({ t, escala }); return t;
   };
 
-  const rua = new THREE.Mesh(new THREE.PlaneGeometry(LARG_RUA, COMP_CENA), toon(0xffffff, { map: chaoTex(c.rua, 1, COMP_CENA / 8, 8) }));
+  const rua = new THREE.Mesh(new THREE.PlaneGeometry(LARG_RUA, COMP_CENA), caprichar(toon(0xffffff, { map: chaoTex(c.rua, 1, COMP_CENA / 8, 8) }), PISO[id] ?? 'terra'));
   rua.rotation.x = -Math.PI / 2; rua.position.set(0, 0, COMP_CENA / 2 + INICIO); rua.receiveShadow = true; grupo.add(rua);
   const texLado = chaoTex(c.lado, CALCADA / 1.2, COMP_CENA / 1.2, 1.2);
   for (const lado of [-1, 1]) {
-    const calc = new THREE.Mesh(new THREE.BoxGeometry(CALCADA, 0.15, COMP_CENA), toon(0xffffff, { map: texLado }));
+    const calc = new THREE.Mesh(new THREE.BoxGeometry(CALCADA, 0.15, COMP_CENA), caprichar(toon(0xffffff, { map: texLado }), 'calcada'));
     calc.position.set(lado * (LARG_RUA / 2 + CALCADA / 2), 0.075, COMP_CENA / 2 + INICIO); calc.receiveShadow = true; grupo.add(calc);
     const meioFio = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.17, COMP_CENA), toon(c.meioFio));
     meioFio.position.set(lado * (LARG_RUA / 2 + 0.08), 0.085, COMP_CENA / 2 + INICIO); grupo.add(meioFio);
   }
-  const terreno = new THREE.Mesh(new THREE.PlaneGeometry(90, COMP_CENA), toon(0xffffff, { map: chaoTex(c.terreno, 22, COMP_CENA / 4, 4) }));
+  const terreno = new THREE.Mesh(new THREE.PlaneGeometry(90, COMP_CENA), caprichar(toon(0xffffff, { map: chaoTex(c.terreno, 22, COMP_CENA / 4, 4) }), 'terreno'));
   terreno.rotation.x = -Math.PI / 2; terreno.position.set(0, -0.02, COMP_CENA / 2 + INICIO); grupo.add(terreno);
 
   const xBorda = LARG_RUA / 2 + CALCADA;
@@ -263,7 +306,7 @@ export function montarCenario(id, opcoes = {}) {
   if (id === 'cidade') {
     for (const lado of [-1, 1]) {
       let z = INICIO;
-      while (z < COMP_CENA + INICIO) { const p = predio(lado, xBorda); add(p.mesh, z + p.larg / 2); z += p.larg + 0.4; }
+      while (z < COMP_CENA + INICIO) { const p = predio(lado, xBorda, Math.random() < 0.7); add(p.mesh, z + p.larg / 2); z += p.larg + 0.4; }
       for (let k = 0; k < COMP_CENA / 9; k++) { const a = arvoreRedonda(); a.position.set(lado * (LARG_RUA / 2 + CALCADA * 0.55), 0.15, 0); add(a, INICIO + k * 9 + (lado > 0 ? 4.5 : 0)); }
       for (let k = 0; k < COMP_CENA / 18; k++) { const p = poste(lado); p.position.set(lado * (LARG_RUA / 2 + 0.35), 0.15, 0); add(p, INICIO + k * 18 + 6); }
     }
@@ -275,7 +318,7 @@ export function montarCenario(id, opcoes = {}) {
       for (let y = 10; y < h; y += 32) { ctx.beginPath(); for (let x = 0; x <= w; x += 8) ctx.lineTo(x, y + Math.sin(x / 10) * 4); ctx.stroke(); }
     }, true);
     texMar.repeat.set(8, COMP_CENA / 8);
-    const mar = new THREE.Mesh(new THREE.PlaneGeometry(60, COMP_CENA), toon(0xffffff, { map: texMar }));
+    const mar = new THREE.Mesh(new THREE.PlaneGeometry(60, COMP_CENA), caprichar(toon(0xffffff, { map: texMar }), 'agua'));
     mar.rotation.x = -Math.PI / 2; mar.position.set(-(xBorda + 8 + 30), 0.03, COMP_CENA / 2 + INICIO); grupo.add(mar);
     const espuma = new THREE.Mesh(new THREE.PlaneGeometry(1.2, COMP_CENA), toon(0xffffff));
     espuma.rotation.x = -Math.PI / 2; espuma.position.set(-(xBorda + 8), 0.04, COMP_CENA / 2 + INICIO); grupo.add(espuma);
@@ -337,7 +380,7 @@ export function montarCenario(id, opcoes = {}) {
     const doNatal = enfeitarNatal(id, { grupo, add, periodicos });
     atualizar = (t, dt, vel) => { doCenario(t, dt, vel); doNatal(t, dt, vel); };
   }
-  return { grupo, itens, rolar, periodicos, atualizar, ceu: c.ceu, neblina: c.neblina, hemi: c.hemi };
+  return { grupo, itens, rolar, periodicos, atualizar, ceu: c.ceu, neblina: c.neblina, hemi: c.hemi, sol: c.sol ?? 0xfff3df };
 }
 
 // ---------- Obstáculos de cada cenário ----------

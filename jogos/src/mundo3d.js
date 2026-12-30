@@ -3,6 +3,8 @@
 import { THREE, xDe, COMP_CENA, INICIO, textura, descartar } from './3d/base.js';
 import { criarMenina, criarMochilaJato, criarNave } from './3d/menina.js';
 import { texBrilho } from './3d/base.js';
+import { U, criarCupula } from './3d/capricho.js';
+import { recursosDosCenarios } from './3d/cenarios.js';
 import { montarCenario, criarObstaculo } from './3d/cenarios.js';
 import { criarPerseguidor, quemPersegue } from './3d/perseguidores.js';
 import { LONGE, tunelPerto, dentroDoTunel, natalAtivo } from './corrida.js';
@@ -41,7 +43,7 @@ function prepararComuns() {
 }
 
 const suave = (x) => x * x * (3 - 2 * x);
-const COMUNS = () => new Set([GEO_MOEDA, ...MAT_MOEDA, ...recursosDosItens(), ...recursosDosMoveis(), ...recursosDosVagoes(), ...recursosDoNatal(), texBrilho()]);
+const COMUNS = () => new Set([GEO_MOEDA, ...MAT_MOEDA, ...recursosDosItens(), ...recursosDosMoveis(), ...recursosDosVagoes(), ...recursosDoNatal(), ...recursosDosCenarios(), texBrilho()]);
 
 function criarObjeto(o, tema, natal) {
   if (o.tipo === 'vagao') return criarVagao3D(o, tema, natal);
@@ -74,13 +76,6 @@ function criarObjeto(o, tema, natal) {
   if (o.movel) return criarMovel(o);
   if (temItem3D(o.tipo)) return criarItem(o.tipo);
   return criarObstaculo(o, tema);
-}
-
-function ceuTextura([a, b, c]) {
-  return textura(4, 256, (ctx, w, h) => {
-    const g = ctx.createLinearGradient(0, 0, 0, h); g.addColorStop(0, a); g.addColorStop(0.6, b); g.addColorStop(1, c);
-    ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-  });
 }
 
 export function criarMundo(canvas) {
@@ -116,6 +111,9 @@ export function criarMundo(canvas) {
   // luz de preenchimento vinda da câmera: ilumina as costas da menina sem sombra dura
   const preenche = new THREE.DirectionalLight(0xffffff, 0.9);
   cena.add(preenche, preenche.target);
+
+  const cupula = criarCupula(); cena.add(cupula);
+  const corSol = new THREE.Color();
 
   const menina = criarMenina();
   cena.add(menina.raiz);
@@ -157,7 +155,7 @@ export function criarMundo(canvas) {
     let m = montados.get(id);
     if (!m) {
       const c = montarCenario(id, { natal });
-      m = { cenario: c, ceu: ceuTextura(c.ceu) };
+      m = { cenario: c };
       montados.set(id, m);
     }
     return m;
@@ -178,7 +176,6 @@ export function criarMundo(canvas) {
     g.traverse((x) => { if (x.isMesh && x.frustumCulled) { x.frustumCulled = false; soltos.push(x); } });
     cena.add(g);
     try {
-      renderer.initTexture(m.ceu);
       renderer.render(cena, camera);
     } catch { /* sem pré-aquecimento: a troca só fica um pouco mais lenta */ } finally {
       cena.remove(g);
@@ -193,7 +190,7 @@ export function criarMundo(canvas) {
     if (montados.size > 3) {
       for (const [k, m] of montados) {
         if (montados.size <= 3) break;
-        if (k !== temaAtual && k !== id) { descartar(m.cenario.grupo, COMUNS()); if (m.tunel) descartar(m.tunel.grupo, COMUNS()); m.ceu.dispose(); montados.delete(k); }
+        if (k !== temaAtual && k !== id) { descartar(m.cenario.grupo, COMUNS()); if (m.tunel) descartar(m.tunel.grupo, COMUNS()); montados.delete(k); }
       }
     }
   }
@@ -206,15 +203,33 @@ export function criarMundo(canvas) {
     const m = montado(id);
     cenario = m.cenario;
     cena.add(cenario.grupo);
-    cena.background = m.ceu;
+    U.uTopo.value.set(cenario.ceu[0]); U.uMeio.value.set(cenario.ceu[1]); U.uHor.value.set(cenario.ceu[2]);
+    U.uNuvens.value = id === 'lua' ? 0 : 1; U.uSolCeu.value = id === 'lua' ? 0 : 1;
+    corSol.setHex(cenario.sol); sol.color.copy(corSol);
     cena.fog.color.setHex(cenario.neblina);
     neblinaBase.setHex(cenario.neblina);
     hemi.color.setHex(cenario.hemi[0]);
     hemi.groundColor.setHex(cenario.hemi[1]);
   }
 
+  // Se o aparelho não está dando conta, a imagem perde um pouco de definição sozinha (em até 3 passos).
+  const LIMITES = [2, 1.6, 1.3, 1]; let qualidade = 0; let tela = null; let antes = 0; let soma = 0; let conta = 0;
+  function vigiarVelocidade() {
+    const agora = performance.now(); const d = agora - antes; antes = agora;
+    if (d > 180) { soma = 0; conta = 0; return; } // voltou de uma pausa ou de uma troca de cenário
+    soma += d; conta++;
+    if (conta < 90) return;
+    const media = soma / conta; soma = 0; conta = 0;
+    if (media > 23 && qualidade < LIMITES.length - 1 && tela) {
+      qualidade++;
+      redimensionar(...tela);
+      if (qualidade === 2) { sol.shadow.mapSize.set(512, 512); sol.shadow.map?.dispose(); sol.shadow.map = null; }
+    }
+  }
+
   function redimensionar(w, h, dpr) {
-    renderer.setPixelRatio(Math.min(2, dpr));
+    tela = [w, h, dpr];
+    renderer.setPixelRatio(Math.min(LIMITES[qualidade], dpr));
     renderer.setSize(w, h, false);
     camera.aspect = w / h;
     fovBase = w / h < 0.7 ? 66 : 58;
@@ -276,7 +291,8 @@ export function criarMundo(canvas) {
       perseguidor.animar(s.vivo ? s.dist * 1.4 : t * 9);
     }
 
-    for (const { t: tex, escala } of cenario.rolar) tex.offset.y = (dist / escala) % 1;
+    for (const { t: tex, escala } of cenario.rolar) tex.offset.y = 1 - ((dist / escala) % 1); // o desenho do chão vem na direção de quem corre
+    U.uDist.value = dist % 1024; U.uTempo.value = t % 4096;
     for (const it of cenario.itens) it.mesh.position.z = ((it.z0 - INICIO - dist) % COMP_CENA + COMP_CENA) % COMP_CENA + INICIO;
     for (const { mesh, passo } of cenario.periodicos ?? []) mesh.position.z = -(((dist % passo) + passo) % passo);
     cenario.atualizar(t, dt, s.vel ?? 0);
@@ -370,13 +386,15 @@ export function criarMundo(canvas) {
     preenche.target.position.set(px, 0.8, 0);
     recorte.position.set(px + 2, 3, 8);
     recorte.target.position.set(px, 1, 0);
+    cupula.position.copy(camera.position);
     aquecerAgora();
+    vigiarVelocidade();
     renderer.render(cena, camera);
   }
 
   function destruir() {
     limparObjetos();
-    for (const m of montados.values()) { descartar(m.cenario.grupo); if (m.tunel) descartar(m.tunel.grupo); m.ceu.dispose(); }
+    for (const m of montados.values()) { descartar(m.cenario.grupo); if (m.tunel) descartar(m.tunel.grupo); }
     moedas.dispose();
     montados.clear();
     if (perseguidor) descartar(perseguidor.raiz);

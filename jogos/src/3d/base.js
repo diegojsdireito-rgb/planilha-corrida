@@ -30,8 +30,8 @@ export function ruido(ctx, w, h, n, cor, tam = 2) {
 let GRADIENTE = null;
 export function toon(cor, extra = {}) {
   if (!GRADIENTE) {
-    GRADIENTE = new THREE.DataTexture(new Uint8Array([90, 160, 220, 255]), 4, 1, THREE.RedFormat);
-    GRADIENTE.minFilter = THREE.NearestFilter; GRADIENTE.magFilter = THREE.NearestFilter; GRADIENTE.needsUpdate = true;
+    GRADIENTE = new THREE.DataTexture(new Uint8Array([84, 118, 160, 200, 234, 255]), 6, 1, THREE.RedFormat); // passagem suave da sombra para a luz
+    GRADIENTE.minFilter = THREE.LinearFilter; GRADIENTE.magFilter = THREE.LinearFilter; GRADIENTE.needsUpdate = true;
   }
   return new THREE.MeshToonMaterial({ color: cor, gradientMap: GRADIENTE, ...extra });
 }

@@ -103,6 +103,7 @@ const ARQUIVOS = [
   'src/3d/moveis.js',
   'src/3d/natal.js',
   'src/3d/natureza.js',
+  'src/3d/capricho.js',
   'src/3d/perseguidores-novos.js',
   'src/3d/perseguidores.js',
   'src/3d/rosto.js',
