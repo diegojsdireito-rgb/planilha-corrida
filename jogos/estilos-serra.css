@@ -22,3 +22,8 @@
 @media (max-width: 380px) { .sr-fases { gap: 6px; } .sr-fases span { font-size: 10.5px; } }
 @media (prefers-reduced-motion: reduce) { .sr-cruz.acertou, .sr-marcas .perigo { animation: none; } }
 @media (orientation: landscape) and (max-height: 520px) { .sr-palco .nv-msg { left: calc(var(--e) + 4px); transform: none; max-width: 290px; font-size: 13px; text-align: left; } }
+
+.sr-oficina { margin-bottom: 14px; } .sr-oficina .nv-cq > i { filter: none; opacity: 1; } .sr-oficina em { font-style: normal; color: var(--marca); letter-spacing: 1px; }
+.sr-chefe { position: absolute; left: 50%; bottom: calc(var(--b) + 132px); transform: translateX(-50%); width: min(260px, 62vw); padding: 4px 10px 7px; border-radius: 12px; background: #12202fcc; color: #fff; font-size: 12px; text-align: center; pointer-events: none; z-index: 2; } .sr-chefe[hidden] { display: none; }
+.sr-chefe i { display: block; height: 9px; margin-top: 3px; border-radius: 9px; background: linear-gradient(90deg, #ff5a3c calc(var(--v, 1) * 100%), #ffffff33 0); } .sr-chefe.guarda i { box-shadow: 0 0 0 2px #dfe7ee; }
+@media (orientation: landscape) and (max-height: 520px) { .sr-chefe { bottom: calc(var(--b) + 10px); } }
