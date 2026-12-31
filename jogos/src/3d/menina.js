@@ -1131,9 +1131,11 @@ export function criarMenina() {
       cx0: -0.4, j0: 0.6, cx1: 0.2, j1: 0.4, ox0: -2.6, oz0: -0.5, c0: -0.4, ox1: -2.6, oz1: 0.5, c1: -0.4,
     }),
   };
-  let ultimoTPose = null; let yAntes = 0; let pouso = 0;
+  let ultimoTPose = null; let yAntes = 0; let pouso = 0; let pousoForte = 0; let vyAntes = 0; let impulso = 0;
+  const POUSO = 0.32; const IMPULSO = 0.13; // segundos amortecendo a queda e se agachando antes de subir
   // a cabeça segue o corpo com um pouquinho de atraso e de sobra (como uma mola), o que tira o ar de boneco
   const mola = { cabecaX: [0, 0], cabecaY: [0, 0], cabecaZ: [0, 0] };
+  const molasModelo = Array.from({ length: 4 }, () => [0, 0]); // no modelo 3D: cabelo para o lado (raiz e pontas), cabelo e braços na queda
   const molaCabelo = [0, 0]; // o cabelo segue o corpo atrasado e passa do ponto antes de assentar
   let proximaPiscada = 1.5; let piscada = 0;
   // Cambalhota: o giro acompanha o tempo do abaixado (a mesma duração da corrida) e sempre termina
@@ -1181,7 +1183,8 @@ export function criarMenina() {
     return min === Infinity ? raiz.position.y : min;
   }
 
-  let faseCorrida = 0; let distPose = null;
+  let faseCorrida = 0; let distPose = null; let ritmo = 0; // 0 a 1: do começo da corrida à velocidade alta
+  const limitar01 = (v) => Math.min(1, Math.max(0, v));
   function posar(s, t, poseForcada = null) {
     const dtp = ultimoTPose === null ? 1 : Math.min(0.05, Math.max(0, t - ultimoTPose));
     ultimoTPose = t;
@@ -1190,11 +1193,12 @@ export function criarMenina() {
     const noPatinete = s.patinete > 0 && s.voo <= 0;
     // passada: ritmo de arrancada, pouco mais de 2 ciclos por segundo, que sobe um pouco quando a corrida acelera (presa à distância, as pernas tremiam)
     if (parado || distPose === null || s.dist < distPose || dtp >= 1) faseCorrida = s.dist * 1.55;
-    else if (dtp > 0) { const vel = (s.dist - distPose) / dtp; faseCorrida += vel > 0.5 ? DOIS_PI * Math.min(2.75, 1.75 + 0.032 * vel) * dtp : 0; }
+    else if (dtp > 0) { const vel = (s.dist - distPose) / dtp; faseCorrida += vel > 0.5 ? DOIS_PI * Math.min(2.9, 1.75 + 0.034 * vel) * dtp : 0; ritmo += ((vel > 0.5 ? limitar01((vel - 12) / 22) : 0) - ritmo) * Math.min(1, dtp * 3); }
     distPose = s.dist;
     const fase = parado ? t * 2 : faseCorrida;
-    if (yAntes > 0.15 && s.y <= 0.001 && s.voo <= 0) pouso = 0.26; // acabou de pousar
-    yAntes = s.y;
+    if (yAntes > 0.15 && s.y <= 0.001 && s.voo <= 0) { pouso = POUSO; pousoForte = limitar01(-vyAntes / 13); } // acabou de pousar
+    impulso = Math.max(0, impulso - dtp); if (yAntes <= 0.05 && s.y > 0 && (s.vy ?? 0) > 4 && s.voo <= 0 && dtp < 1) impulso = IMPULSO; // saiu do chão agora
+    yAntes = s.y; vyAntes = s.vy ?? 0;
     pouso = Math.max(0, pouso - dtp);
     let estado = 'corrida';
     if (poseForcada) estado = poseForcada;
@@ -1485,12 +1489,49 @@ export function criarMenina() {
         if (clip.name === 'cair') { a.setLoop(THREE.LoopOnce); a.clampWhenFinished = true; }
         a.play(); a.setEffectiveWeight(0); acoes[clip.name] = { a, w: 0, dur: clip.duration };
       }
-      const quadril = gltf.scene.getObjectByName('Hips');
+      const quadril = gltf.scene.getObjectByName('Hips'); const osso = (n) => gltf.scene.getObjectByName(n);
+      m.soltos = ['HairBack1', 'HairBack2', 'HairBack3', 'HairFront1', 'HairFront2', 'LeftArm', 'RightArm', 'LeftUpLeg', 'RightUpLeg', 'Head', 'LeftLeg', 'RightLeg', 'LeftFoot', 'RightFoot', 'Spine'].map(osso).filter(Boolean).map((o) => ({ o, q: o.quaternion.clone() }));
+      m.osso = Object.fromEntries(m.soltos.map(({ o }) => [o.name, o])); m.canela = { LeftUpLeg: osso('LeftLeg'), RightUpLeg: osso('RightLeg') }; m.dedos = [osso('LeftToes'), osso('RightToes')];
       Object.assign(m, { pronto: true, rosto3d, grupo, mixer, acoes, quadril, yQuadril: quadril.position.y, atual: null });
     }, undefined, () => { m.falhou = true; }); // sem o arquivo: segue com o boneco feito em código
     return m;
   }
-  const DOIS_PI = Math.PI * 2;
+  const DOIS_PI = Math.PI * 2; const noSkate = (s) => s.skate > 0 || s.patinete > 0;
+  // gira um osso em volta de um eixo do personagem (x: de lado a lado; z: da frente para trás), por cima da animação
+  const qPai = new THREE.Quaternion(); const qGiro = new THREE.Quaternion(); const qRaiz = new THREE.Quaternion(); const eixoOsso = new THREE.Vector3(); const pA = new THREE.Vector3(); const pB = new THREE.Vector3();
+  function girarOsso(o, x, z, ang) {
+    if (!o || Math.abs(ang) < 0.001) return;
+    o.parent.getWorldQuaternion(qPai); eixoOsso.set(x, 0, z).applyQuaternion(qRaiz).applyQuaternion(qPai.invert()); o.quaternion.premultiply(qGiro.setFromAxisAngle(eixoOsso, ang));
+  }
+  // O que reage ao jogo na hora: o cabelo chega atrasado na troca de faixa, sobe na queda e assenta depois do
+  // pouso; os braços acompanham; e a passada se alonga quando a corrida acelera, para o pé escorregar menos.
+  // dobra os joelhos sem tirar os pés do chão; devolve quanto o corpo desce
+  const pontaDoPe = (m) => Math.min(...m.dedos.map((o) => o.getWorldPosition(pA).y));
+  function agachar(m, q) {
+    if (q < 0.01) return 0; const O = m.osso; raiz.getWorldQuaternion(qRaiz); const antes = pontaDoPe(m);
+    for (const l of ['Left', 'Right']) { girarOsso(O[`${l}UpLeg`], 1, 0, -0.62 * q); girarOsso(O[`${l}Leg`], 1, 0, 1.15 * q); girarOsso(O[`${l}Foot`], 1, 0, -0.53 * q); }
+    girarOsso(O.Spine, 1, 0, 0.22 * q); girarOsso(O.Head, 1, 0, -0.2 * q);
+    return Math.max(0, pontaDoPe(m) - antes) / raiz.getWorldScale(pB).y;
+  }
+  let xAntes = null; let yCorpo = 0;
+  function reagir(m, clipe, s, dtp) {
+    const x = raiz.position.x; const y = s.y; const solto = dtp > 0 && dtp < 1 && xAntes !== null && s.vivo;
+    const vx = solto ? Math.max(-14, Math.min(14, (x - xAntes) / dtp)) : 0; const vy = solto ? Math.max(-14, Math.min(14, (y - yCorpo) / dtp)) : 0; xAntes = x; yCorpo = y;
+    const lado = -vx * 0.12; const sobe = vy < 0 ? -vy * 0.085 : -vy * 0.012;
+    [[lado, 190, 13], [lado, 110, 8], [sobe, 130, 10], [vy < 0 ? -vy * 0.05 : 0, 200, 15]].forEach(([alvo, forca, freio], i) => {
+      const q = molasModelo[i]; if (dtp >= 1) { q[0] = q[1] = 0; return; }
+      for (let k = 0; k < 2; k++) { q[1] += ((alvo - q[0]) * forca - q[1] * freio) * dtp / 2; q[0] = Math.max(-0.9, Math.min(1.1, q[0] + q[1] * dtp / 2)); }
+    });
+    const [[a], [b], [c], [d]] = molasModelo; if (clipe === 'cambalhota' || clipe === 'cair') return;
+    raiz.getWorldQuaternion(qRaiz); const O = m.osso;
+    girarOsso(O.HairBack1, 0, 1, a * 0.45); girarOsso(O.HairBack2, 0, 1, b * 0.4); girarOsso(O.HairBack3, 0, 1, b * 0.45); girarOsso(O.HairFront1, 0, 1, a * 0.15); girarOsso(O.HairFront2, 0, 1, b * 0.3);
+    girarOsso(O.HairBack1, 1, 0, Math.max(-0.04, c * 0.4)); girarOsso(O.HairBack2, 1, 0, Math.max(-0.06, c * 0.45)); girarOsso(O.HairBack3, 1, 0, Math.max(-0.08, c * 0.5));
+    girarOsso(O.LeftArm, 0, 1, d * 0.45); girarOsso(O.RightArm, 0, 1, -d * 0.45); girarOsso(O.Head, 1, 0, -d * 0.12);
+    const w = m.acoes.correr.w * ritmo;
+    if (w > 0.02) for (const n of ['LeftUpLeg', 'RightUpLeg']) { // a coxa abre mais para a frente e para trás, sem subir além do peito
+      O[n].getWorldPosition(pA); m.canela[n].getWorldPosition(pB); pB.sub(pA).applyQuaternion(qPai.copy(qRaiz).invert()); girarOsso(O[n], 1, 0, -0.17 * w * Math.sin(2 * Math.atan2(pB.z, -pB.y)));
+    }
+  }
   // a cara que o personagem faz em cada momento
   function expressar(m, estado, t, dtp) {
     if (!m.rosto3d) return;
@@ -1522,8 +1563,8 @@ export function criarMenina() {
     switch (estado) {
       case 'corrida': case 'saltitante':
         clipe = 'correr'; tempo = ((((fase * (estado === 'saltitante' ? 0.74 : 1)) % DOIS_PI) + DOIS_PI) % DOIS_PI) / DOIS_PI * dur('correr'); break;
-      case 'ar': case 'patineteAr': clipe = 'pular'; tempo = 0.48 - 0.24 * Math.max(-1, Math.min(1, (s.vy ?? 0) / 9)); break;
-      case 'pouso': clipe = 'pular'; tempo = 0.78 + 0.18 * (1 - pouso / 0.26); break;
+      case 'ar': case 'patineteAr': clipe = 'pular'; tempo = impulso > 0 ? 0.14 + 0.1 * suave(1 - impulso / IMPULSO) : 0.48 - 0.24 * Math.max(-1, Math.min(1, (s.vy ?? 0) / 9)); break; // agacha e estica
+      case 'pouso': clipe = 'pular'; { const u = 1 - pouso / POUSO; tempo = u < 0.3 ? 0.78 + 0.08 * (u / 0.3) : 0.86 + 0.1 * suave((u - 0.3) / 0.7); break; } // desce depressa e se levanta devagar
       case 'cambalhota': {
         // o clipe gira 2π·(1 − cos πu)/2 entre 0,1 s e 0,78 s: acha o instante com o mesmo ângulo do giro do jogo
         clipe = 'cambalhota';
@@ -1545,13 +1586,16 @@ export function criarMenina() {
       if (clipe === 'cair' || clipe === 'acenar') a.reset().play();
       modelo.atual = clipe;
     }
-    const k = dtp >= 1 ? 1 : 1 - Math.exp(-dtp * (clipe === 'cambalhota' || clipe === 'cair' ? 16 : 10)); // um movimento passa para o outro sem estalo
+    const k = dtp >= 1 ? 1 : 1 - Math.exp(-dtp * (estado === 'pouso' || impulso > 0 ? 26 : clipe === 'cambalhota' || clipe === 'cair' ? 16 : 10)); // um movimento passa para o outro sem estalo
     for (const [nome, x] of Object.entries(modelo.acoes)) {
       x.w += ((nome === clipe ? 1 : 0) - x.w) * k;
       x.a.setEffectiveWeight(x.w < 0.01 ? 0 : x.w);
       if (nome === clipe && tempo !== null) { x.a.timeScale = 0; x.a.time = tempo; } else x.a.timeScale = 1;
     }
+    for (const { o, q } of modelo.soltos) o.quaternion.copy(q); // tira o que foi somado no quadro anterior
     modelo.mixer.update(dtp >= 1 ? 0 : dtp);
+    for (const { o, q } of modelo.soltos) q.copy(o.quaternion);
+    reagir(modelo, clipe, s, dtp);
     // no jogo, a altura do pulo vem da física: o quadril só abaixa (agacha, amortece), nunca sobe
     if (clipe === 'pular') modelo.quadril.position.y = Math.min(modelo.quadril.position.y, modelo.yQuadril);
     // em cima de veículos (e voando) ela acompanha a inclinação e a altura da pose feita em código
@@ -1560,6 +1604,15 @@ export function criarMenina() {
     if (['heroi', 'nave', 'voo'].includes(estado)) g.position.copy(corpo.position); else g.position.set(0, 0, 0);
     if (estado === 'nave') g.position.y -= 0.12; // o alto da cabeça cabe dentro da cúpula
     g.scale.setScalar(modelo.base * (estado === 'nave' ? 1 : modelo.escala)); // (a nave é do tamanho da turma)
+    // impulso e pouso com peso: achata e estica. No impulso os pés demoram um instante a sair do chão
+    // (só no desenho: a altura que vale para os obstáculos é a do jogo).
+    let estica = 0; const agacha = noSkate(s) ? 0 : estado === 'ar' && impulso > 0 ? 0.7 * Math.sin(Math.PI * Math.min(1, (1 - impulso / IMPULSO) * 1.15)) : estado === 'pouso' ? (0.35 + 0.65 * pousoForte) * Math.sin(Math.PI * Math.pow(1 - pouso / POUSO, 0.6)) : 0;
+    g.position.y -= agachar(modelo, agacha);
+    if (estado === 'ar' || estado === 'patineteAr') {
+      const u = 1 - impulso / IMPULSO; estica = impulso > 0 ? -0.1 * Math.cos(Math.PI * Math.min(1, u * 1.1)) : 0.1 * limitar01((s.vy ?? 0) / 9);
+      if (impulso > 0 && estado === 'ar' && !noSkate(s)) g.position.y -= s.y * (1 - suave(u));
+    } else if (estado === 'pouso') estica = -0.12 * pousoForte * Math.sin(Math.PI * Math.pow(1 - pouso / POUSO, 0.6));
+    if (estica) { g.scale.y *= 1 + estica; g.scale.x *= 1 - estica * 0.45; g.scale.z *= 1 - estica * 0.45; }
     if (modelo.escala !== 1 && ['heroi', 'voo'].includes(estado)) { corpo.scale.multiplyScalar(modelo.escala); corpo.scale.z *= 1.35; } // a capa e a mochila a jato vão para as costas do adulto
   }
 
