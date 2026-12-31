@@ -108,6 +108,7 @@ export function faixasDoVelocimetro(tipo = 'sabia') {
   const n = TIPOS[tipo].nos;
   const max = Math.ceil((n.maxima + 21) / 10) * 10;
   const passo = max > 190 ? 40 : 20;
+  if (max > 300) return { branca: [n.estolFlaps - 5, n.aprox + 40], verde: [n.estol, n.cruzeiro + 40], amarela: [n.cruzeiro + 40, n.maxima], vermelha: n.maxima, max, numeros: [100, 400] }; // jato: os do meio ficariam em cima do número grande
   const numeros = [];
   for (let k = 40; k < max - 5; k += passo) numeros.push(k);
   return { branca: [n.estolFlaps - 5, n.aprox + 22], verde: [n.estol, n.cruzeiro + 12], amarela: [n.cruzeiro + 12, n.maxima], vermelha: n.maxima, max, numeros };
@@ -124,7 +125,7 @@ function velocimetro(ctx, x, y, r, v, f = faixasDoVelocimetro()) {
   const a = doTopo(ang(f.vermelha));
   ctx.beginPath(); ctx.moveTo(x + Math.cos(a) * r * 0.62, y + Math.sin(a) * r * 0.62); ctx.lineTo(x + Math.cos(a) * r * 0.92, y + Math.sin(a) * r * 0.92); ctx.stroke();
   ctx.strokeStyle = '#e6e8ec';
-  const fino = f.max > 190 ? 20 : 10;
+  const fino = f.max > 300 ? 50 : f.max > 190 ? 20 : 10;
   for (let k = 0; k <= f.max - 10; k += fino) {
     const t = doTopo(ang(k)); const l = k % (fino * 2) ? 0.06 : 0.11;
     ctx.lineWidth = k % (fino * 2) ? 1 : 2;
@@ -280,7 +281,7 @@ function faixa(ctx, L, info, estolVisivel, piscaTrem = false) {
     itens.push({ t, corTexto: piscaTrem ? '#ff5a4a' : tr >= 0.99 ? '#5be37d' : tr <= 0.01 ? '#cfd5dd' : '#ffd000' });
   }
   const rpms = info.rpms ?? [info.rpm];
-  itens.push({ t: `RPM ${rpms.map((x) => fmt(Math.round(x / 10) * 10)).join(' | ')}` });
+  itens.push({ t: S.jato ? `TURBINA ${Math.min(100, Math.round((rpms[0] / S.rpmMax) * 100))}%` : `RPM ${rpms.map((x) => fmt(Math.round(x / 10) * 10)).join(' | ')}` });
   itens.push({ t: `TRIM ${info.trim > 0.02 ? '▲' : info.trim < -0.02 ? '▼' : '•'}` });
   let sep = 16;
   const luz = 54;
@@ -292,7 +293,7 @@ function faixa(ctx, L, info, estolVisivel, piscaTrem = false) {
   let [larg, total] = medir();
   // tela estreita (celular em pé): encurta os nomes e tira o trem, que é fixo mesmo
   if (total > L.faixaX * 2 - 16) {
-    itens[0].t = 'COMB.'; sep = 10;
+    itens[0].t = 'COMB.'; sep = 10; if (S.jato) itens[itens.length - 2].t = itens[itens.length - 2].t.replace('TURBINA', 'TURB.');
     if (itens[2].fixo) itens.splice(2, 1); else itens[2].t = itens[2].t.replace('TREM ', '');
     if (rpms.length > 1) itens[itens.length - 2].t = `RPM ${rpms.map((x) => fmt(Math.round(x / 100) * 100)).join('|')}`;
     [larg, total] = medir();

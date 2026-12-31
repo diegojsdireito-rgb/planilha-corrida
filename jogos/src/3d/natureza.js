@@ -291,7 +291,7 @@ void main() {
 #include <colorspace_fragment>
 }`,
   });
-  const malha = new THREE.Mesh(geo, mat); malha.frustumCulled = false; malha.renderOrder = 3;
+  const malha = new THREE.Mesh(geo, mat); malha.frustumCulled = false; malha.renderOrder = 3.2;
   return { geo, mat, malha, lugar, jeito, cores };
 }
 

@@ -20,17 +20,17 @@ import { prepararFundo, desenharMapa, desenharMinimapa, desenharFita, desenharRo
 export const INFO = {
   id: 'voo',
   nome: 'Céu Aberto',
-  descricao: 'Simulador de voo: decole, voe e pouse o Sabiá, o Gavião, o Albatroz e o Condor',
+  descricao: 'Simulador de voo: decole, voe e pouse o Sabiá, o Gavião, o Albatroz, o Condor e o jato Falcão',
   solo: true,
   semNivel: true,
   rotuloNovo: '🎲 Voo surpresa',
   regras: [
     'Você pilota o Sabiá, um monomotor de treinamento, no Arquipélago Azul: a Ilha Azul (com o Pico do Condor nevado, a Vila do Porto, o rio, a lagoa e o farol), a Ilha da Serra e a Ilha da Baía. Ele voa de verdade: precisa de velocidade para sustentar, perde velocidade quando sobe e estola se o nariz ficar alto demais e devagar.',
-    'São quatro aviões: o Sabiá (treinador, para todo mundo), o Gavião (acrobático, ágil, faz looping e solta fumaça colorida; abre com a lição 6), o Albatroz (hidroavião com flutuadores: decola e pousa só na água, na raia de boias da Base de Hidroavião, no mar calmo ou na Lagoa Verde; abre com a lição 9) e o Condor (bimotor rápido, com trem de pouso que recolhe e precisa de pista comprida; abre com as 12 lições). No Condor, toque em TREM para recolher e baixar as rodas: se descer para pousar com o trem recolhido, toca o pi-pi-pi; pousar de barriga não vale!',
+    'São cinco aviões: o Sabiá (treinador) e o jato Falcão (o mais rápido, com fogo no motor e rastro branco; reduza a potência bem antes de pousar), liberados para todo mundo, o Gavião (acrobático, ágil, faz looping e solta fumaça colorida; abre com a lição 6), o Albatroz (hidroavião com flutuadores: decola e pousa só na água, na raia de boias da Base de Hidroavião, no mar calmo ou na Lagoa Verde; abre com a lição 9) e o Condor (bimotor rápido, com trem de pouso que recolhe e precisa de pista comprida; abre com as 12 lições). No Condor e no Falcão, toque em TREM para recolher e baixar as rodas: se descer para pousar com o trem recolhido, toca o pi-pi-pi; pousar de barriga não vale!',
     'Na aba 🎓 Escola de Aviação há 12 lições, uma abrindo a outra: conhecer a cabine, taxiar, decolar, subir e nivelar, curvas, estol, circuito de tráfego, primeiro pouso, arremeter, vento cruzado, voo noturno e pane no motor. O instrutor explica em balões (dá para pausar e repetir), as metas ganham ✓ e cada lição vale de 1 a 3 estrelas, com 10 moedas ' + MOEDA + ' por estrela nova. Quem completa as 12 ganha a Carteira de Piloto Mirim. Embaixo das lições ficam as missões especiais, três de cada avião novo: Looping, Tonneau e Show aéreo com fumaça (Gavião); primeiro pouso na água, táxi até o píer e voo para a Lagoa Verde (Albatroz); trem de pouso, viagem até a pista curta da Serra e voo com um motor só (Condor).',
-    'No voo livre dá para ligar as “Panes surpresa”: em algum momento do voo o motor para (no Condor, só um), o combustível vaza, os flaps travam, o trem não baixa (no Condor: segure o botão MANIVELA uns segundos) ou o velocímetro trava. A torre avisa e dá a dica; pousar inteiro depois da pane vale 10 moedas a mais.',
+    'No voo livre dá para ligar as “Panes surpresa”: em algum momento do voo o motor para (no Condor, só um), o combustível vaza, os flaps travam, o trem não baixa (no Condor e no Falcão: segure o botão MANIVELA uns segundos) ou o velocímetro trava. A torre avisa e dá a dica; pousar inteiro depois da pane vale 10 moedas a mais.',
     'Há quatro aeroportos, e pousar em qualquer um vale: Ilha Azul (pista grande 09/27, com torre e PAPI), Aeroporto da Serra (pista curta 11/29 num platô entre montanhas, com vento de montanha), Fazenda (pista de terra 08/26, que freia mais; cuidado com as vacas) e Base de Hidroavião (numa baía calma com boias e píer; o Sabiá usa a pista de terra 06/24 ao lado).',
-    'Escolha o aeroporto de partida, se começa na cabeceira (pronto para decolar) ou no ar (a uns 3 km e 1.000 pés, alinhado para pousar), a hora (manhã dourada, meio-dia, pôr do sol ou noite, com estrelas, lua e as luzes das pistas e das vilas), o tempo (sol, nuvens, chuva ou neblina) e o vento (calmo, fraco ou forte, com rajadas). Perto das montanhas o ar balança um pouco. O botão “Voo surpresa” sorteia tudo.',
+    'Escolha o aeroporto de partida, se começa na cabeceira (pronto para decolar) ou no ar (a uns 3 km e 1.000 pés, alinhado para pousar), a hora (manhã dourada, meio-dia, pôr do sol ou noite, com estrelas, lua e as luzes das pistas e das vilas), o tempo (sol, nuvens, mar de nuvens, com os picos saindo da camada branca, chuva ou neblina) e o vento (calmo, fraco ou forte, com rajadas). Perto das montanhas o ar balança um pouco. O botão “Voo surpresa” sorteia tudo.',
     'Para decolar: potência toda para cima, deixe correr até uns 55 nós e puxe o manche de leve. Suba a uns 65 a 75 nós. Para curvar, incline o manche para o lado; para nivelar, solte.',
     'Para pousar: alinhe com a pista, reduza a potência, baixe os flaps e desça a uns 60 a 65 nós. As quatro luzes do PAPI, do lado esquerdo da pista, mostram a rampa: duas brancas e duas vermelhas é o certo; tudo branco é alto demais; tudo vermelho, baixo demais. Pouco antes de encostar, puxe de leve para tocar suave, e use o freio no chão.',
     'No celular, deitado: o manche fica à esquerda (arraste a bolinha; puxar para baixo levanta o nariz) ou, se você escolher, é só inclinar o celular. A potência fica à direita, com os botões de flaps (cada toque desce 10°, até 30°, e depois sobe de 10 em 10), freio (segure), leme e câmera.',
@@ -107,6 +107,7 @@ const SILHUETA = {
   gaviao: '<svg viewBox="0 0 64 32" aria-hidden="true"><path d="M8 19h48l-1 3H9Z" fill="#e8453c"/><path d="M8 19h5v3H9Z M56 19h-5v3h4Z" fill="#fff"/><ellipse cx="32" cy="17" rx="12" ry="4.5" fill="#e8453c"/><ellipse cx="31" cy="13.5" rx="4.5" ry="3" fill="#7fc7ff"/><path d="M44 16l11-3 1 2-11 4Z" fill="#e8453c"/><path d="M52 7h3l1 7h-4Z" fill="#fff"/><path d="M20 15h-2v5h2Z" fill="#ffd84a"/><path d="M57 14q6 1 7 3" stroke="#ffd84a" stroke-width="2" fill="none" stroke-linecap="round"/><circle cx="30" cy="24" r="1.8" fill="#333"/></svg>',
   albatroz: '<svg viewBox="0 0 64 32" aria-hidden="true"><path d="M4 8h56l-1 3H5Z" fill="#f6f3ec"/><path d="M4 8h7l-.3 3H5Z M60 8h-7l.3 3H59Z" fill="#2f7fd8"/><ellipse cx="32" cy="15" rx="11" ry="5" fill="#f6f3ec"/><ellipse cx="33" cy="12.5" rx="5" ry="2.6" fill="#7fc7ff"/><path d="M44 14l12-4 1 3-12 4Z" fill="#f6f3ec"/><path d="M53 4h3l1 8h-4Z" fill="#2f7fd8"/><path d="M14 25h34q4 0 3 2H16q-4 0-2-2Z" fill="#e8e4da"/><path d="M26 19l-3 6M38 19l3 6" stroke="#9aa0a8" stroke-width="1.4"/><path d="M8 29q8-2 16 0t16 0 16 0" stroke="#7fc7ff" stroke-width="1.5" fill="none"/></svg>',
   condor: '<svg viewBox="0 0 64 32" aria-hidden="true"><path d="M5 18h54l-1 3H6Z" fill="#f6f3ec"/><path d="M5 18h6l-.3 3H6Z M59 18h-6l.3 3H58Z" fill="#1f4e8c"/><path d="M14 16h28q8 0 10 2v3H14q-6 0-6-2.5T14 16Z" fill="#f6f3ec"/><path d="M14 18.5h38" stroke="#1f4e8c" stroke-width="1.4"/><g fill="#7fc7ff"><circle cx="22" cy="17.5" r="1"/><circle cx="27" cy="17.5" r="1"/><circle cx="32" cy="17.5" r="1"/></g><path d="M50 16l9-8h2l-4 10Z" fill="#1f4e8c"/><ellipse cx="20" cy="21" rx="5" ry="2" fill="#f6f3ec"/><ellipse cx="38" cy="21" rx="5" ry="2" fill="#f6f3ec"/><path d="M15 21v-3M33 21v-3" stroke="#3a3d44" stroke-width="1.6"/></svg>',
+  falcao: '<svg viewBox="0 0 64 32" aria-hidden="true"><path d="M4 19q14-6 26-6h20q6 1 8 4l-2 4H18Q8 21 4 19Z" fill="#f6f3ec"/><path d="M16 15q6-5 14-4l4 2.5Z" fill="#2f6fa8"/><path d="M44 14l9-10h5l-3 12Z" fill="#1c3f94"/><path d="M26 18h20l8 5H42Z" fill="#1c3f94"/><path d="M6 19.5q26-3 50-1l-.6 1.4Q30 18 6 19.5Z" fill="#ff8a1f"/><path d="M57 16l6 2.5-6 2.5Z" fill="#ffb52e"/></svg>',
 };
 const CAMERAS = [
   ['cabine', 'Cabine', '🧑‍✈️'], ['fora', 'Perseguição', '🎥'], ['longe', 'Perseguição longe', '🔭'], ['lateral', 'Lateral', '↔️'],
@@ -114,7 +115,7 @@ const CAMERAS = [
 ];
 const nomeCamera = (id) => CAMERAS.find((c) => c[0] === id) ?? CAMERAS[1];
 const ORBITA = { az: 0.6, el: 0.22, dist: 20 };
-const SORTEIO = { aeroporto: V.OPCOES.aeroporto, inicio: ['pista', 'ar', 'ar'], hora: V.OPCOES.hora.filter((h) => h !== 'noite'), tempo: ['sol', 'sol', 'nuvens', 'chuva', 'neblina'], vento: ['calmo', 'fraco', 'fraco', 'forte'] };
+const SORTEIO = { aeroporto: V.OPCOES.aeroporto, inicio: ['pista', 'ar', 'ar'], hora: V.OPCOES.hora.filter((h) => h !== 'noite'), tempo: ['sol', 'sol', 'nuvens', 'mar', 'chuva', 'neblina'], vento: ['calmo', 'fraco', 'fraco', 'forte'] };
 
 export function montar(area, ctl) {
   const raiz = el('div', 'voo');
@@ -235,7 +236,7 @@ export function montar(area, ctl) {
       ${aeroportos}
       ${grupo(o, 'inicio', 'Onde começar', [['pista', '🛫', 'Na cabeceira', 'pronto para decolar'], ['ar', '🛬', 'No ar', '3 km, 1.000 pés, para pousar']])}
       ${grupo(o, 'hora', 'Hora do dia', [['manha', '🌅', 'Manhã', 'sol baixo, dourado'], ['tarde', '☀️', 'Meio-dia', 'sol alto, céu azul'], ['por', '🌇', 'Pôr do sol'], ['noite', '🌙', 'Noite', 'luzes acesas']])}
-      ${grupo(o, 'tempo', 'Tempo', [['sol', '☀️', 'Sol'], ['nuvens', '☁️', 'Nuvens', 'teto baixo'], ['chuva', '🌧️', 'Chuva'], ['neblina', '🌫️', 'Neblina']])}
+      ${grupo(o, 'tempo', 'Tempo', [['sol', '☀️', 'Sol'], ['nuvens', '☁️', 'Nuvens', 'teto baixo'], ['mar', '🌤️', 'Mar de nuvens', 'suba acima delas'], ['chuva', '🌧️', 'Chuva'], ['neblina', '🌫️', 'Neblina']])}
       ${grupo(o, 'vento', 'Vento', [['calmo', '🍃', 'Calmo'], ['fraco', '💨', 'Fraco', '8 nós'], ['forte', '🌬️', 'Forte', '18 nós, com rajadas']])}
       ${grupo(o, 'ajuda', 'Ajuda ao piloto', AJUDAS)}
       ${grupo(o, 'panes', 'Panes surpresa', [['nao', '🙂', 'Sem panes', 'voo tranquilo'], ['sim', '🔧', 'Panes surpresa', 'a torre ajuda · +10 ' + MOEDA + '']])}
@@ -1041,6 +1042,7 @@ export function montar(area, ctl) {
     potencia.style.setProperty('--pot', `${bruto.potencia * 100}%`);
     potencia.querySelector('.voo-pot-valor').textContent = `${Math.round(bruto.potencia * 100)}%`;
   }
+  let botaoExtra = null;
   function desenharBotoes() {
     const prox = bruto.flaps >= 3 ? -1 : bruto.flaps <= 0 ? 1 : flapsDir;
     botoes.querySelector('[data-acao="flaps"] b').textContent = `${V.FLAPS[bruto.flaps]}°${prox > 0 ? '↓' : '↑'}`;
@@ -1049,7 +1051,8 @@ export function montar(area, ctl) {
     const S = V.TIPOS[tipo] ?? V.SABIA;
     const bTrem = botoes.querySelector('[data-acao="trem"]'); const bMan = botoes.querySelector('[data-acao="manivela"]'); const bFum = botoes.querySelector('[data-acao="fumaca"]');
     const travado = !!av?.tremTravado;
-    bTrem.hidden = !S.tremRetratil || travado; bMan.hidden = !S.tremRetratil || !travado; bFum.hidden = !S.acrobatico;
+    bTrem.hidden = !S.tremRetratil || travado; bMan.hidden = !S.tremRetratil || !travado; bFum.hidden = tipo !== 'gaviao';
+    const extra = !bTrem.hidden || !bMan.hidden || !bFum.hidden; if (extra !== botaoExtra) { botaoExtra = extra; requestAnimationFrame(() => { if (layout && palco.isConnected) medir(); }); } // o painel se ajusta ao espaço que sobrou
     // na água não tem freio: o Albatroz para sozinho quando tira a potência
     botoes.querySelector('[data-acao="freio"]').hidden = !!S.flutuadores;
     if (!bTrem.hidden) {
@@ -1128,7 +1131,7 @@ export function montar(area, ctl) {
     desenharBotoes();
   }
   function trocarFumaca() {
-    if (!V.TIPOS[tipo]?.acrobatico) return;
+    if (tipo !== 'gaviao') return;
     bruto.fumaca = !bruto.fumaca;
     ctl.som('clique');
     desenharBotoes();

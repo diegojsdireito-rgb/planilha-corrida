@@ -165,7 +165,41 @@ export const CONDOR = {
   nos: { estol: 66, estolFlaps: 58, rotacao: 78, subida: 100, aprox: 82, cruzeiro: 160, maxima: 195 },
 };
 
-export const TIPOS = { sabia: SABIA, gaviao: GAVIAO, albatroz: ALBATROZ, condor: CONDOR };
+// Falcão: jato esportivo de dois lugares, muito rápido e leve de comandar. Pousa devagar para um jato
+// (asa grande e flaps), mas demora a perder velocidade: é preciso reduzir bem antes da pista. O manche
+// fica mais "duro" acima da velocidade vPlena, para uma puxada não virar um solavanco.
+export const FALCAO = {
+  ...SABIA, id: 'falcao', nome: 'Falcão', jato: true,
+  massa: 2600, area: 18, envergadura: 8.6, corda: 2.2,
+  inercia: { x: 7500, y: 9500, z: 3200 },
+  cl0: 0.12, clAlfa: 4.6, clMax: 1.55, alfaNegativo: -0.26,
+  flapsCl: [0, 0.16, 0.32, 0.46], flapsCd: [0, 0.012, 0.035, 0.075],
+  cd0: 0.021, k: 0.075,
+  tracao0: 20000, vHelice: 430,
+  cm0: 0.02, cmAlfa: -1.1, cmProfundor: 0.42, cmQ: -14, cmFlaps: -0.01, cmEstol: -0.12, cmGama: 0.04,
+  clAileron: 0.04, clP: -0.45, clBeta: -0.03, nivelamento: 0.004,
+  cnBeta: 0.1, cnR: -0.14, cnLeme: 0.05, cnAileron: -0.002, cyBeta: -0.6, cyLeme: 0.1,
+  rodas: [
+    { id: 'nariz', p: { x: 0, y: -1.35, z: -2.9 }, k: 110000, c: 9000, direcao: true },
+    { id: 'esquerda', p: { x: -1.25, y: -1.35, z: 0.45 }, k: 190000, c: 15000, freio: true },
+    { id: 'direita', p: { x: 1.25, y: -1.35, z: 0.45 }, k: 190000, c: 15000, freio: true },
+  ],
+  pontos: [
+    { id: 'nariz', p: { x: 0, y: -0.2, z: -5.2 } },
+    { id: 'asa-esquerda', p: { x: -4.3, y: -0.12, z: 1.4 } },
+    { id: 'asa-direita', p: { x: 4.3, y: -0.12, z: 1.4 } },
+    { id: 'leme', p: { x: 0, y: 2.1, z: 4.6 } },
+    { id: 'cabine', p: { x: 0, y: 0.95, z: -1.8 } },
+    { id: 'cauda', p: { x: 0, y: -0.3, z: 4.3 }, raspa: true },
+    { id: 'barriga', p: { x: 0, y: -0.65, z: -0.4 }, barriga: true },
+  ],
+  minutosDeCombustivel: 30, rpmMarcha: 5000, rpmMax: 15000, vsDuro: 5.2,
+  motores: [{ x: 0, z: 4 }], freioHelice: 0.03, alturaRodas: 1.3,
+  tremRetratil: true, cdTrem: 0.03, acrobatico: true, vPlena: 70,
+  nos: { estol: 74, estolFlaps: 65, rotacao: 88, subida: 170, aprox: 92, cruzeiro: 300, maxima: 440 },
+};
+
+export const TIPOS = { sabia: SABIA, gaviao: GAVIAO, albatroz: ALBATROZ, condor: CONDOR, falcao: FALCAO };
 export const tipoDe = (av) => TIPOS[av?.tipo] ?? SABIA;
 
 export const FLAPS = SABIA.flapsGraus;
@@ -206,7 +240,7 @@ export function orientacao(rumo, arfagem = 0, inclinacao = 0) {
 }
 
 // ---------- Estado ----------
-// tipo: 'sabia', 'gaviao', 'albatroz' ou 'condor'; trem: 1 = embaixo, 0 = recolhido (só o Condor recolhe)
+// tipo: 'sabia', 'gaviao', 'albatroz', 'condor' ou 'falcao'; trem: 1 = embaixo, 0 = recolhido (só o Condor e o Falcão recolhem)
 export function novoAviao({ x = 0, z = 0, altitude = null, rumo = 90, velocidade = 0, noChao = false, potencia = 0, flaps = 0, arfagem = null, trim = 0, combustivel = 1, altura = alturaMundo, tipo = 'sabia', trem = 1 } = {}) {
   const S = TIPOS[tipo] ?? SABIA;
   const chao = Math.max(altura === alturaMundo ? nivelMundo(x, z) : 0, altura(x, z));
@@ -315,6 +349,7 @@ export function aplicarAjuda(av, bruto, nivel = 'medio', { protecaoEstol = true 
   const autoLeme = nivel !== 'realista';
   let aileron = expo(limitar(bruto.manche.x, -1, 1), 1.4);
   let profundor = expo(limitar(bruto.manche.y, -1, 1), 1.3);
+  if (S.vPlena) profundor *= Math.min(1, (S.vPlena / Math.max(1, av.ias)) ** 2); // jato: manche mais duro correndo
   let leme = limitar(bruto.leme, -1, 1);
   const fi = info.inclinacao; // graus, + = direita
   // o Gavião faz acrobacias: no Fácil ele não limita a inclinação e só nivela as asas quando o
@@ -940,13 +975,13 @@ export const OPCOES = {
   aeroporto: ['ilha-azul', 'serra', 'fazenda', 'hidro'],
   inicio: ['pista', 'ar'],
   hora: ['manha', 'tarde', 'por', 'noite'],
-  tempo: ['sol', 'nuvens', 'chuva', 'neblina'],
+  tempo: ['sol', 'nuvens', 'mar', 'chuva', 'neblina'],
   vento: ['calmo', 'fraco', 'forte'],
   ajuda: ['facil', 'medio', 'realista'],
   manche: ['tela', 'inclinar'],
   camera: ['cabine', 'fora', 'longe', 'lateral', 'frente', 'cauda', 'torre', 'cima', 'livre'],
   minimapa: ['proa', 'norte', 'oculto'],
-  aviao: ['sabia', 'gaviao', 'albatroz', 'condor'],
+  aviao: ['sabia', 'gaviao', 'albatroz', 'condor', 'falcao'],
   panes: ['nao', 'sim'],
 };
 export const OPCOES_PADRAO = { aeroporto: 'ilha-azul', inicio: 'pista', hora: 'manha', tempo: 'sol', vento: 'fraco', ajuda: 'facil', manche: 'tela', camera: 'cabine', minimapa: 'proa', aviao: 'sabia', panes: 'nao', licoes: {}, missoes: {} };

@@ -133,7 +133,7 @@ function estrelasDasMissoes(x) {
   }
   return r;
 }
-const AVIOES_VOO = ['sabia', 'gaviao', 'albatroz', 'condor'];
+const AVIOES_VOO = ['sabia', 'gaviao', 'albatroz', 'condor', 'falcao'];
 export function migrarVoo(voo) {
   if (!voo || typeof voo !== 'object') return null;
   const r = { ...voo, licoes: estrelasDasLicoes(voo.licoes), missoes: estrelasDasMissoes(voo.missoes) };

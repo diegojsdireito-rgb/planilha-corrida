@@ -1,4 +1,4 @@
-// Céu Aberto em 3D: os quatro aviões (Sabiá, Gavião, Albatroz e Condor), com as partes que mexem
+// Céu Aberto em 3D: os cinco aviões (Sabiá, Gavião, Albatroz, Condor e o jato Falcão), com as partes que mexem
 // (hélices, ailerons, flaps, profundor, leme e o trem do Condor), e os efeitos de cada um: a fumaça
 // colorida do Gavião e os respingos e a espuma do Albatroz na água (partículas instanciadas, um
 // desenho só para cada efeito). Mesmos eixos da física: x direita, y para cima, nariz para -z; as
@@ -6,6 +6,7 @@
 import { THREE } from './3d/base.js';
 import { pbr, texFumaca } from './3d/natureza.js';
 import { juntar, M, UP } from './voo3d-pecas.js';
+import { criarClarao } from './voo3d-efeitos.js';
 
 const RAD = Math.PI / 180;
 
@@ -397,15 +398,96 @@ export function criarCondor(cores = { corpo: '#f6f3ec', faixa: '#1f4e8c', detalh
   return g;
 }
 
+// ---------- O Falcão ----------
+// Jato esportivo: nariz fino, capota comprida, asas enflechadas, tomadas de ar dos lados e o bocal
+// atrás, de onde sai o fogo quando a potência é toda.
+function asaEnflechada(raizC, pontaC, meia, flecha, grossura, sinal, raizX = 0) {
+  const cortes = 5; const volta = [[-0.5, 0], [-0.46, 0.34], [-0.3, 0.5], [0, 0.44], [0.5, 0.05], [0.5, -0.05], [0, -0.34], [-0.3, -0.42], [-0.46, -0.3]];
+  const pos = []; const idx = []; const n = volta.length;
+  for (let k = 0; k <= cortes; k++) {
+    const t = k / cortes; const c = raizC + (pontaC - raizC) * t; const g = grossura * (1 - 0.65 * t) * (k === cortes ? 0.35 : 1);
+    for (const [z, y] of volta) pos.push(sinal * (raizX + (meia - raizX) * t), y * g, z * c + flecha * t);
+  }
+  for (let i = 0; i < cortes; i++) for (let k = 0; k < n; k++) { const a = i * n + k; const b = i * n + ((k + 1) % n); if (sinal > 0) idx.push(a, a + n, b, b, a + n, b + n); else idx.push(a, b, a + n, b, b + n, a + n); }
+  const f = cortes * n; for (let k = 1; k < n - 1; k++) if (sinal > 0) idx.push(f, f + k + 1, f + k); else idx.push(f, f + k, f + k + 1);
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setIndex(idx); geo.computeVertexNormals(); return geo;
+}
+export function criarFalcao(cores = { corpo: '#f4f3ee', faixa: '#1c3f94', detalhe: '#ff8a1f', vidro: '#22405f' }) {
+  const g = new THREE.Group();
+  const K = kit(); const { add, box, cil, esf } = K; const extra = [];
+  const asa = (cor, m, ...a) => { const f = asaEnflechada(...a); extra.push(f); add(f, m, cor); };
+  K.fus([
+    [-5.2, 0.05, 0.05, -0.2], [-4.6, 0.36, 0.34, -0.16], [-3.4, 0.78, 0.76, -0.08], [-1.8, 1.04, 1.06, 0.0], [0, 1.2, 1.12, 0.0],
+    [2.0, 1.16, 1.06, 0.02], [3.6, 0.96, 0.94, 0.06], [4.3, 0.84, 0.84, 0.08],
+  ], cores.corpo);
+  K.fus([[-5.22, 0.05, 0.05, -0.2], [-4.6, 0.375, 0.355, -0.16], [-4.2, 0.52, 0.5, -0.135]], cores.faixa);
+  // capota comprida de dois lugares, com a moldura no meio
+  add(esf, M(0, 0.46, -1.9, 0.05, 0, 0, 0.4, 0.46, 1.65), cores.vidro);
+  add(box, M(0, 0.68, -1.75, 0, 0, 0, 0.62, 0.42, 0.06), cores.corpo);
+  add(esf, M(0, 0.42, 0.2, 0, 0, 0, 0.36, 0.3, 1.9), cores.corpo);
+  // tomadas de ar e a faixa laranja
+  for (const s of [-1, 1]) {
+    K.fus([[-1.3, 0.34, 0.66, 0.04], [-1.2, 0.42, 0.74, 0.04], [0.4, 0.44, 0.72, 0.02], [2.6, 0.12, 0.4, 0.04]], cores.corpo, 8, M(s * 0.68, 0, 0));
+    add(box, M(s * 0.68, 0.04, -1.31, 0, 0, 0, 0.24, 0.5, 0.03), '#15181d');
+    add(box, M(s * 0.905, 0.04, 0.0, 0, 0, 0, 0.03, 0.12, 2.0), cores.detalhe);
+    asa(cores.corpo, M(0, -0.12, 0.35), 3.0, 1.25, 4.3, 1.45, 0.17, s, 0.45);
+    asa(cores.faixa, M(0, -0.115, 0.35 + 1.45 * 0.8), 1.62, 1.26, 4.33, 0.3, 0.085, s, 3.6);
+    add(esf, M(s * 4.32, -0.12, 1.5, 0, 0, 0, 0.06, 0.06, 0.12), s < 0 ? '#ff3b3b' : '#34d058');
+    asa(cores.corpo, M(0, 0.12, 3.75), 1.15, 0.6, 1.95, 0.7, 0.09, s, 0.35);
+  }
+  // deriva e o bocal do motor
+  deriva([[2.5, 0.5], [4.35, 0.5], [4.75, 2.1], [4.05, 2.12]], cores.faixa, add, extra);
+  deriva([[3.62, 1.55], [4.62, 1.55], [4.68, 1.78], [3.8, 1.78]], cores.detalhe, (geo, m, cor) => add(geo, new THREE.Matrix4().makeScale(1.3, 1, 1).multiply(m), cor), extra);
+  add(cil, M(0, 0.08, 4.5, Math.PI / 2, 0, 0, 0.4, 0.5, 0.4), '#4a4e57');
+  add(cil, M(0, 0.08, 4.62, Math.PI / 2, 0, 0, 0.34, 0.3, 0.34), '#1a1c21');
+  g.add(K.corpo());
+  for (const e of extra) e.dispose();
+
+  const mat = K.mat;
+  const perna = (comprimento, raio) => { const p = new THREE.Group(); p.add(new THREE.Mesh(juntar([
+    { geo: box, matriz: M(0, -comprimento / 2, 0, 0, 0, 0, 0.09, comprimento, 0.1), cor: '#d5d8dd' },
+    { geo: cil, matriz: M(0, -comprimento, 0, 0, 0, Math.PI / 2, raio, 0.15, raio), cor: '#24272d' },
+    { geo: cil, matriz: M(0, -comprimento, 0, 0, 0, Math.PI / 2, raio * 0.5, 0.16, raio * 0.5), cor: '#c9ccd2' },
+  ]), mat)); return p; };
+  const nariz = perna(0.75, 0.19); nariz.position.set(0, -0.36, -2.9); nariz.userData = { eixo: 'x', sinal: -1 };
+  const tremE = perna(0.9, 0.25); tremE.position.set(-1.25, -0.16, 0.45); tremE.userData = { eixo: 'z', sinal: -1 };
+  const tremD = perna(0.9, 0.25); tremD.position.set(1.25, -0.16, 0.45); tremD.userData = { eixo: 'z', sinal: 1 };
+  const trem = [nariz, tremE, tremD]; for (const t of trem) g.add(t);
+
+  // superfícies que mexem, acompanhando a borda de trás da asa
+  const partes = {}; const sup = (nome, w, d, x, y, z, giro) => { const grupo = new THREE.Group(); const p = K.sup(cores.corpo, w, d, 0.07); grupo.position.set(x, y, z); grupo.rotation.y = giro; grupo.add(p); g.add(grupo); partes[nome] = p; };
+  sup('aileronE', 1.3, 0.34, -3.1, -0.12, 2.12, 0.14); sup('aileronD', 1.3, 0.34, 3.1, -0.12, 2.12, -0.14);
+  sup('flapE', 1.5, 0.4, -1.55, -0.12, 1.92, 0.14); sup('flapD', 1.5, 0.4, 1.55, -0.12, 1.92, -0.14);
+  partes.profundor = new THREE.Group(); partes.profundor.position.set(0, 0.12, 4.35); g.add(partes.profundor);
+  for (const s of [-1, 1]) { const p = K.sup(cores.faixa, 1.3, 0.3, 0.05); p.position.set(s * 1.2, 0, 0.18); p.rotation.y = -s * 0.28; partes.profundor.add(p); }
+  partes.leme = K.sup(cores.faixa, 0.07, 0.3, 1.1); partes.leme.children[0].position.y = 0.55; partes.leme.position.set(0, 0.75, 4.42); partes.leme.rotation.x = 0; g.add(partes.leme);
+  K.fim();
+
+  // o fogo: três cones de luz um dentro do outro (azul por fora, laranja, miolo claro) e um clarão
+  const fogo = new THREE.Group(); fogo.position.set(0, 0.08, 4.7); fogo.visible = false;
+  for (const [r, c, cor, op, soma] of [[0.36, 5.2, '#4a86ff', 0.6, 1], [0.32, 4.2, '#ff6a10', 0.95], [0.2, 2.6, '#ffc860', 1]]) {
+    const geo = new THREE.ConeGeometry(r, c, 18, 6, true); geo.rotateX(Math.PI / 2); geo.translate(0, 0, c / 2);
+    const cores4 = []; const p = geo.attributes.position; const k = new THREE.Color(cor); for (let i = 0; i < p.count; i++) { const f = Math.max(0, 1 - p.getZ(i) / c) ** 1.2; cores4.push(k.r, k.g, k.b, f); }
+    geo.setAttribute('color', new THREE.Float32BufferAttribute(cores4, 4));
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ vertexColors: true, transparent: true, opacity: op, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide, blending: soma ? THREE.AdditiveBlending : THREE.NormalBlending })); m.renderOrder = 6; fogo.add(m);
+  }
+  const brilho = criarClarao('#ff9a3c', 5, { opacidade: 0.7 }); fogo.add(brilho);
+  const boca = new THREE.Mesh(new THREE.CircleGeometry(0.31, 20), new THREE.MeshBasicMaterial({ color: '#2a1208' })); boca.position.set(0, 0.08, 4.775); g.add(boca);
+  g.add(fogo);
+  g.userData = { tipo: 'falcao', partes, helices: [], trem, fogo, brilho, boca, ...EXTRAS.falcao };
+  return g;
+}
+
 // Onde ficam o olho na cabine, a câmera de cauda, as luzes de navegação e os bicos dos efeitos.
 const EXTRAS = {
   sabia: { olho: [-0.26, 0.66, -0.3], cauda: [0, 2.15, 5.2], luzes: [[-5.1, 1.06, -0.1], [5.1, 1.06, -0.1], [0, 1.85, 4.6]], sombra: 1 },
   gaviao: { olho: [0, 0.62, -0.05], cauda: [0, 1.9, 4.6], luzes: [[-4.1, -0.22, -0.05], [4.1, -0.22, -0.05], [0, 1.42, 3.75]], sombra: 0.85, fumaca: [0, 0.12, 3.95] },
   albatroz: { olho: [-0.3, 0.86, -0.55], cauda: [0, 2.6, 6.4], luzes: [[-6.6, 1.32, -0.05], [6.6, 1.32, -0.05], [0, 2.12, 5.3]], sombra: 1.3, respingos: [[-1.55, -1.95, -2.5], [1.55, -1.95, -2.5], [-1.55, -2.0, 0.4], [1.55, -2.0, 0.4]] },
   condor: { olho: [-0.32, 0.38, -1.75], cauda: [0, 2.6, 7.2], luzes: [[-5.9, -0.3, 0.0], [5.9, -0.3, 0.0], [0, 2.32, 6.05]], sombra: 1.25 },
+  falcao: { olho: [0, 0.72, -2.4], cauda: [0, 2.7, 6.2], luzes: [[-4.36, -0.12, 1.5], [4.36, -0.12, 1.5], [0, 2.15, 4.6]], sombra: 1.05, rastros: [[-4.3, -0.12, 2.2], [4.3, -0.12, 2.2], [0, 0.08, 6.4]] },
 };
 
-export const CRIAR = { sabia: criarSabia, gaviao: criarGaviao, albatroz: criarAlbatroz, condor: criarCondor };
+export const CRIAR = { sabia: criarSabia, gaviao: criarGaviao, albatroz: criarAlbatroz, condor: criarCondor, falcao: criarFalcao };
 export const criarAviao = (tipo = 'sabia') => (CRIAR[tipo] ?? criarSabia)();
 
 // Mexe as partes do avião. rpms: um por hélice (a do motor parado fica parada, com as pás à vista).
@@ -422,6 +504,14 @@ export function animarAviao(aviao, { aileron = 0, profundor = 0, leme = 0, flaps
     h.grupo.rotation.z -= Math.min(giros * dt, 1.1 + (rpm / 2700) * 0.6); // passos menores enganam o olho como num filme
     h.discoMat.opacity = Math.min(0.28, Math.max(0, (rpm - 600) / 3000));
   });
+  if (u.fogo) {
+    // o fogo do jato só aparece com bastante potência, e treme
+    const k = Math.max(0, Math.min(1, ((rpms[0] ?? 0) / 15000 - 0.72) / 0.28)); u.tempo = (u.tempo ?? 0) + dt; u.quente = k;
+    const treme = 1 + 0.08 * Math.sin(u.tempo * 61) + 0.06 * Math.sin(u.tempo * 97 + 1);
+    u.fogo.visible = k > 0.02; u.fogo.scale.set(0.8 + 0.2 * k, 0.8 + 0.2 * k, Math.max(0.01, k * treme));
+    u.brilho.material.opacity = 0.75 * k * treme; u.brilho.scale.set(5, 5, 1);
+    u.boca.material.color.setRGB(0.12 + 1.1 * k, 0.04 + 0.42 * k * k, 0.02 + 0.08 * k * k);
+  }
   // trem: embaixo (1) ou recolhido (0); as pernas giram para dentro da asa e do nariz
   for (const t of u.trem) {
     const a = (1 - trem) * (Math.PI / 2) * t.userData.sinal;
@@ -485,7 +575,7 @@ export function criarEfeitos(guardar) {
   grupo.add(fumaca.malha, respingo.malha, espuma.malha);
   const tmp = new THREE.Vector3(); const tmpV = new THREE.Vector3(); const cor = new THREE.Color();
   let acumF = 0; let acumR = 0; let acumE = 0; let matiz = 0; let acumV = 0; let carga = 1; const vAntes = new THREE.Vector3(); let temAntes = false;
-  const MEIA_ASA = { sabia: [5, 1.06], gaviao: [4, -0.22], albatroz: [6.5, 1.32], condor: [5.8, -0.3] };
+  const MEIA_ASA = { sabia: [5, 1.06], gaviao: [4, -0.22], albatroz: [6.5, 1.32], condor: [5.8, -0.3], falcao: [4.3, -0.12] };
   return {
     grupo,
     // aviao: o grupo 3D (já posicionado); av: o estado da física; estado: { fumaca }

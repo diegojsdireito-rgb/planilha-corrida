@@ -687,6 +687,8 @@ export function bateu(x, y, z, folga = 3) {
 export const TEMPOS = {
   sol: { nome: 'Sol', visibilidade: 26000, base: 1050, espessura: 420, cobertura: 0.2, chuva: 0 },
   nuvens: { nome: 'Nuvens', visibilidade: 16000, base: 560, espessura: 340, cobertura: 0.62, chuva: 0 },
+  // mar de nuvens: uma camada fina e fechada; por cima, sol, os picos e até o Aeroporto da Serra de fora
+  mar: { nome: 'Mar de nuvens', visibilidade: 26000, base: 230, espessura: 120, cobertura: 1.3, chuva: 0, fechado: true },
   chuva: { nome: 'Chuva', visibilidade: 4500, base: 480, espessura: 900, cobertura: 0.86, chuva: 1 },
   neblina: { nome: 'Neblina', visibilidade: 1300, base: 1200, espessura: 300, cobertura: 0.12, chuva: 0, neblina: true },
 };
@@ -695,6 +697,7 @@ export const tempoDe = (id) => TEMPOS[id] ?? TEMPOS.sol;
 // Quanto de nuvem há em cima de um ponto (0 a 1), sempre igual para a mesma semente.
 export function coberturaEm(tempo, x, z, s = 0) {
   const T = tempoDe(tempo);
+  if (T.fechado) return 1;
   const f = s * 1.618;
   const n = 0.5 + 0.22 * Math.sin(x * 0.00061 + f) * Math.cos(z * 0.00073 - f * 0.7)
     + 0.16 * Math.sin(x * 0.0017 - z * 0.0013 + f * 2.1) + 0.12 * Math.sin(x * 0.0041 + z * 0.0037 + f * 3.3);

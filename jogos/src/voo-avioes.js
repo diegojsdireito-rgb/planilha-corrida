@@ -1,4 +1,4 @@
-// Céu Aberto: os quatro aviões (como se liberam e o que cada um tem) e as panes do voo livre (as
+// Céu Aberto: os cinco aviões (como se liberam e o que cada um tem) e as panes do voo livre (as
 // "panes surpresa": motor parando, vazamento de combustível, flaps travados, trem que não baixa e
 // velocímetro travado), com o que a torre fala e as moedas extras de quem pousa inteiro. Sem 3D e
 // sem tela, para dar para testar; os números de voo de cada avião ficam em voo.js (TIPOS).
@@ -11,6 +11,7 @@ export const AVIOES = [
   { id: 'gaviao', nome: 'Gavião', sub: 'acrobático', resumo: 'Asa baixa, leve e muito ágil: looping, tonneau e fumaça colorida.', libera: { licao: 6 } },
   { id: 'albatroz', nome: 'Albatroz', sub: 'hidroavião', resumo: 'Flutuadores: decola e pousa na água (mar, baía e lagoa).', libera: { licao: 9 } },
   { id: 'condor', nome: 'Condor', sub: 'bimotor', resumo: 'Dois motores, trem retrátil e mais rápido. Precisa de pista longa.', libera: { todas: true } },
+  { id: 'falcao', nome: 'Falcão', sub: 'jato', resumo: 'Jato esportivo, o mais rápido de todos: fogo no motor e rastro branco no céu. Reduza a potência bem antes de pousar!', libera: null },
 ];
 export const aviao = (id) => AVIOES.find((a) => a.id === id) ?? AVIOES[0];
 
