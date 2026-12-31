@@ -2,6 +2,7 @@
 // táxi e pátio, luzes de borda e de cabeceira, PAPI, biruta, torre ou casinha e a decoração de cada
 // um (terminal e hangar na Ilha Azul, chalé na Serra, celeiro e silo na Fazenda, galpão, píer,
 // rampa e boias na Base de Hidroavião). Tudo é montado no referencial da pista e girado no rumo dela.
+import { haloDosPontos } from './voo3d-efeitos.js';
 import { THREE, textura, texBrilho } from './3d/base.js';
 import { naturalizar, pbr } from './3d/natureza.js';
 import * as mundo from './voo-mundo.js';
@@ -301,7 +302,7 @@ export function montarAeroporto(ap, { guardar, u, renderer, criarSabia }) {
   }
   // luzes de aproximação (acesas à noite): uma fileira branca antes de cada cabeceira, a cada 30 m,
   // com uma barra a 300 m; ficam no chão de verdade (ou um pouco acima da água)
-  let luzesAprox = null;
+  let luzesAprox = null; let haloAprox = null; let haloPista = null;
   if (ap.luzes) {
     const pos = []; const cor = [];
     const d = mundo.direcao(p.rumo);
@@ -324,7 +325,7 @@ export function montarAeroporto(ap, { guardar, u, renderer, criarSabia }) {
     luzesAprox = new THREE.Points(g, guardar(new THREE.PointsMaterial({ size: 6, sizeAttenuation: false, vertexColors: true, map: texLuz(), transparent: true, depthWrite: false, alphaTest: 0.05 })));
     luzesAprox.renderOrder = 4;
     luzesAprox.visible = false;
-    grupo.add(luzesAprox);
+    grupo.add(luzesAprox); haloAprox = haloDosPontos(luzesAprox, guardar, 0.4); grupo.add(haloAprox);
   }
   // placas (o ponto de espera): poste e tabuleta vermelha com o número da pista em branco
   for (const pl of ap.placas ?? []) {
@@ -359,7 +360,7 @@ export function montarAeroporto(ap, { guardar, u, renderer, criarSabia }) {
     g.setAttribute('color', new THREE.Float32BufferAttribute(corLuzes, 3));
     pontosLuz = new THREE.Points(g, guardar(new THREE.PointsMaterial({ size: 6, sizeAttenuation: false, vertexColors: true, map: texLuz(), transparent: true, depthWrite: false, alphaTest: 0.05 })));
     pontosLuz.renderOrder = 4;
-    grupo.add(pontosLuz);
+    grupo.add(pontosLuz); haloPista = haloDosPontos(pontosLuz, guardar, 0.32); grupo.add(haloPista);
   }
 
   // biruta: mastro e o cone listrado que aponta para onde o vento vai (no mundo, fora do grupo girado)
@@ -497,6 +498,7 @@ export function montarAeroporto(ap, { guardar, u, renderer, criarSabia }) {
     },
     tamanhoLuzes(px) { tamLuz = px; ajustarLuzes(); },
     // à noite: luzes de aproximação acesas e as da pista maiores
-    noite(sim) { noite = sim; if (luzesAprox) luzesAprox.visible = sim; ajustarLuzes(); },
+    // escuro: noite, ou amanhecer e pôr do sol (só o clarão das luzes da pista, mais fraco)
+    noite(sim, escuro = sim) { noite = sim; if (luzesAprox) { luzesAprox.visible = escuro; haloAprox.visible = escuro; } if (haloPista) { haloPista.visible = escuro; haloPista.material.opacity = sim ? 0.42 : 0.18; } ajustarLuzes(); },
   };
 }

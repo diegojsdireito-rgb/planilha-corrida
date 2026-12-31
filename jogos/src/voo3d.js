@@ -3,6 +3,7 @@
 // aqui só se desenha o estado que ela calcula. O chão está em voo3d-terreno.js e os aeroportos em
 // voo3d-aeroportos.js. Os eixos são os mesmos da física: x leste, y para cima, z sul; o avião aponta
 // o nariz para -z.
+import { criarMarDeNuvens, criarRiscos, criarRastro, criarClarao, haloDosPontos } from './voo3d-efeitos.js';
 import { THREE, textura, texturaPura, toon, descartar } from './3d/base.js';
 import { uniformesDoCeu, criarCeu, criarAmbiente, criarSombraDoRelevo, materialDaAgua, aliviar, naturalizar, pbr, criarTufos } from './3d/natureza.js';
 import { criarFluidez } from './3d/fluidez.js';
@@ -52,6 +53,8 @@ const CLIMA = {
   nuvens: { cinza: '#c3cbd5', mistura: 0.4, luz: 0.78, perto: 2200, longe: 16000, sol: true },
   chuva: { cinza: '#8e98a4', mistura: 0.8, luz: 0.5, perto: 250, longe: 4500, sol: false },
   neblina: { cinza: '#d9dee3', mistura: 0.85, luz: 0.62, perto: 40, longe: 1300, sol: false },
+  // por cima das nuvens é um dia de sol; embaixo delas (abaixo), luz fraca e névoa cinza
+  mar: { cinza: null, mistura: 0, luz: 1, perto: 3000, longe: 26000, sol: true, abaixo: { luz: 0.16, perto: 700, longe: 9000 } },
 };
 
 // As câmeras: nome que aparece na tela e se é "de fora" (mostra a bússola em fita).
@@ -182,13 +185,21 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   const chuva = criarChuva(guardar);
   cena.add(chuva.linhas);
 
+  const marNuvens = criarMarDeNuvens(guardar, u); cena.add(marNuvens.malha);
+  const riscos = criarRiscos(guardar); cena.add(riscos.malha);
+  const rastros = [0, 1, 2].map((k) => criarRastro(guardar, k === 2 ? { largura: 0.3, cresce: 6, opacidade: 0.4 } : { largura: 0.14, cresce: 5, opacidade: 0.55 }));
+  for (const r of rastros) cena.add(r.malha);
+  // o clarão do sol (ou da lua) transborda por cima do que está na frente; some atrás da montanha
+  const claraoSol = criarClarao('#ffffff', 1, { porCima: true, ordem: 19 }); cena.add(claraoSol); let solVisto = 0;
+  const haloVila = haloDosPontos(luzesVila, guardar, 0.16); haloVila.material.size = 34; cena.add(haloVila);
   // o avião (troca quando o jogador escolhe outro) e a sombra embaixo dele
   let aviao = criarAviao('sabia');
   cena.add(aviao);
   // luzes de navegação à noite: vermelha na asa esquerda, verde na direita e o pisca branco na cauda
   const luzesAviao = ['#ff3b3b', '#34d058', '#ffffff'].map((cor) => {
     const sp = new THREE.Sprite(guardar(new THREE.SpriteMaterial({ map: texLuz(), color: cor, transparent: true, depthWrite: false, fog: false })));
-    sp.scale.setScalar(1.6); sp.visible = false; sp.renderOrder = 6;
+    sp.scale.setScalar(1.1); sp.visible = false; sp.renderOrder = 6;
+    const h = criarClarao(cor, 5, { opacidade: 0.85 }); sp.add(h);
     return sp;
   });
   const olhoCabine = new THREE.Vector3(); const olhoCauda = new THREE.Vector3();
@@ -208,7 +219,7 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     aviao = criarAviao(tipo);
     cena.add(aviao);
     vestirAviao();
-    efeitos.limpar();
+    efeitos.limpar(); for (const r of rastros) r.limpar();
   }
   // fumaça do Gavião e respingos/espuma do Albatroz
   const efeitos = criarEfeitos(guardar);
@@ -281,16 +292,16 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   }
 
   let hora = HORAS.manha; let clima = CLIMA.sol; let tempoId = 'sol'; let semente = 1;
-  const corNevoa = new THREE.Color(); const branco = new THREE.Color('#eef2f6');
+  const corNevoa = new THREE.Color(); const corLimpa = new THREE.Color(); let rapidez = 0; const branco = new THREE.Color('#eef2f6');
   let largura = 1; let altura = 1; let razaoPixel = 1;
   let tempo = 0; let qualidade = 1;
   // cada degrau tira o que mais pesa: detalhe fino da pedra e montanhas refletidas na água, depois árvores e nuvens
   function mudarQualidade(q) {
-    qualidade = q; terreno.detalhe(q); arvores.alcance(2400 * q); nuvens.alcance(q); aliviar(matMar, q < 0.9);
+    qualidade = q; terreno.detalhe(q); arvores.alcance(2400 * q); nuvens.alcance(q); marNuvens.fino(q > 0.7); aliviar(matMar, q < 0.9);
   }
   const fluidez = criarFluidez('voo', (p, q) => { if (p !== razaoPixel || renderer.getPixelRatio() !== p) { razaoPixel = p; renderer.setPixelRatio(p); aplicarPixel(); } if (q !== qualidade) mudarQualidade(q); });
   let dentroNuvem = 0;
-  let ehNoite = false;
+  let ehNoite = false; let escuro = false; let impulso = 0; let velAntes = null;
 
   function montar({ hora: h = 'manha', tempo: tp = 'sol', semente: s = 1 } = {}) {
     hora = HORAS[h] ?? HORAS.manha; tempoId = CLIMA[tp] ? tp : 'sol'; clima = CLIMA[tempoId]; semente = s;
@@ -299,7 +310,7 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     const mix = (c) => (cinza ? c.lerp(cinza, clima.mistura) : c);
     const topo = mix(new THREE.Color(hora.ceu[0])); const meio = mix(new THREE.Color(hora.ceu[1])); const hor = mix(new THREE.Color(hora.ceu[2]));
     const nev = mix(new THREE.Color(hora.nevoa)); const halo = new THREE.Color(hora.halo);
-    corNevoa.copy(nev);
+    corNevoa.copy(nev); corLimpa.copy(nev);
     if (!clima.sol) { hor.copy(nev); meio.lerp(nev, 0.7); topo.lerp(nev, 0.3); } // tempo fechado: o horizonte some na névoa
     u.uTopo.value.copy(topo); u.uMeio.value.copy(meio); u.uHor.value.copy(hor); u.uNevoa.value.copy(nev); u.uHalo.value.copy(halo);
     u.uSolDir.value.copy(dirSol); u.uSol.value = clima.sol ? (hora.noite ? 0.12 : 1) : 0; u.uVeu.value = hora.noite ? 0 : clima.sol ? 1 : 0;
@@ -316,13 +327,17 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     const noite = !!hora.noite;
     astro.visible = clima.sol && noite; // a lua; de dia o sol é desenhado pelo próprio céu
     estrelas.visible = noite && clima.sol;
-    luzesVila.visible = noite;
-    for (const l of luzesAviao) l.visible = noite;
-    for (const a of aeroportos) a.noite(noite);
+    luzesVila.visible = noite; haloVila.visible = noite;
+    escuro = noite || hora.sol.el < 20 || !clima.sol || !!clima.abaixo;
+    for (const l of luzesAviao) { l.visible = escuro; l.children[0].material.opacity = noite ? 0.85 : 0.5; }
+    for (const a of aeroportos) a.noite(noite, escuro);
+    claraoSol.material.color.set(hora.halo); solVisto = 0;
     ehNoite = noite;
     matMar.color.set(hora.mar); matFundo.color.set(hora.fundo);
     if (cinza) { matMar.color.lerp(cinza, clima.mistura * 0.35); matFundo.color.lerp(cinza, clima.mistura * 0.3); }
     nuvens.montar(tempoId, semente, cinza, hora.noite);
+    marNuvens.malha.visible = !!clima.abaixo; if (clima.abaixo) { const T = mundo.tempoDe(tempoId); marNuvens.montar({ base: T.base, topo: T.base + T.espessura * 0.82, semente, noite }); nuvens.pintar(marNuvens.clara, marNuvens.escura); }
+    for (const r of rastros) { r.limpar(); r.cor.set(noite ? '#2a3044' : hora.halo).lerp(new THREE.Color(noite ? '#39415a' : '#ffffff'), 0.6); }
     chuva.linhas.visible = false;
     cam.iniciada = false;
   }
@@ -351,6 +366,11 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     }
     animarAviao(aviao, { ...estado.controles, flaps: av.flapsGraus, rpms: av.rpms ?? [av.rpm], trem: av.trem ?? 1 }, dt);
     efeitos.atualizar(dt, aviao, av, { fumaca: !!estado.fumaca, agua: av.naAgua ? mundo.nivelAgua(av.p.x, av.p.z) : 0, reduzir: reduzirMovimento, camera: camera.position });
+    const bicos = aviao.userData.rastros;
+    if (bicos) {
+      const q = aviao.userData.quente ?? 0; const corre = av.noChao ? 0 : Math.min(1, Math.max(0, (av.ias - 55) / 60));
+      rastros.forEach((r, k) => r.atualizar(dt, tmpFr.set(...bicos[k]).applyQuaternion(aviao.quaternion).add(aviao.position), corre * (k === 2 ? 0.25 + 0.75 * q : 1), camera.position));
+    }
     const modo = estado.camera;
     aviao.visible = modo !== 'cabine' || trans.t < 0.5;
 
@@ -358,7 +378,8 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     const hc = mundo.alturaDoChao(av.p.x, av.p.z);
     const alto = av.p.y - hc;
     // (com sol, a sombra é a de verdade; na cabine o avião não aparece, então fica a mancha simples)
-    const real = sombraDoSol && aviao.visible && alto < 500;
+    const sob = clima.abaixo ? 1 - Math.min(1, Math.max(0, (camera.position.y - mundo.tempoDe(tempoId).base) / 90)) : 0; // 1 = embaixo do mar de nuvens
+    const real = sombraDoSol && aviao.visible && alto < 500 && sob < 0.5;
     sol.castShadow = real;
     sol.target.position.copy(aviao.position); sol.position.copy(dirAstro).multiplyScalar(60).add(aviao.position);
     if (real) { sol.shadow.camera.far = 70 + Math.min(2500, (alto + 25) / Math.max(0.05, dirAstro.y)); sol.shadow.camera.updateProjectionMatrix(); }
@@ -382,7 +403,7 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     ceu.position.copy(cp); if (!reduzirMovimento) u.uTempo.value = tempo;
     astro.position.copy(dirAstro).multiplyScalar(9000).add(cp);
     if (estrelas.visible) estrelas.position.copy(cp);
-    if (ehNoite) luzesAviao[2].visible = (tempo % 1.2) < 0.12; // o pisca da cauda
+    if (escuro) luzesAviao[2].visible = (tempo % 1.2) < 0.12; // o pisca da cauda
     if (licao.giroflex) {
       // o giroflex do caminhão pisca e, de longe, fica com uns pixels de tamanho
       const d = licao.caminhao.position.distanceTo(cp);
@@ -396,18 +417,39 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
     arvores.atualizar(cp);
     nuvens.atualizar(cp);
     nuvens.nevoa(cena.fog);
+    if (clima.abaixo) {
+      marNuvens.atualizar(cp, sob > 0.5 ? 1 : 0); nuvens.grupo.visible = sob < 0.5;
+      sol.intensity = hora.luzI * (1 + (clima.abaixo.luz - 1) * sob); hemi.intensity = hora.hemi[2] * 0.25 * (1 + 1.2 * sob);
+      u.uSombra.value = clima.sol ? 0.9 * (1 - sob) : 0; u.uSol.value = (hora.noite ? 0.12 : 1) * (1 - sob);
+      u.uNevoa.value.copy(corLimpa).lerp(marNuvens.teto, sob); corNevoa.copy(u.uNevoa.value);
+    }
+    // o sol aparece? anda na direção dele e vê se tem montanha (ou nuvem) no caminho
+    if (dirAstro.y > 0 && clima.sol && sob < 0.5) {
+      let livre = 1; for (let d = 120; d < 9000 && livre; d *= 1.45) if (cp.y + dirAstro.y * d < mundo.altura(cp.x + dirAstro.x * d, cp.z + dirAstro.z * d)) livre = 0;
+      camera.getWorldDirection(tmpFr); const f = Math.max(0, tmpFr.dot(dirAstro));
+      solVisto += (livre * (1 - dentroNuvem) - solVisto) * Math.min(1, dt * 6);
+      claraoSol.visible = solVisto > 0.02 && f > 0.2; claraoSol.position.copy(dirAstro).multiplyScalar(900).add(cp);
+      claraoSol.scale.setScalar(ehNoite ? 420 : 850 + 450 * f); claraoSol.material.opacity = solVisto * (ehNoite ? 0.35 : 0.3 + 0.4 * f * f);
+    } else claraoSol.visible = false;
 
     // dentro da nuvem tudo fica branco; na chuva, as gotas passam pela câmera
     const dn = mundo.nuvemEm(tempoId, cp.x, cp.y, cp.z, semente);
     dentroNuvem += (dn - dentroNuvem) * Math.min(1, dt * 4);
     const f = cena.fog;
     f.color.copy(corNevoa).lerp(branco, dentroNuvem);
-    f.near = clima.perto * (1 - dentroNuvem) + 2 * dentroNuvem;
-    f.far = clima.longe * (1 - dentroNuvem) + 90 * dentroNuvem;
+    const perto = clima.abaixo ? clima.perto + (clima.abaixo.perto - clima.perto) * sob : clima.perto; const longe = clima.abaixo ? clima.longe + (clima.abaixo.longe - clima.longe) * sob : clima.longe;
+    f.near = perto * (1 - dentroNuvem) + 2 * dentroNuvem;
+    f.far = longe * (1 - dentroNuvem) + 90 * dentroNuvem;
     renderer.setClearColor(f.color);
     const chovendo = tempoId === 'chuva' && cp.y < mundo.TEMPOS.chuva.base + 200;
     chuva.linhas.visible = chovendo && modo !== 'cabine';
     if (chuva.linhas.visible) chuva.animar(cp, av.v, dt, reduzirMovimento);
+
+    // riscos de vento: saem do ponto para onde o avião está indo (só nas câmeras que olham para a frente)
+    const frente = ['cabine', 'fora', 'longe', 'cauda'].includes(modo) && !reduzirMovimento && trans.t >= 1;
+    tmpFr.set(av.v.x, av.v.y, av.v.z); const vai = frente && tmpFr.lengthSq() > 100 && camera.getWorldDirection(tmpOl).dot(tmpAl.copy(tmpFr).normalize()) > 0.6;
+    if (vai) tmpFr.normalize().multiplyScalar(2000).add(cp).project(camera);
+    riscos.atualizar(dt, vai ? Math.min(1, rapidez * 0.85 + impulso * 0.35) : 0, vai ? tmpFr.x : 0, vai ? tmpFr.y : 0, largura / altura);
 
     renderer.render(cena, camera);
 
@@ -424,7 +466,7 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
   const cam = { pos: new THREE.Vector3(), olhar: new THREE.Vector3(), up: new THREE.Vector3(0, 1, 0), proa: 0, iniciada: false, modo: null };
   // transição suave entre câmeras: parte da pose antiga e chega à nova
   const trans = { t: 1, pos: new THREE.Vector3(), q: new THREE.Quaternion(), fov: 55 };
-  const alvoQ = new THREE.Quaternion(); const m4 = new THREE.Matrix4();
+  const tmpE = new THREE.Euler(); const alvoQ = new THREE.Quaternion(); const m4 = new THREE.Matrix4();
 
   function aeroportoDaTorre(p) {
     let melhor = aeroportos[0]; let dmin = Infinity;
@@ -531,10 +573,20 @@ export function criarCena(canvas, { reduzirMovimento = false } = {}) {
       camera.lookAt(cam.olhar);
       alvoQ.copy(camera.quaternion);
     }
+    // velocidade: a câmera abre um pouco e treme de leve quando o avião corre ou acelera forte
+    // (absoluta, em nós: o Sabiá sente pouco, o jato bastante; no chão conta o empurrão da decolagem)
+    const vel = Math.hypot(av.v.x, av.v.y, av.v.z);
+    if (dt > 0) { const a = velAntes === null ? 0 : (vel - velAntes) / dt; velAntes = vel; if (Math.abs(a) < 40) impulso += (Math.min(1, Math.max(0, (a - 0.8) / 5)) - impulso) * Math.min(1, dt * 2.5); }
+    rapidez += (Math.min(1, Math.max(0, (av.ias - 38) / 130)) - rapidez) * Math.min(1, dt * 2);
+    if (modo !== 'torre' && modo !== 'cima' && !reduzirMovimento) {
+      fov += (deitado ? 13 : 9) * rapidez + 5 * impulso;
+      const tr = (rapidez * rapidez * 0.0016 + impulso * 0.0022 + (aviao.userData.quente ?? 0) * 0.0008) * (modo === 'cabine' ? 0.7 : 1);
+      if (tr > 1e-4 && dt > 0) { tmpQ.setFromEuler(tmpE.set(tr * (Math.sin(tempo * 47) + Math.sin(tempo * 71 + 2)), tr * (Math.sin(tempo * 53 + 1) + Math.sin(tempo * 83)), tr * 0.8 * Math.sin(tempo * 39))); alvoQ.multiply(tmpQ); }
+    }
     camera.near = near;
     // transição: mistura a pose antiga com a nova
     if (trans.t < 1) {
-      trans.t = Math.min(1, trans.t + dt / 0.6);
+      trans.t = Math.min(1, trans.t + dt / 0.6); trans.pos.x += av.v.x * dt; trans.pos.y += av.v.y * dt; trans.pos.z += av.v.z * dt; // a pose antiga vai junto com o avião
       const e = trans.t * trans.t * (3 - 2 * trans.t);
       camera.position.lerpVectors(trans.pos, camera.position, e);
       camera.quaternion.slerpQuaternions(trans.q, alvoQ, e);
@@ -601,7 +653,15 @@ function criarNuvens(guardar, u) {
   grupo.add(malha);
   let todas = new Float32Array(0); let n = 0; let ultimo = null;
   function montar(tempoId, s, cinza, noite = false) {
-    const T = mundo.tempoDe(tempoId); const rnd = mundo.semente(21 + s); const lista = []; const passo = 900;
+    const T = mundo.tempoDe(tempoId); const rnd = mundo.semente(21 + s); const lista = []; const passo = T.fechado ? 1000 : 900;
+    if (T.fechado) {
+      // mar de nuvens: calombos fofos que saem da camada, para ela ter volume de verdade
+      for (let x = mundo.MAPA.x0 - 9000; x < mundo.MAPA.x1 + 9000; x += passo) for (let z = mundo.MAPA.z0 - 9000; z < mundo.MAPA.z1 + 9000; z += passo) {
+        if (rnd() < 0.45) continue;
+        const cx = x + (rnd() - 0.5) * passo; const cz = z + (rnd() - 0.5) * passo; const grande = 0.6 + rnd() * 0.9; const m = 2 + Math.floor(rnd() * 3);
+        for (let p = 0; p < m; p++) { const px = cx + (rnd() - 0.5) * 520 * grande; const pz = cz + (rnd() - 0.5) * 520 * grande; const r = (120 + rnd() * 130) * grande; if (mundo.altura(px, pz) > T.base + 60) continue; lista.push(px, T.base + T.espessura * 0.72 - r * 0.12 + rnd() * 18, pz, r, rnd(), rnd()); }
+      }
+    } else
     for (let x = mundo.MAPA.x0 - 6000; x < mundo.MAPA.x1 + 6000; x += passo) {
       for (let z = mundo.MAPA.z0 - 6000; z < mundo.MAPA.z1 + 6000; z += passo) {
         const cx = x + (rnd() - 0.5) * passo * 0.6; const cz = z + (rnd() - 0.5) * passo * 0.6;
@@ -633,7 +693,7 @@ function criarNuvens(guardar, u) {
     for (let i = 0; i < k; i++) { const o = ordem[k - 1 - i][1]; lugar.setXYZW(i, todas[o], todas[o + 1], todas[o + 2], todas[o + 3]); jeito.setXY(i, todas[o + 4], todas[o + 5]); }
     geo.instanceCount = k; lugar.needsUpdate = true; jeito.needsUpdate = true;
   }
-  return { grupo, montar, atualizar, alcance(q) { fracao = q; ultimo = null; }, nevoa(f) { cores.uPerto.value = f.near; cores.uLonge.value = f.far; cores.uFogo.value.copy(f.color); } };
+  return { grupo, montar, atualizar, pintar(a, b) { cores.uClara.value.copy(a); cores.uEscura.value.copy(b); }, alcance(q) { fracao = q; ultimo = null; }, nevoa(f) { cores.uPerto.value = f.near; cores.uLonge.value = f.far; cores.uFogo.value.copy(f.color); } };
 }
 
 // ---------- Chuva ----------

@@ -34,7 +34,7 @@ function pousar(id, { tipoInicio = id, pista = null, trem = 1, nivel = 'facil', 
 
 // ---------- Os quatro aviões no modelo de voo ----------
 test('cada avião tem seus números: estol e cruzeiro perto do pedido', () => {
-  const esperado = { sabia: [45, 100], gaviao: [50, 130], albatroz: [45, 95], condor: [null, 160] };
+  const esperado = { sabia: [45, 100], gaviao: [50, 130], albatroz: [45, 95], condor: [null, 160], falcao: [74, 300] };
   for (const [id, [estol, cruzeiro]] of Object.entries(esperado)) {
     const S = V.TIPOS[id];
     const vs = V.velocidadeDeEstol(0, null, S) * V.KT;
@@ -50,7 +50,7 @@ test('cada avião tem seus números: estol e cruzeiro perto do pedido', () => {
 });
 
 test('cada avião decola e pousa no modelo puro (o Albatroz na água)', () => {
-  const maxCorrida = { sabia: 500, gaviao: 450, albatroz: 600, condor: 750 };
+  const maxCorrida = { sabia: 500, gaviao: 450, albatroz: 600, condor: 750, falcao: 700 };
   for (const id of Object.keys(V.TIPOS)) {
     const d = decolar(id);
     assert.equal(d.av.pane, null, `${id}: sem pane na decolagem`);
@@ -390,4 +390,25 @@ test('dados.js: o avião, as panes e as estrelas das missões ficam em prefs.voo
   assert.equal(o.aviao, 'albatroz');
   assert.equal(o.panes, 'sim');
   assert.deepEqual(o.missoes, { pier: 2 });
+});
+
+test('Falcão: jato liberado para todos, bem mais rápido, e uma puxada correndo não vira solavanco', () => {
+  assert.equal(A.aviaoLiberado('falcao', {}), true);
+  for (const id of ['sabia', 'gaviao', 'albatroz', 'condor']) assert.ok(V.FALCAO.nos.cruzeiro > V.TIPOS[id].nos.cruzeiro * 1.5, id);
+  // potência toda, nivelado: passa de 380 nós sem pane
+  const { av } = V.aviaoEmVoo({ x: 0, z: 0, altitude: 900, velocidade: 150, tipo: 'falcao', trem: 0 });
+  for (let k = 0; k < 120 * 60; k++) { const i = V.leitura(av); V.passo(av, V.aplicarAjuda(av, { ...V.comandoNeutro(), potencia: 1, trem: 0, manche: { x: 0, y: Math.max(-0.4, Math.min(0.4, -i.arfagem * 0.05 - i.vs * 0.0002)) } }, 'medio'), MAR); }
+  assert.ok(V.leitura(av).velocidade > 380 && !av.pane, `${V.leitura(av).velocidade.toFixed(0)} nós`);
+  // manche todo puxado a essa velocidade: menos de 8 vezes o peso, e o nariz sobe
+  let gMax = 0; let sobe = 0;
+  for (let k = 0; k < 120 * 3; k++) { const v0 = { ...av.v }; V.passo(av, V.aplicarAjuda(av, { ...V.comandoNeutro(), potencia: 1, trem: 0, manche: { x: 0, y: 1 } }, 'facil'), MAR); gMax = Math.max(gMax, Math.hypot(av.v.x - v0.x, av.v.y - v0.y + 9.81 / 120, av.v.z - v0.z) * 120 / 9.81); sobe = Math.max(sobe, V.leitura(av).arfagem); }
+  assert.ok(gMax < 8 && sobe > 15, `${gMax.toFixed(1)} g, ${sobe.toFixed(0)}°`);
+});
+
+test('mar de nuvens: camada fechada, com o Aeroporto da Serra e os picos por cima e a Ilha Azul embaixo', () => {
+  const T = M.TEMPOS.mar; const topo = T.base + T.espessura;
+  assert.ok(M.aeroporto('serra').elevacao > topo + 20);
+  assert.ok(M.ILHA_AZUL.elevacao < T.base - 150);
+  for (const [x, z] of [[0, 0], [9000, -4000], [25000, 5000]]) { assert.ok(M.nuvemEm('mar', x, (T.base + topo) / 2, z, 3) > 0.9); assert.equal(M.nuvemEm('mar', x, topo + 5, z, 3), 0); assert.equal(M.nuvemEm('mar', x, T.base - 5, z, 3), 0); }
+  assert.ok(V.OPCOES.tempo.includes('mar') && V.normalizarOpcoes({ tempo: 'mar', aviao: 'falcao' }).aviao === 'falcao');
 });

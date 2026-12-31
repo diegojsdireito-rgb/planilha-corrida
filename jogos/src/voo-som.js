@@ -21,6 +21,7 @@ export const MOTORES = {
   gaviao: { explosoes: 3, filtro: [260, 0.34], vol: 1.1, quadrada: 0.6, rpmMax: 2800 },
   albatroz: { explosoes: 2, filtro: [130, 0.17], vol: 1.05, quadrada: 0.25, rpmMax: 2400, grave: 0.5 },
   condor: { explosoes: 3, filtro: [160, 0.2], vol: 0.8, quadrada: 0.3, rpmMax: 2600, dois: true },
+  falcao: { explosoes: 2, filtro: [200, 0.02], vol: 0, quadrada: 0, rpmMax: 15000, jato: true },
 };
 
 export function criarSomDoVoo() {
@@ -93,9 +94,17 @@ export function criarSomDoVoo() {
       const avisoF = c.createBiquadFilter(); avisoF.type = 'lowpass'; avisoF.frequency.value = 3000;
       const avisoG = c.createGain(); avisoG.gain.value = 0.0001;
       avisoO.connect(avisoF).connect(avisoG).connect(mestre);
-      const fontes = [o1, o2, lfo, esc, vento, buz1, buz2, chuva, o3, o4, grave, agua, avisoO];
+      // jato: o sopro grave e largo da turbina e o assobio fininho, que sobe com a potência
+      const sopro = c.createBufferSource(); sopro.buffer = ruido(c, 3); sopro.loop = true;
+      const soproF = c.createBiquadFilter(); soproF.type = 'lowpass'; soproF.frequency.value = 400;
+      const soproG = c.createGain(); soproG.gain.value = 0.0001;
+      sopro.connect(soproF).connect(soproG).connect(mestre);
+      const assobio = c.createOscillator(); assobio.type = 'sine'; assobio.frequency.value = 900;
+      const assobioG = c.createGain(); assobioG.gain.value = 0.0001;
+      assobio.connect(assobioG).connect(mestre);
+      const fontes = [sopro, assobio, o1, o2, lfo, esc, vento, buz1, buz2, chuva, o3, o4, grave, agua, avisoO];
       fontes.forEach((f) => f.start());
-      n = { mestre, motor, filtro, o1, o2, g2, lfo, escF, ventoG, ventoF, buzG, chuvaG, motor2, filtro2, o3, o4, graveG, grave, aguaG, aguaF, avisoG, fontes };
+      n = { mestre, motor, filtro, o1, o2, g2, lfo, escF, ventoG, ventoF, buzG, chuvaG, motor2, filtro2, o3, o4, graveG, grave, aguaG, aguaF, avisoG, soproF, soproG, assobio, assobioG, fontes };
       return true;
     } catch { n = null; return false; }
   }
@@ -117,6 +126,11 @@ export function criarSomDoVoo() {
     n.escF.frequency.setTargetAtTime(150 + r1 * 0.12, t, 0.1);
     const volDe = (r) => (motorLigado && r > 100 ? (0.05 + 0.11 * Math.min(1, r / perfil.rpmMax)) * perfil.vol : Math.min(0.03, r / 20000));
     n.motor.gain.setTargetAtTime(mudo ? 0.0001 : volDe(r1), t, 0.12);
+    const jt = perfil.jato && !mudo ? Math.min(1, r1 / perfil.rpmMax) : 0; const fogo = Math.max(0, (jt - 0.8) / 0.2);
+    n.soproF.frequency.setTargetAtTime(220 + jt * jt * 1500 + fogo * 500, t, 0.15);
+    n.soproG.gain.setTargetAtTime(0.0001 + jt * jt * 0.24 + fogo * 0.12, t, 0.15);
+    n.assobio.frequency.setTargetAtTime(500 + jt * 2300, t, 0.15);
+    n.assobioG.gain.setTargetAtTime(0.0001 + (jt > 0.05 ? 0.012 * (1 - fogo * 0.5) : 0), t, 0.15);
     // o segundo motor, um pouquinho mais rápido: as duas ondas "batem" (uom-uom-uom)
     const f2 = Math.max(8, (r2 / 60) * perfil.explosoes * 1.012);
     n.o3.frequency.setTargetAtTime(f2, t, 0.05);

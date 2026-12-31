@@ -234,6 +234,7 @@ const ARQUIVOS = [
   'src/pesca.js',
   'src/voo3d-aeroportos.js',
   'src/voo3d-avioes.js',
+  'src/voo3d-efeitos.js',
   'src/voo3d-pecas.js',
   'src/voo3d-terreno.js',
   'src/voo3d-arvores.js',

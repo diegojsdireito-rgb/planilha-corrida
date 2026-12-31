@@ -362,7 +362,7 @@ test('voo: casas e árvores perto da pista são obstáculos', () => {
 });
 
 test('voo: tempo, nuvens, turbulência e vento são sempre iguais para a mesma semente', () => {
-  for (const t of ['sol', 'nuvens', 'chuva', 'neblina']) assert.ok(M.TEMPOS[t].nome);
+  for (const t of ['sol', 'nuvens', 'mar', 'chuva', 'neblina']) assert.ok(M.TEMPOS[t].nome);
   assert.ok(M.TEMPOS.nuvens.base < M.TEMPOS.sol.base, 'nuvens mais baixas');
   assert.ok(M.TEMPOS.neblina.visibilidade < M.TEMPOS.chuva.visibilidade && M.TEMPOS.chuva.visibilidade < M.TEMPOS.sol.visibilidade);
   assert.equal(M.coberturaEm('nuvens', 1000, -2000, 7), M.coberturaEm('nuvens', 1000, -2000, 7));
