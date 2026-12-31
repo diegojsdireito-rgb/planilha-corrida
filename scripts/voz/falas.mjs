@@ -1,9 +1,10 @@
 // Lista tudo o que os jogos falam, frase por frase, no mesmo texto que voz.js procura. Uso:
-//   node scripts/voz/falas.mjs navio|voo|geral|detetive|detetive/brasil-rio… > falas.json      ([{ v: voz, t: chave, l: como ler }])
+//   node scripts/voz/falas.mjs navio|serra|voo|geral|detetive|detetive/brasil-rio… > falas.json      ([{ v: voz, t: chave, l: como ler }])
 import fs from 'node:fs';
 import { frasesDe, paraFalar, VOZ_DE } from '../../jogos/src/voz.js';
 import * as N from '../../jogos/src/navio.js';
 import * as M from '../../jogos/src/navio-mundo.js';
+import * as SR from '../../jogos/src/serra.js';
 import * as PC from '../../jogos/src/pesca.js';
 import * as E from '../../jogos/src/voo-escola.js';
 import * as V from '../../jogos/src/voo.js';
@@ -34,6 +35,7 @@ export function navio() {
   for (const [k, t] of Object.entries(PC.FALAS)) por(t, ['contratos', 'real', 'bairdi', 'neve', 'azul', 'dourado', 'venceu', 'quase'].includes(k) ? 'radio' : 'bordo');
   for (const t of Object.values(PC.FALAS_RIVAL)) por(t, 'mulher');
 }
+export function serra() { for (const l of Object.values(SR.FALAS)) for (const t of l) por(t, 'radio'); }
 export function voo(aviso = false) {
   const tira = (s) => s.replace(/\\'/g, "'").replace(/\\n/g, ' ');
   for (const f of ['voo-escola', 'voo-missoes']) {
@@ -84,7 +86,7 @@ export function detetive() { for (const [q, t] of DV.falasGerais()) por(t, q); }
 export const cidades = () => Object.entries(DT.CIDADES).flatMap(([modo, l]) => l.map((c) => DV.pacoteDaCidade(modo, c.id)));
 export function lista(qual, avisos) {
   todas.clear(); const [pasta, resto] = qual.split('/');
-  if (resto) { const [modo] = resto.split('-'); const c = DT.CIDADES[modo].find((x) => DV.pacoteDaCidade(modo, x.id) === qual); for (const [q, t] of DV.falasDaCidade(c)) por(t, q); } else ({ navio, voo, geral, detetive })[pasta](avisos);
+  if (resto) { const [modo] = resto.split('-'); const c = DT.CIDADES[modo].find((x) => DV.pacoteDaCidade(modo, x.id) === qual); for (const [q, t] of DV.falasDaCidade(c)) por(t, q); } else ({ navio, serra, voo, geral, detetive })[pasta](avisos);
   // risadinhas e suspiros sozinhos saem estranhos na voz: ficam só na tela
   return [...todas.values()].filter((f) => !/^(hum+|hmm+|hihi|sh+|fu+|psiu|ih|ops|bip bop|lá-lá-lá)[\s.!…]*$/i.test(f.l));
 }
